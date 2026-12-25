@@ -64,27 +64,44 @@ Component primitive guide for direct CLI runtime diagnostics:
 
 ## Bitmap Subtitle Branch Internals (CLI)
 
-When selected subtitle codec is bitmap (`hdmv_pgs_subtitle` or `dvd_subtitle`), extract path is:
+When the selected subtitle codec is bitmap, the extract path is codec-specific:
 
-1. SUP export
+### `hdmv_pgs_subtitle` (PGS)
+
+1. SUP export (`ffmpeg -c:s copy` to `.sup`)
 2. built-in SUP decode to PNG + timeline
-3. OCR
-4. SRT emit
+3. OCR (endpoint health check first, CLI mode only)
+4. SRT emit (cue cap applies: `SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES`)
+
+### `dvd_subtitle` (VOBSub)
+
+The old "VOBSub -> sup muxer" route is gone: ffmpeg's `sup` muxer only accepts `hdmv_pgs_subtitle`, and ffmpeg's `subtitles` (libass) filter rejects bitmap subtitle streams outright ("Only text based subtitles are currently supported"), so no render-based route works for VOBSub. The current pipeline:
+
+1. ffprobe packet timeline: `-select_streams s:<n> -show_entries packet=pts_time,duration_time,size`
+2. Raw subunit dump: `ffmpeg -map 0:s:<n> -c copy -f data subunits.bin` (packets concatenated; total size verified against ffprobe)
+3. Native subunit decode (`VobSubDecoder.cs`, a faithful port of ffmpeg `libavcodec/dvdsubdec.c` semantics: BE16 size prefix, command chain, 2-bit/8-bit RLE, guess_palette) -> one PNG per packet. The bitmap is field-based: offset1 carries even rows, offset2 odd rows, recombined row-interleaved.
+4. Identical frames are SHA-256-deduped for OCR only; cue count stays packet-accurate
+5. OCR (endpoint health check first, CLI mode only): batched multi-image chat-completions requests with strict "output blocks == input images" validation and `LLM_RETRY_COUNT` retries; MCP mode uses per-image sampling with retry
+6. SRT emit: start = packet `pts_time`, end = `pts_time + duration_time` (or next packet start); monotonic, never merged/split/re-timed
+
+Any decode failure, empty OCR text, or persistent count mismatch is a hard failure with evidence artifacts (`timeline.json`, `manifest.json`, PNG frames) under the vobsub artifact directory; no misaligned or partial SRT is ever written.
 
 Runtime details:
 
-1. Render-overlay screenshot path is disabled; PNG frames come from SUP conversion.
-2. Temp artifacts path default: `Path.GetTempPath()/SubtitleExtractslator/pgs`.
+1. Render-overlay screenshot path is disabled; PNG frames come from SUP conversion (PGS) or native subunit decode (VOBSub).
+2. Temp artifacts path default: `Path.GetTempPath()/SubtitleExtractslator` (`pgs` and `vobsub` subdirectories).
 3. Temp root override env: `SUBTITLEEXTRACTSLATOR_TEMPDIR`.
-4. SUP-to-PNG decode is built-in C# (no external converter command).
-5. OCR is built-in C# and calls local OpenAI-compatible chat completion endpoint.
+4. SUP-to-PNG decode and VOBSub subunit decode are built-in C# (no external converter command).
+5. OCR is built-in C# and calls a local OpenAI-compatible chat completion endpoint.
+6. Before OCR/translation traffic (CLI mode), the runtime health-checks the endpoint via its models URL (see skill `references/cli.md`, Endpoint health check).
 
-OCR environment defaults:
+OCR environment defaults (full list ships with the skill in `references/cli.md`):
 
-1. `LLM_ENDPOINT`: `http://localhost:1234/v1/chat/completions`
+1. `LLM_ENDPOINT`: `http://localhost:1234/v1/chat/completions` (OCR) / `http://localhost:1234/api/v1/chat` (translation)
 2. `LLM_MODEL`: `qwen3.5-9b-uncensored-hauhaucs-aggressive`
-3. `SUBTITLEEXTRACTSLATOR_PGS_OCR_TIMEOUT_SECONDS`: default `120`, clamp `5..600`
-4. `SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES`: default `160`, clamp `1..2000`
+3. `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_TIMEOUT_SECONDS` (legacy `SUBTITLEEXTRACTSLATOR_PGS_OCR_TIMEOUT_SECONDS`): default `120`, clamp `5..600`
+4. `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_BATCH_SIZE` (legacy `SUBTITLEEXTRACTSLATOR_PGS_OCR_BATCH_SIZE`): default `8`, clamp `1..20`
+5. `SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES`: default `160`, clamp `1..2000` (PGS branch only)
 
 Reasoning behavior for OCR:
 

@@ -16,6 +16,7 @@ namespace SubtitleExtractslator.Cli;
 [JsonSerializable(typeof(OpenSubtitlesLoginPayload))]
 [JsonSerializable(typeof(OpenSubtitlesDownloadPayload))]
 [JsonSerializable(typeof(PgsArtifactManifest))]
+[JsonSerializable(typeof(VobSubArtifactManifest))]
 [JsonSerializable(typeof(List<SubtitleOperations.PgsTimelineEntry>))]
 [JsonSerializable(typeof(JsonObject))]
 internal partial class AppJsonContext : JsonSerializerContext

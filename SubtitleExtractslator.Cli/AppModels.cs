@@ -156,3 +156,16 @@ internal sealed record PgsArtifactManifest(
     string TimelinePath,
     int ImageCount,
     int CueCount);
+
+internal sealed record VobSubArtifactManifest(
+    string Input,
+    string Output,
+    string SelectedLanguage,
+    string PreferredLanguage,
+    int SubtitleOrder,
+    string CodecName,
+    string FramesDirectory,
+    string TimelinePath,
+    int PacketCount,
+    int DecodedImageCount,
+    int UniqueImageCount);

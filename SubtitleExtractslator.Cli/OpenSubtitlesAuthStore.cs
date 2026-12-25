@@ -75,6 +75,12 @@ internal static class OpenSubtitlesAuthStore
             File.Delete(CachePath);
         }
 
+        var legacyPath = GetLegacyRelativeCachePath();
+        if (File.Exists(legacyPath))
+        {
+            File.Delete(legacyPath);
+        }
+
         return new AuthCommandResult(
             "clear",
             true,
@@ -120,9 +126,46 @@ internal static class OpenSubtitlesAuthStore
         }
     }
 
+    private static string GetLegacyRelativeCachePath()
+        => Path.Combine(Environment.CurrentDirectory, "SubtitleExtractslator", "opensubtitles.auth.json");
+
+    private static string ResolveExistingCachePath()
+    {
+        if (File.Exists(CachePath))
+        {
+            return CachePath;
+        }
+
+        var legacyPath = GetLegacyRelativeCachePath();
+        if (!File.Exists(legacyPath)
+            || string.Equals(Path.GetFullPath(legacyPath), Path.GetFullPath(CachePath), StringComparison.OrdinalIgnoreCase))
+        {
+            return CachePath;
+        }
+
+        try
+        {
+            var dir = Path.GetDirectoryName(CachePath);
+            if (!string.IsNullOrWhiteSpace(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+
+            File.Copy(legacyPath, CachePath, overwrite: true);
+            CliRuntimeLog.Info("auth", $"Migrated legacy OpenSubtitles auth cache from {legacyPath} to {CachePath}.");
+        }
+        catch (Exception ex)
+        {
+            CliRuntimeLog.Warn("auth", $"Legacy OpenSubtitles auth cache migration failed; reading legacy file in place. error={ex.Message}");
+        }
+
+        return legacyPath;
+    }
+
     private static OpenSubtitlesAuthState ReadRequiredState()
     {
-        if (!File.Exists(CachePath))
+        var existingPath = ResolveExistingCachePath();
+        if (!File.Exists(existingPath))
         {
             throw OpenSubtitlesAuthException.ReloginRequired(
                 "OpenSubtitles sk auth is empty.");
@@ -130,7 +173,7 @@ internal static class OpenSubtitlesAuthStore
 
         try
         {
-            var json = File.ReadAllText(CachePath);
+            var json = File.ReadAllText(existingPath);
             var state = JsonSerializer.Deserialize(json, AppJsonContext.Default.OpenSubtitlesAuthState);
             if (state is null)
             {

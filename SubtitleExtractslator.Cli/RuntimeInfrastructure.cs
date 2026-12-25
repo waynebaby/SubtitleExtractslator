@@ -1812,6 +1812,285 @@ internal sealed class ExternalTranslationProvider : ITranslationProvider
     }
 }
 
+internal static class LlmEndpointHealth
+{
+    private static readonly HttpClient HealthHttp = new() { Timeout = TimeSpan.FromSeconds(15) };
+
+    private static readonly string[] KnownChatSuffixes =
+    [
+        "/chat/completions",
+        "/completions",
+        "/responses",
+        "/messages",
+        "/api/v1/chat",
+        "/v1/chat",
+        "/api/chat",
+        "/chat",
+        "/generate"
+    ];
+
+    public static async Task EnsureOcrEndpointHealthyAsync(string endpoint, string model)
+    {
+        await EnsureHealthyAsync(endpoint, model, "bitmap OCR", validateModel: true);
+    }
+
+    public static async Task EnsureTranslationEndpointHealthyAsync()
+    {
+        var settings = ExternalTranslationProvider.LlmSettings.FromEnvironment();
+        await EnsureHealthyAsync(settings.Endpoint, settings.Model, "translation", validateModel: false);
+    }
+
+    internal static string DeriveModelsUrl(string endpoint)
+    {
+        var url = endpoint.Trim();
+        while (url.EndsWith('/'))
+        {
+            url = url[..^1];
+        }
+
+        if (url.EndsWith("/models", StringComparison.OrdinalIgnoreCase))
+        {
+            return url;
+        }
+
+        foreach (var suffix in KnownChatSuffixes)
+        {
+            if (url.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+            {
+                url = url[..^suffix.Length];
+                break;
+            }
+        }
+
+        return url + "/models";
+    }
+
+    private static async Task EnsureHealthyAsync(string endpoint, string model, string purpose, bool validateModel)
+    {
+        if (string.IsNullOrWhiteSpace(endpoint))
+        {
+            throw new InvalidOperationException($"{purpose} requires a configured LLM_ENDPOINT, but no endpoint is set.");
+        }
+
+        var modelsUrl = DeriveModelsUrl(endpoint);
+        CliRuntimeLog.Info(
+            "llm-health",
+            $"Endpoint health check for {purpose}. modelsUrl={modelsUrl} model={model} validateModel={validateModel}");
+
+        HttpResponseMessage response;
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, modelsUrl);
+            ApplyAuthHeader(request);
+            response = await HealthHttp.SendAsync(request);
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException(
+                $"{purpose} endpoint health check failed: {modelsUrl} is not reachable ({ex.Message}). "
+                + "The endpoint process may not be listening or the port may be wrong. No subtitle output was written. "
+                + "Start the model server or fix LLM_ENDPOINT, then retry.",
+                ex);
+        }
+
+        using (response)
+        {
+            var statusCode = (int)response.StatusCode;
+            if (!response.IsSuccessStatusCode)
+            {
+                if (!validateModel)
+                {
+                    // Any HTTP answer proves the port is listening; strict model-list validation is OCR-only.
+                    CliRuntimeLog.Warn(
+                        "llm-health",
+                        $"{purpose} health check: {modelsUrl} answered HTTP {statusCode}; treating endpoint as listening.");
+                    return;
+                }
+
+                throw new InvalidOperationException(
+                    $"{purpose} endpoint health check failed: {modelsUrl} returned HTTP {statusCode}. "
+                    + "No subtitle output was written. Check that the server exposes an OpenAI-compatible /models endpoint, "
+                    + "then retry.");
+            }
+
+            string bodyText;
+            try
+            {
+                bodyText = await response.Content.ReadAsStringAsync();
+            }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException(
+                    $"{purpose} endpoint health check failed: {modelsUrl} returned HTTP 200 but the body could not be read ({ex.Message}).",
+                    ex);
+            }
+
+            if (!validateModel)
+            {
+                CliRuntimeLog.Info("llm-health", $"{purpose} health check passed (endpoint reachable). modelsUrl={modelsUrl}");
+                return;
+            }
+
+            JsonDocument doc;
+            try
+            {
+                doc = JsonDocument.Parse(bodyText);
+            }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException(
+                    $"{purpose} endpoint health check failed: {modelsUrl} returned HTTP 200 but the body is not valid JSON ({ex.Message}). "
+                    + "No subtitle output was written.",
+                    ex);
+            }
+
+            using (doc)
+            {
+                if (!doc.RootElement.TryGetProperty("data", out var data) || doc.RootElement.GetProperty("data").ValueKind != JsonValueKind.Array)
+                {
+                    throw new InvalidOperationException(
+                        $"{purpose} endpoint health check failed: {modelsUrl} did not return a model list (no \"data\" array). "
+                        + "No subtitle output was written.");
+                }
+
+                var available = new List<string>();
+                JsonElement? modelEntry = null;
+                foreach (var entry in data.EnumerateArray())
+                {
+                    if (entry.ValueKind != JsonValueKind.Object) continue;
+                    var id = entry.TryGetProperty("id", out var idEl) ? idEl.GetString() : null;
+                    if (string.IsNullOrWhiteSpace(id)) continue;
+                    available.Add(id);
+                    if (modelEntry is null && MatchesModel(id, model))
+                    {
+                        modelEntry = entry;
+                    }
+                }
+
+                if (modelEntry is null)
+                {
+                    var shown = available.Count == 0 ? "(none)" : string.Join(", ", available.Take(20));
+                    throw new InvalidOperationException(
+                        $"{purpose} endpoint health check failed: model '{model}' is not served by {modelsUrl}. "
+                        + $"Available models: {shown}. Set LLM_MODEL to one of the available models, then retry.");
+                }
+
+                ValidateModelState(purpose, modelsUrl, model, modelEntry.Value);
+                ValidateVisionCapability(purpose, model, modelEntry.Value);
+                CliRuntimeLog.Info("llm-health", $"{purpose} endpoint health check passed. model={model}");
+            }
+        }
+    }
+
+    private static bool MatchesModel(string id, string model)
+    {
+        if (string.IsNullOrWhiteSpace(model))
+        {
+            return true;
+        }
+
+        return id.Equals(model, StringComparison.OrdinalIgnoreCase)
+            || id.EndsWith("/" + model, StringComparison.OrdinalIgnoreCase)
+            || model.EndsWith("/" + id, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void ValidateModelState(string purpose, string modelsUrl, string model, JsonElement entry)
+    {
+        foreach (var key in new[] { "state", "status" })
+        {
+            if (!entry.TryGetProperty(key, out var stateEl))
+            {
+                continue;
+            }
+
+            // Accept both "state": "loaded" and "status": { "value": "loaded" } shapes.
+            var stateCandidate = stateEl;
+            if (stateEl.ValueKind == JsonValueKind.Object
+                && stateEl.TryGetProperty("value", out var nested)
+                && nested.ValueKind == JsonValueKind.String)
+            {
+                stateCandidate = nested;
+            }
+
+            if (stateCandidate.ValueKind != JsonValueKind.String)
+            {
+                continue;
+            }
+
+            var state = stateCandidate.GetString()?.Trim().ToLowerInvariant();
+            if (string.IsNullOrWhiteSpace(state))
+            {
+                continue;
+            }
+
+            if (state is "loaded" or "ready" or "active" or "running" or "online")
+            {
+                return;
+            }
+
+            throw new InvalidOperationException(
+                $"{purpose} endpoint health check failed: model '{model}' on {modelsUrl} reports {key}={state} (not loaded). "
+                + "Load the model in the server, then retry.");
+        }
+    }
+
+    private static void ValidateVisionCapability(string purpose, string model, JsonElement entry)
+    {
+        JsonElement modalities = default;
+        var found = false;
+
+        if (entry.TryGetProperty("input_modalities", out var direct)
+            && direct.ValueKind == JsonValueKind.Array)
+        {
+            modalities = direct;
+            found = true;
+        }
+        else if (entry.TryGetProperty("architecture", out var architecture)
+            && architecture.ValueKind == JsonValueKind.Object
+            && architecture.TryGetProperty("input_modalities", out var nested)
+            && nested.ValueKind == JsonValueKind.Array)
+        {
+            modalities = nested;
+            found = true;
+        }
+
+        if (!found)
+        {
+            CliRuntimeLog.Info(
+                "llm-health",
+                $"Vision capability not reported by {purpose} endpoint for model '{model}'; proceeding on the operator's configuration.");
+            return;
+        }
+
+        var hasImage = modalities.EnumerateArray().Any(x =>
+            x.ValueKind == JsonValueKind.String
+            && x.GetString()?.Contains("image", StringComparison.OrdinalIgnoreCase) == true);
+        if (!hasImage)
+        {
+            throw new InvalidOperationException(
+                $"{purpose} endpoint health check failed: model '{model}' reports input_modalities without image support. "
+                + "Bitmap OCR requires a vision-capable model. Set LLM_MODEL to a vision model, then retry.");
+        }
+    }
+
+    private static void ApplyAuthHeader(HttpRequestMessage request)
+    {
+        var authType = Environment.GetEnvironmentVariable("LLM_AUTH_TYPE")?.Trim().ToLowerInvariant();
+        if (authType == "none")
+        {
+            return;
+        }
+
+        var apiKey = Environment.GetEnvironmentVariable("LLM_API_KEY")
+            ?? Environment.GetEnvironmentVariable("OPENAI_API_KEY")
+            ?? Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY");
+        if (!string.IsNullOrWhiteSpace(apiKey))
+        {
+            request.Headers.TryAddWithoutValidation("Authorization", $"Bearer {apiKey}");
+        }
+    }
+}
+
 internal static class McpSamplingRuntimeContext
 {
     private static readonly AsyncLocal<McpServer?> Current = new();

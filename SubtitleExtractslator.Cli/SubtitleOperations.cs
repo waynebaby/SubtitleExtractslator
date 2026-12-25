@@ -7,6 +7,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using ModelContextProtocol.Protocol;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 
 namespace SubtitleExtractslator.Cli;
 
@@ -434,6 +436,12 @@ internal sealed class SubtitleOperations
         var ffmpeg = ResolveExecutable("ffmpeg");
         if (IsBitmapSubtitleCodec(selected.CodecName))
         {
+            if (selected.CodecName.Equals("dvd_subtitle", StringComparison.OrdinalIgnoreCase))
+            {
+                CliRuntimeLog.Info("extract", $"Selected bitmap subtitle track codec={selected.CodecName}. Enter VOBSub render + OCR branch.");
+                return await ExtractVobSubBitmapWithOcrAsync(input, output, selected, preferredLanguage);
+            }
+
             CliRuntimeLog.Info("extract", $"Selected bitmap subtitle track codec={selected.CodecName}. Enter PGS extraction + OCR branch.");
             return await ExtractBitmapSubtitleWithOcrAsync(input, output, selected, preferredLanguage);
         }
@@ -650,6 +658,13 @@ internal sealed class SubtitleOperations
 
         CliRuntimeLog.Info("extract", $"PGS artifacts ready. sup={supPath} pngCount={decoded.Count} timelineCount={timeline.Count}");
 
+        if (_modeContext == ModeContext.Cli)
+        {
+            // R5: real endpoint health check before routing OCR traffic.
+            var pgsOcrSettings = ResolveBitmapOcrSettings();
+            await LlmEndpointHealth.EnsureOcrEndpointHealthyAsync(pgsOcrSettings.Endpoint, pgsOcrSettings.Model);
+        }
+
         var cues = await BuildOcrCuesAsync(timeline);
         if (cues.Count == 0)
         {
@@ -667,6 +682,558 @@ internal sealed class SubtitleOperations
             "pgs-extract-png-timeline-ocr",
             jobDir,
             manifestPath);
+    }
+
+    private async Task<ExtractionResult> ExtractVobSubBitmapWithOcrAsync(
+        string input,
+        string output,
+        SubtitleTrack track,
+        string preferredLanguage)
+    {
+        var ffmpeg = ResolveExecutable("ffmpeg");
+
+        var artifactRoot = RuntimePathPolicy.GetIntermediateDirectory("vobsub");
+        var jobId = $"{Path.GetFileNameWithoutExtension(input)}.{DateTimeOffset.UtcNow:yyyyMMdd_HHmmss}.{Guid.NewGuid():N}";
+        var jobDir = Path.Combine(artifactRoot, SanitizePathSegment(jobId));
+        var framesDir = Path.Combine(jobDir, "frames");
+        Directory.CreateDirectory(framesDir);
+
+        var timelinePath = Path.Combine(jobDir, "timeline.json");
+        var manifestPath = Path.Combine(jobDir, "manifest.json");
+
+        // R2: cue timing comes from ffprobe packets; never re-timed, merged, or split.
+        var packets = await ProbeSubtitlePacketTimelineAsync(input, track.SubtitleOrder);
+        if (packets.Count == 0)
+        {
+            throw new InvalidOperationException(
+                $"VOBSub extraction found no subtitle packets on stream order {track.SubtitleOrder}. Artifacts: {jobDir}");
+        }
+
+        CliRuntimeLog.Info(
+            "extract",
+            $"VOBSub packet timeline probed. packets={packets.Count} firstStart={packets[0].Start:F3}s lastEnd={(packets[^1].Start + packets[^1].Duration):F3}s");
+
+        // Dump raw subunit packets (each Matroska dvd_subtitle packet is one VOBSub subunit).
+        var rawDataPath = Path.Combine(jobDir, "subunits.bin");
+        var dumpArgs = $"-nostdin -hide_banner -y -i {QuoteArg(input)} -map 0:s:{track.SubtitleOrder} -c copy -f data {QuoteArg(rawDataPath)}";
+        CliRuntimeLog.Info("extract", $"Running ffmpeg VOBSub subunit dump: {QuoteArg(ffmpeg)} {dumpArgs}");
+        await RunProcessAsync(ffmpeg, dumpArgs);
+        var rawData = await File.ReadAllBytesAsync(rawDataPath);
+
+        var expectedRawSize = packets.Sum(x => (long)x.Size);
+        if (rawData.Length != expectedRawSize)
+        {
+            throw new InvalidOperationException(
+                $"VOBSub subunit dump size mismatch. expected={expectedRawSize} actual={rawData.Length}. Artifacts: {jobDir}");
+        }
+
+        // Decode each subunit to PNG natively. libass (ffmpeg `subtitles` filter) rejects
+        // bitmap subtitle streams, so no render-based route is usable for VOBSub.
+        var decoder = new VobSubDecoderState();
+        var packetTimeline = new List<PgsTimelineEntry>(packets.Count);
+        var packetToUniqueIndex = new int[packets.Count];
+        var hashToUniqueIndex = new Dictionary<string, int>(StringComparer.Ordinal);
+        var uniqueFramePaths = new List<string>();
+        var rawOffset = 0;
+
+        for (var i = 0; i < packets.Count; i++)
+        {
+            var packet = rawData.AsSpan(rawOffset, packets[i].Size);
+            rawOffset += packets[i].Size;
+
+            var image = VobSubDecoder.Decode(packet, decoder);
+            if (image is null || image.Width <= 0 || image.Height <= 1)
+            {
+                throw new InvalidOperationException(
+                    $"VOBSub subunit {i + 1}/{packets.Count} failed to decode to a bitmap. "
+                    + $"Refusing to write a misaligned or incomplete SRT. Evidence artifacts: {jobDir}");
+            }
+
+            var framePath = Path.Combine(framesDir, $"f{i + 1:D5}.png");
+            using (var frame = Image.LoadPixelData<Rgba32>(image.Pixels, image.Width, image.Height))
+            {
+                frame.SaveAsPng(framePath);
+            }
+
+            var hashKey = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(framePath)));
+            if (!hashToUniqueIndex.TryGetValue(hashKey, out var uniqueIndex))
+            {
+                uniqueIndex = uniqueFramePaths.Count;
+                hashToUniqueIndex[hashKey] = uniqueIndex;
+                uniqueFramePaths.Add(framePath);
+            }
+
+            packetToUniqueIndex[i] = uniqueIndex;
+            packetTimeline.Add(new PgsTimelineEntry(
+                i + 1,
+                framePath,
+                TimeSpan.FromSeconds(packets[i].Start),
+                TimeSpan.FromSeconds(packets[i].Start + Math.Max(packets[i].Duration, 0))));
+        }
+
+        CliRuntimeLog.Info(
+            "extract",
+            $"VOBSub subunits decoded to PNG. packets={packets.Count} uniqueImages={uniqueFramePaths.Count}");
+
+        await File.WriteAllTextAsync(
+            timelinePath,
+            JsonSerializer.Serialize(packetTimeline, AppJsonContext.Default.ListPgsTimelineEntry),
+            Encoding.UTF8);
+
+        var ocrSettings = ResolveBitmapOcrSettings();
+        var uniqueTexts = new string?[uniqueFramePaths.Count];
+
+        if (_modeContext == ModeContext.Cli)
+        {
+            // R5: real endpoint health check before routing OCR traffic.
+            await LlmEndpointHealth.EnsureOcrEndpointHealthyAsync(ocrSettings.Endpoint, ocrSettings.Model);
+            uniqueTexts = await RunVobSubBatchOcrAsync(uniqueFramePaths, ocrSettings);
+        }
+        else
+        {
+            var retryCount = ResolveLlmRetryCount();
+            for (var u = 0; u < uniqueFramePaths.Count; u++)
+            {
+                uniqueTexts[u] = await RunBitmapOcrSamplingWithRetryAsync(uniqueFramePaths[u], ocrSettings.Model, retryCount);
+            }
+        }
+
+        // R2/R3: one cue per packet, monotonic timeline, never a misaligned or partial SRT.
+        var cues = new List<SubtitleCue>(packets.Count);
+        for (var i = 0; i < packets.Count; i++)
+        {
+            var cleaned = NormalizeOcrText(uniqueTexts[packetToUniqueIndex[i]] ?? string.Empty);
+            if (cleaned.Length == 0)
+            {
+                throw new InvalidOperationException(
+                    $"VOBSub OCR produced empty text for packet {i + 1}/{packets.Count} (frame {packetTimeline[i].ImagePath}). "
+                    + $"Refusing to write a misaligned or incomplete SRT. Evidence artifacts: {jobDir}");
+            }
+
+            var start = TimeSpan.FromSeconds(packets[i].Start);
+            var end = packets[i].Duration > 0
+                ? start + TimeSpan.FromSeconds(packets[i].Duration)
+                : i + 1 < packets.Count
+                    ? TimeSpan.FromSeconds(packets[i + 1].Start)
+                    : start + TimeSpan.FromSeconds(2);
+            if (i + 1 < packets.Count && end > TimeSpan.FromSeconds(packets[i + 1].Start))
+            {
+                end = TimeSpan.FromSeconds(packets[i + 1].Start);
+            }
+
+            if (end < start)
+            {
+                end = start;
+            }
+
+            cues.Add(new SubtitleCue(i + 1, start, end, SplitCueLines(cleaned)));
+        }
+
+        var manifest = new VobSubArtifactManifest(
+            input,
+            output,
+            track.Language,
+            preferredLanguage,
+            track.SubtitleOrder,
+            track.CodecName,
+            framesDir,
+            timelinePath,
+            packets.Count,
+            packets.Count,
+            uniqueFramePaths.Count);
+        await File.WriteAllTextAsync(
+            manifestPath,
+            JsonSerializer.Serialize(manifest, AppJsonContext.Default.VobSubArtifactManifest),
+            Encoding.UTF8);
+
+        await SaveSrtAsync(output, cues);
+        CliRuntimeLog.Info(
+            "extract",
+            $"VOBSub OCR SRT created. cues={cues.Count} uniqueImages={uniqueFramePaths.Count} output={output}");
+
+        return new ExtractionResult(
+            input,
+            output,
+            track.Language,
+            "vobsub-decode-png-timeline-ocr",
+            jobDir,
+            manifestPath);
+    }
+
+    private sealed record VobSubPacket(double Start, double Duration, int Size);
+
+    private static async Task<List<VobSubPacket>> ProbeSubtitlePacketTimelineAsync(string input, int subtitleOrder)
+    {
+        using var scope = CliRuntimeLog.BeginScope("ffprobe", $"Probe VOBSub packet timeline: stream s:{subtitleOrder}");
+        await FfmpegBootstrap.EnsureAsync();
+
+        var ffprobe = ResolveExecutable("ffprobe");
+        var args = $"-v error -select_streams s:{subtitleOrder} -show_entries packet=pts_time,duration_time,size -of csv=p=0 {QuoteArg(input)}";
+        CliRuntimeLog.Info("ffprobe", $"Running ffprobe: {QuoteArg(ffprobe)} {args}");
+        var output = await RunProcessAsync(ffprobe, args);
+
+        var packets = new List<VobSubPacket>();
+        foreach (var rawLine in output.Split('\n'))
+        {
+            var line = rawLine.Trim();
+            if (line.Length == 0)
+            {
+                continue;
+            }
+
+            var parts = line.Split(',');
+            if (!TryParseInvariantDouble(parts[0], out var pts)
+                || double.IsNaN(pts)
+                || double.IsInfinity(pts))
+            {
+                continue;
+            }
+
+            var duration = parts.Length > 1
+                && TryParseInvariantDouble(parts[1], out var parsedDuration)
+                && parsedDuration > 0
+                    ? parsedDuration
+                    : 0d;
+            var size = parts.Length > 2
+                && int.TryParse(parts[2].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedSize)
+                && parsedSize > 0
+                    ? parsedSize
+                    : 0;
+            packets.Add(new VobSubPacket(Math.Max(pts, 0), duration, size));
+        }
+
+        packets.Sort((a, b) => a.Start.CompareTo(b.Start));
+        CliRuntimeLog.Info("ffprobe", $"VOBSub packet timeline parsed. packets={packets.Count}");
+        return packets;
+    }
+
+    private static bool TryParseInvariantDouble(string value, out double result)
+        => double.TryParse(value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out result);
+
+    private async Task<string?[]> RunVobSubBatchOcrAsync(IReadOnlyList<string> uniqueFramePaths, BitmapOcrSettings settings)
+    {
+        var batchSize = ResolveBitmapOcrBatchSize();
+        var retryCount = ResolveLlmRetryCount();
+        var parallelism = ResolveGlobalLlmParallelism();
+        var results = new string?[uniqueFramePaths.Count];
+
+        var batches = new List<List<int>>();
+        for (var start = 0; start < uniqueFramePaths.Count; start += batchSize)
+        {
+            batches.Add(Enumerable.Range(start, Math.Min(batchSize, uniqueFramePaths.Count - start)).ToList());
+        }
+
+        CliRuntimeLog.Info("extract", $"VOBSub OCR batches={batches.Count} batchSize={batchSize} retryCount={retryCount} parallelism={parallelism}");
+
+        using var limiter = new SemaphoreSlim(parallelism);
+        var tasks = batches.Select(async batch =>
+        {
+            await limiter.WaitAsync();
+            try
+            {
+                var paths = batch.Select(x => uniqueFramePaths[x]).ToList();
+                var texts = await RunBitmapOcrBatchWithRetryAsync(paths, settings, retryCount);
+                for (var i = 0; i < batch.Count; i++)
+                {
+                    results[batch[i]] = texts[i];
+                }
+            }
+            finally
+            {
+                limiter.Release();
+            }
+        }).ToList();
+        await Task.WhenAll(tasks);
+
+        return results;
+    }
+
+    private static async Task<string[]> RunBitmapOcrBatchWithRetryAsync(
+        IReadOnlyList<string> imagePaths,
+        BitmapOcrSettings settings,
+        int retryCount)
+    {
+        var expected = imagePaths.Count;
+        var correctionHint = string.Empty;
+        Exception? lastError = null;
+
+        for (var attempt = 1; attempt <= retryCount; attempt++)
+        {
+            try
+            {
+                CliRuntimeLog.Info(
+                    "extract",
+                    $"Bitmap OCR batch request attempt {attempt}/{retryCount}. images={expected} model={settings.Model} endpoint={settings.Endpoint}");
+                var payload = BuildBitmapOcrBatchPayload(settings.Model, imagePaths, correctionHint);
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(settings.TimeoutSeconds));
+                using var request = new HttpRequestMessage(HttpMethod.Post, settings.Endpoint)
+                {
+                    Content = new StringContent(payload, Encoding.UTF8, "application/json")
+                };
+
+                using var response = await BitmapOcrHttp.SendAsync(request, cts.Token);
+                var body = await response.Content.ReadAsStringAsync(cts.Token);
+                if (!response.IsSuccessStatusCode)
+                {
+                    if (LooksLikeMultimodalNotSupported(body))
+                    {
+                        throw new InvalidOperationException(
+                            "Bitmap OCR requires a multimodal-capable model/endpoint. "
+                            + "Set LLM_ENDPOINT to an OpenAI-compatible chat-completions endpoint with image support, "
+                            + "and set LLM_MODEL to a vision-capable model.");
+                    }
+
+                    throw new InvalidOperationException(
+                        $"Bitmap OCR HTTP error. status={(int)response.StatusCode} attempt={attempt} body={TruncateForLog(body, 600)}");
+                }
+
+                var responseText = ExtractBitmapOcrText(body);
+                if (TryParseNumberedOcrBlocks(responseText, expected, out var texts, out var reason))
+                {
+                    return texts;
+                }
+
+                correctionHint =
+                    $"Your previous response was invalid: {reason}. "
+                    + $"You must return exactly {expected} numbered blocks, one per image, in order [1]..[{expected}].";
+                CliRuntimeLog.Warn("extract", $"Bitmap OCR batch count validation failed. attempt={attempt} reason={reason}");
+            }
+            catch (Exception ex)
+            {
+                lastError = ex;
+                CliRuntimeLog.Warn("extract", $"Bitmap OCR batch attempt failed. attempt={attempt} error={ex.Message}");
+            }
+        }
+
+        throw new InvalidOperationException(
+            $"Bitmap OCR batch failed after {retryCount} attempt(s) and never produced a validated {expected}-block response. "
+            + "No SRT was written. Last error: " + (lastError?.Message ?? "count validation failure"),
+            lastError);
+    }
+
+    private static string BuildBitmapOcrBatchPayload(string model, IReadOnlyList<string> imagePaths, string correctionHint)
+    {
+        var content = new JsonArray
+        {
+            new JsonObject
+            {
+                ["type"] = "text",
+                ["text"] = BuildBitmapOcrBatchInstruction(imagePaths.Count, correctionHint)
+            }
+        };
+
+        foreach (var imagePath in imagePaths)
+        {
+            var imageBytes = File.ReadAllBytes(imagePath);
+            content.Add(new JsonObject
+            {
+                ["type"] = "image_url",
+                ["image_url"] = new JsonObject
+                {
+                    ["url"] = $"data:image/png;base64,{Convert.ToBase64String(imageBytes)}"
+                }
+            });
+        }
+
+        var payload = new JsonObject
+        {
+            ["model"] = model,
+            ["temperature"] = 0.0,
+            ["messages"] = new JsonArray(
+                new JsonObject
+                {
+                    ["role"] = "user",
+                    ["content"] = content
+                })
+        };
+
+        return JsonSerializer.Serialize(payload, AppJsonContext.Default.JsonObject);
+    }
+
+    private static string BuildBitmapOcrBatchInstruction(int imageCount, string correctionHint)
+    {
+        var builder = new StringBuilder();
+        builder.Append("These are ")
+            .Append(imageCount)
+            .Append(" bitmap subtitle frames extracted from a DVD subtitle track, numbered 1 to ")
+            .Append(imageCount)
+            .Append(" in the order provided.\n")
+            .Append("For EACH image, read and output only the subtitle text that is actually visible in that image. ")
+            .Append("Never invent, complete, translate, or guess text that is not visible.\n")
+            .Append("Output format, exactly one numbered block per image, in order:\n")
+            .Append("[1]\n")
+            .Append("<text visible in image 1>\n")
+            .Append("[2]\n")
+            .Append("<text visible in image 2>\n");
+        if (!string.IsNullOrWhiteSpace(correctionHint))
+        {
+            builder.Append('\n').Append(correctionHint);
+        }
+
+        return builder.ToString();
+    }
+
+    private static bool TryParseNumberedOcrBlocks(string responseText, int expected, out string[] texts, out string reason)
+    {
+        texts = Array.Empty<string>();
+        var safeText = responseText ?? string.Empty;
+        var markers = Regex.Matches(safeText, @"(?m)^[ \t]*\[(\d+)\][ \t]*");
+        if (markers.Count == 0)
+        {
+            reason = "no numbered blocks like [1] were found in the response";
+            return false;
+        }
+
+        var parsed = new string?[expected];
+        for (var i = 0; i < markers.Count; i++)
+        {
+            if (!int.TryParse(markers[i].Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var index)
+                || index < 1
+                || index > expected)
+            {
+                continue;
+            }
+
+            var blockStart = markers[i].Index + markers[i].Length;
+            var blockEnd = i + 1 < markers.Count ? markers[i + 1].Index : safeText.Length;
+            var blockText = safeText[blockStart..blockEnd].Trim();
+            parsed[index - 1] ??= blockText;
+        }
+
+        var missing = Enumerable.Range(1, expected).Where(x => parsed[x - 1] is null).ToList();
+        if (missing.Count > 0)
+        {
+            reason = $"blocks for image numbers [{string.Join(", ", missing)}] are missing";
+            return false;
+        }
+
+        texts = parsed.Select(x => x ?? string.Empty).ToArray();
+        reason = string.Empty;
+        return true;
+    }
+
+    private static async Task<string> RunBitmapOcrSamplingWithRetryAsync(string imagePath, string model, int retryCount)
+    {
+        var server = McpSamplingRuntimeContext.CurrentServer;
+        if (server is null)
+        {
+            throw new InvalidOperationException(
+                "MCP bitmap OCR requires sampling server scope, but current MCP server is unavailable.");
+        }
+
+        var imageBytes = await File.ReadAllBytesAsync(imagePath);
+        var base64 = Convert.ToBase64String(imageBytes);
+
+        Exception? lastError = null;
+        for (var attempt = 1; attempt <= retryCount; attempt++)
+        {
+            try
+            {
+                var request = new CreateMessageRequestParams
+                {
+                    MaxTokens = 512,
+                    Temperature = 0,
+                    Messages =
+                    [
+                        new SamplingMessage
+                        {
+                            Role = Role.User,
+                            Content =
+                            [
+                                new TextContentBlock
+                                {
+                                    Text = "Read and output only the subtitle text that is actually visible in the attached image. "
+                                        + "Never invent, complete, translate, or guess text that is not visible. "
+                                        + "If no subtitle text is visible, output exactly (empty)."
+                                },
+                                new ImageContentBlock
+                                {
+                                    Data = imageBytes,
+                                    MimeType = "image/png"
+                                }
+                            ]
+                        }
+                    ],
+                    ModelPreferences = string.IsNullOrWhiteSpace(model)
+                        ? null
+                        : new ModelPreferences
+                        {
+                            Hints =
+                            [
+                                new ModelHint { Name = model }
+                            ]
+                        }
+                };
+
+                var sampled = await server.SampleAsync(request);
+                var sampledText = string.Join(
+                    "\n",
+                    sampled.Content
+                        .OfType<TextContentBlock>()
+                        .Select(x => x.Text)
+                        .Where(x => !string.IsNullOrWhiteSpace(x)));
+
+                var cleaned = NormalizeOcrText(sampledText);
+                if (cleaned.Length == 0 || cleaned.Equals("(empty)", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException($"Bitmap OCR sampling returned empty text for {imagePath}.");
+                }
+
+                return cleaned;
+            }
+            catch (Exception ex)
+            {
+                lastError = ex;
+                CliRuntimeLog.Warn("extract", $"Bitmap OCR sampling attempt failed. attempt={attempt} error={ex.Message}");
+            }
+        }
+
+        throw new InvalidOperationException(
+            $"Bitmap OCR sampling failed after {retryCount} attempt(s) for {imagePath}. No SRT was written.",
+            lastError);
+    }
+
+    private static int ResolveBitmapOcrBatchSize()
+    {
+        var raw = ResolveBitmapOcrEnvValue("BATCH_SIZE");
+        if (string.IsNullOrWhiteSpace(raw)
+            || !int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+            || parsed <= 0)
+        {
+            return 8;
+        }
+
+        return Math.Clamp(parsed, 1, 20);
+    }
+
+    private static int ResolveLlmRetryCount()
+    {
+        var overrideCount = LlmRuntimeOverrides.GetRetryCountOverride();
+        if (overrideCount is > 0)
+        {
+            return Math.Clamp(overrideCount.Value, 1, 20);
+        }
+
+        var raw = Environment.GetEnvironmentVariable("LLM_RETRY_COUNT");
+        if (!string.IsNullOrWhiteSpace(raw)
+            && int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+            && parsed > 0)
+        {
+            return Math.Clamp(parsed, 1, 20);
+        }
+
+        return 3;
+    }
+
+    private static string? ResolveBitmapOcrEnvValue(string suffix)
+    {
+        var primary = Environment.GetEnvironmentVariable($"SUBTITLEEXTRACTSLATOR_BITMAP_OCR_{suffix}");
+        if (!string.IsNullOrWhiteSpace(primary))
+        {
+            return primary;
+        }
+
+        return Environment.GetEnvironmentVariable($"SUBTITLEEXTRACTSLATOR_PGS_OCR_{suffix}");
     }
 
     private async Task<List<SubtitleCue>> BuildOcrCuesAsync(List<PgsTimelineEntry> timeline)
@@ -745,7 +1312,7 @@ internal sealed class SubtitleOperations
         var endpoint = Environment.GetEnvironmentVariable("LLM_ENDPOINT");
         if (string.IsNullOrWhiteSpace(endpoint))
         {
-            endpoint = Environment.GetEnvironmentVariable("SUBTITLEEXTRACTSLATOR_PGS_OCR_ENDPOINT");
+            endpoint = ResolveBitmapOcrEnvValue("ENDPOINT");
         }
 
         if (string.IsNullOrWhiteSpace(endpoint))
@@ -756,7 +1323,7 @@ internal sealed class SubtitleOperations
         var model = Environment.GetEnvironmentVariable("LLM_MODEL");
         if (string.IsNullOrWhiteSpace(model))
         {
-            model = Environment.GetEnvironmentVariable("SUBTITLEEXTRACTSLATOR_PGS_OCR_MODEL");
+            model = ResolveBitmapOcrEnvValue("MODEL");
         }
 
         if (string.IsNullOrWhiteSpace(model))
@@ -764,7 +1331,7 @@ internal sealed class SubtitleOperations
             model = "qwen3.5-9b-uncensored-hauhaucs-aggressive";
         }
 
-        var timeoutRaw = Environment.GetEnvironmentVariable("SUBTITLEEXTRACTSLATOR_PGS_OCR_TIMEOUT_SECONDS");
+        var timeoutRaw = ResolveBitmapOcrEnvValue("TIMEOUT_SECONDS");
         var timeoutSeconds = 120;
         if (!string.IsNullOrWhiteSpace(timeoutRaw)
             && int.TryParse(timeoutRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedTimeout)
