@@ -48,7 +48,7 @@ Cross-platform command path rule:
 
 Canonical execution basis for the SO-enhanced skill:
 
-1. Checked-in workflow authority: `.github/skills/subtitle-extractslator/assets/so-workflow/so-template.json`
+1. Checked-in workflow authority: `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`
 2. Supporting planning source: `.github/skills/subtitle-extractslator/assets/so-workflow/skill-plan.md`
 3. Runtime compile/run audit evidence should stay outside the skill folder.
 

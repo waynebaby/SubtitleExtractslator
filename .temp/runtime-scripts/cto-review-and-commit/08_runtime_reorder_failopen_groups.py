@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-path = Path(r"e:\code\g\SubtitleExtractslator\.github\skills\subtitle-extractslator\assets\so-workflow\so-template.json")
+path = Path(r"e:\code\g\SubtitleExtractslator\.github\skills\subtitle-extractslator\assets\so-workflow\subtitle-extractslator--so-template.json")
 workflow = json.loads(path.read_text(encoding="utf-8"))
 nodes = workflow["nodes"]
 

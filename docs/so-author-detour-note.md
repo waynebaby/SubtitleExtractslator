@@ -8,7 +8,7 @@ During the SubtitleExtractslator SO governance upgrade, we reached a successful 
 
 ## What detour we took
 
-### 1. `so-template.json` was not a real workflow graph
+### 1. `subtitle-extractslator--so-template.json` was not a real workflow graph
 
 The checked-in workflow template compiled, but it was effectively a single `state` node carrying a long prose description. That meant the skill still had a "run this plan" shape even though the file name suggested a deterministic workflow.
 
@@ -86,7 +86,7 @@ The final successful path was:
 4. Author a real multi-node workflow with explicit states, transition groups, expression transitions, command transitions, and step kinds.
 5. Convert the generated JSON to the exact lower-camel and string-enum input contract that `so.dll compile` accepts.
 6. Validate the generated candidate first.
-7. Promote the validated candidate into the checked-in `so-template.json`.
+7. Promote the validated candidate into the checked-in `subtitle-extractslator--so-template.json`.
 8. Recompile the repo template successfully.
 
 ## Suggested solution
@@ -148,7 +148,7 @@ Please make that explicit in docs and examples.
 If the current SO runtime behavior is intentional, the authoring guidance should say this plainly:
 
 1. `skill-plan.md` is a maintainer-facing source of orchestration intent.
-2. `so-template.json` must already be a real workflow state machine.
+2. `subtitle-extractslator--so-template.json` must already be a real workflow state machine.
 3. `compile` validates and audits the workflow; it does not build the graph from prose.
 4. workflow JSON must use the exact lower-camel, discriminator, and string-enum input contract accepted by the CLI.
 

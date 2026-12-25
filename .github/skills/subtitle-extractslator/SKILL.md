@@ -5,8 +5,8 @@ compatibility: Designed for agent environments (GitHub Copilot, Claude Code, Ope
 license: MIT
 metadata:
   author: waynebaby
-  version: 0.2.4
-  channel: stable
+  version: 0.2.5-beta
+  channel: beta
   mcp-server: subtitle-extractslator
   category: subtitle-translation
   language: zh-CN
@@ -22,7 +22,7 @@ This repository is skill-first: the subtitle skill package is the primary delive
 
 Deterministic orchestration is encoded in the checked-in workflow JSON template and validated by SO runtime 0.3.328 (see `Workflow Contract` below). The checked-in template compiles on that runtime; end-to-end runs still need real external results and inputs. The authoritative runtime lock is `assets/so-workflow/so-package-lock.json`. Runtime contracts remain in `references/` for SO-orchestrated implementation.
 
-Normal governance and maintenance for this skill must stay on the direct apphost path (`--guide`, `compile`, `run`, `resume`). Do not treat direct edits to `assets/so-workflow/so-template.json` as a routine operating path. Touch that JSON only as a minimal last-resort workaround when execution is completely blocked and the user explicitly authorizes it, then return immediately to `so.exe compile` and the governed SO path.
+Normal governance and maintenance for this skill must stay on the direct apphost path (`--guide`, `compile`, `run`, `resume`). Do not treat direct edits to `assets/so-workflow/subtitle-extractslator--so-template.json` as a routine operating path. Touch that JSON only as a minimal last-resort workaround when execution is completely blocked and the user explicitly authorizes it, then return immediately to `so.exe compile` and the governed SO path.
 
 ## Installation and Release Links
 
@@ -42,17 +42,17 @@ Use this repository's package index pages as the canonical runtime source. This 
 
 SO workflow files in this skill package:
 1. Per-run plan — runtime-owned under the execution output root; not shipped with this skill
-2. `assets/so-workflow/so-template.json` — Workflow JSON template (execution authority)
+2. `assets/so-workflow/subtitle-extractslator--so-template.json` — Workflow JSON template (execution authority)
 3. `assets/so-workflow/so-package-lock.json` — Authoritative SO runtime version lock
 4. `assets/bootstrap/restore_runtime.py` — Host RID detection and channel-specific NativeAOT NuGet restore/cache bootstrap
 5. External audit artifacts — Compile validation and run/resume audit evidence must stay outside the skill folder
 
 Workflow modification confirmation loop for maintainers:
 1. Write the per-run plan under the execution output root first and keep governance changes plan-first; do not add a plan file to this skill.
-2. Validate the current `assets/so-workflow/so-template.json` with the locked `0.3.328` SO apphost (`so.exe` on Windows, `so` on Unix) and an external audit root. Compile a copy outside the skill folder, never the checked-in file.
+2. Validate the current `assets/so-workflow/subtitle-extractslator--so-template.json` with the locked `0.3.328` SO apphost (`so.exe` on Windows, `so` on Unix) and an external audit root. Compile a copy outside the skill folder, never the checked-in file.
 3. Review Mermaid, HTML, workflow backup, and `workflow.analysis.json`.
 4. If governance, seam ownership, or route coverage is still unsatisfied, revise the plan and recompile again.
-5. Only when execution is completely blocked and the user explicitly permits a minimal workaround may you make the smallest necessary edit to `assets/so-workflow/so-template.json`; then immediately recompile and continue on the direct apphost path.
+5. Only when execution is completely blocked and the user explicitly permits a minimal workaround may you make the smallest necessary edit to `assets/so-workflow/subtitle-extractslator--so-template.json`; then immediately recompile and continue on the direct apphost path.
 6. Update this `SKILL.md` only after the compiled workflow is accepted.
 
 Official SO guide refresh for governed maintenance and validation:
@@ -124,16 +124,16 @@ Read these reference files for operational details:
 
 ## Workflow Contract
 
-SO template (`assets/so-workflow/so-template.json`) is the canonical and exclusive deterministic execution model. Official skill runs and official skill history are SO-owned.
+SO template (`assets/so-workflow/subtitle-extractslator--so-template.json`) is the canonical and exclusive deterministic execution model. Official skill runs and official skill history are SO-owned.
 
 The per-run plan is maintainer-side context outside this skill. Public `so.exe compile` validates the existing workflow JSON template; it does not accept a plan file as a CLI input.
 
-Routine governed work is plan-first and apphost-validated. Direct edits to `assets/so-workflow/so-template.json` are exception-only and require a completely blocked path plus explicit user permission for a minimal workaround.
+Routine governed work is plan-first and apphost-validated. Direct edits to `assets/so-workflow/subtitle-extractslator--so-template.json` are exception-only and require a completely blocked path plus explicit user permission for a minimal workaround.
 
 **Compilation Authority**: Validate with:
 ```bash
 so.exe compile \
-  --workflow-file assets/so-workflow/so-template.json \
+  --workflow-file assets/so-workflow/subtitle-extractslator--so-template.json \
   [--audit-output <external-audit-root>]
 ```
 
@@ -185,7 +185,7 @@ Before `so.exe resume` on any auth-related or other external seam, validate that
 15. Keep MCP orchestration agent-driven and avoid script-driven tool loops.
 16. Keep `subtitle-extractslator/` binary-free; acquire runtime from this repository's `packages.*.md` absolute URLs.
 17. Never use workflow nodes or steps equivalent to `run a multistep plan`; this pattern is prohibited because it weakens SO governance boundaries and can expose execution-leak paths.
-18. Do not directly edit `assets/so-workflow/so-template.json` as normal maintenance. Only when the governed path is completely blocked and the user explicitly allows it may a minimal workaround be applied, followed immediately by `so.exe compile` and continued SO-governed execution.
+18. Do not directly edit `assets/so-workflow/subtitle-extractslator--so-template.json` as normal maintenance. Only when the governed path is completely blocked and the user explicitly allows it may a minimal workaround be applied, followed immediately by `so.exe compile` and continued SO-governed execution.
 19. When a named worker subagent is not registered, use the generic driver fallback in `references/worker.md`. Never substitute a similar role or run the batch inline without explicit user approval.
 
 ## Operational Notes

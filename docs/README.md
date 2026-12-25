@@ -29,7 +29,7 @@ Use the canonical terms below across `README*.md`, `docs/*.md`, and `.github/ski
 | run-to-completion | Continue processing until queue is empty or only hard blockers remain. | per-batch permission loop |
 | hard blocker | Real unresolved item-level blocker recorded in `failed.txt`. | transient error treated as blocker |
 | planning source | `assets/so-workflow/skill-plan.md`; maintainer-facing orchestration intent, reviewed alongside the workflow template but not a public `compile` CLI input. | compile input, canonical runtime contract |
-| workflow template | `assets/so-workflow/so-template.json`; canonical deterministic execution basis after SO enhancement. | plan markdown, draft note |
+| workflow template | `assets/so-workflow/subtitle-extractslator--so-template.json`; canonical deterministic execution basis after SO enhancement. | plan markdown, draft note |
 
 ## Suggested reading order
 

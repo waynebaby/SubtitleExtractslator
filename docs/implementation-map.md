@@ -179,6 +179,6 @@ Common modification entry points:
 ## 10. SO workflow artifacts
 
 - `.github/skills/subtitle-extractslator/assets/so-workflow/skill-plan.md`: Supporting planning source for governed workflow updates and workflow authoring review.
-- `.github/skills/subtitle-extractslator/assets/so-workflow/so-template.json`: Canonical deterministic execution authority, authored as workflow JSON and validated by `dotnet so.dll compile`.
+- `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`: Canonical deterministic execution authority, authored as workflow JSON and validated by `dotnet so.dll compile`.
 - External audit output root
   - Stores compile and run/resume audit evidence including Mermaid Markdown, HTML, workflow backups, and event logs.

@@ -50,11 +50,17 @@ This skill is now enhanced with **SkillOrchestrator deterministic workflow** sup
 
 ### What's New
 
-- **Deterministic Workflow**: Explicit execution model defined in `.github/skills/subtitle-extractslator/assets/so-workflow/so-template.json`
+- **Deterministic Workflow**: Explicit execution model defined in `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`
 - **Skill Plan**: Orchestration intent documented in `.github/skills/subtitle-extractslator/assets/so-workflow/skill-plan.md`
 - **SO Compilation**: Workflow is validated and compiled before execution via `dotnet so.dll compile`
 - **Audit Artifacts**: Mermaid visualizations, HTML diagrams, and event logs for transparency
 - **Transparent Weave-Outs**: Explicit external action points (AskUser, McpCall, SubagentCall, WaitResume)
+- **VOBSub (dvd_subtitle) bitmap extraction**: native subunit decoder ported from ffmpeg `dvdsubdec` semantics (command chain, 2-bit/8-bit RLE, interlaced even/odd field reconstruction, palette inference); replaces the legacy route that sent VOBSub through the SUP muxer, which ffmpeg rejects for `dvd_subtitle` streams
+- **Packet-accurate timeline**: cue start/end taken directly from ffprobe packet `pts_time`/`duration_time`; output cue count equals packet count; identical frames are deduped for OCR cost only
+- **Validated batch OCR**: multi-image chat-completions requests with strict "output blocks == input images" validation and `LLM_RETRY_COUNT` retries; persistent mismatch hard-fails with evidence artifacts instead of writing a misaligned or partial SRT
+- **Endpoint health check**: real `/v1/models` check (reachability, model listed, loaded state, vision capability) before CLI bitmap OCR and translation
+- **Bitmap OCR env generalization**: `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_*` takes precedence with legacy `SUBTITLEEXTRACTSLATOR_PGS_OCR_*` fallback; new `BITMAP_OCR_BATCH_SIZE` controls images per request
+- **OpenSubtitles auth cache**: absolute `%LOCALAPPDATA%` path with automatic migration from the legacy CWD-relative cache
 
 ### Quick Start with SO
 
@@ -62,13 +68,13 @@ This skill is now enhanced with **SkillOrchestrator deterministic workflow** sup
 
    ```bash
    dotnet so.dll compile --description-file .github/skills/subtitle-extractslator/assets/so-workflow/skill-plan.md \
-     --workflow-file .github/skills/subtitle-extractslator/assets/so-workflow/so-template.json
+     --workflow-file .github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json
    ```
 
 2. **Execute deterministically**:
 
    ```bash
-   dotnet so.dll run --workflow-file .github/skills/subtitle-extractslator/assets/so-workflow/so-template.json
+   dotnet so.dll run --workflow-file .github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json
    ```
 
 3. **Resume from external action**:
@@ -106,7 +112,7 @@ Notes:
 - This repository keeps `.github/skills/subtitle-extractslator/` for skill routing and policy context.
 - The `.github/skills/subtitle-extractslator/` skill package is binary-free and does not ship `assets/bin/`.
 - The `SubtitleExtractslator.Cli/` project is the runtime source; per-RID NativeAOT NuGet packages provide CLI + MCP executables.
-- For the SO-enhanced skill, `.github/skills/subtitle-extractslator/assets/so-workflow/so-template.json` is the execution basis; `skill-plan.md` is compile input only.
+- For the SO-enhanced skill, `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json` is the execution basis; `skill-plan.md` is compile input only.
 - Build and packaging details are in `docs/skill-installation-and-build.md`.
 
 ### Usage Scenarios (Short Prompts)

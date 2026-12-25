@@ -5,7 +5,7 @@
 ## 版本规则
 
 <!-- package-version-block:start -->
-- 当前最新已发布的 Beta NativeAOT runtime 版本是 `0.2.3-beta`。
+- 当前最新已发布的 Beta NativeAOT runtime 版本是 `0.2.5-beta`。
 - Beta 使用全部 stable/Beta RID 包中的最高数值版本递增 patch，并且只追加精确后缀 `-beta`；不使用 alpha、preview 或 RC。
 <!-- package-version-block:end -->
 
@@ -43,7 +43,7 @@ npx skills add ./SubtitleExtractslator/.github/skills/subtitle-extractslator
 
 ## SO 增强后的 Skill 约定
 
-1. 真正的执行依据：`.github/skills/subtitle-extractslator/assets/so-workflow/so-template.json`
+1. 真正的执行依据：`.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`
 2. planner 输入文件：`.github/skills/subtitle-extractslator/assets/so-workflow/skill-plan.md`
 3. 审计产物目录：`.github/skills/subtitle-extractslator/assets/so-workflow/audit/`
 

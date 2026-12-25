@@ -261,5 +261,5 @@ Contract source:
 ## 11. SO Template Ownership
 
 1. `.github/skills/subtitle-extractslator/assets/so-workflow/skill-plan.md` is the supporting planning source used to describe governed flow updates.
-2. `.github/skills/subtitle-extractslator/assets/so-workflow/so-template.json` is the canonical deterministic execution authority after SO enhancement.
+2. `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json` is the canonical deterministic execution authority after SO enhancement.
 3. Compile and run/resume audit evidence should be emitted to an external audit root outside the skill folder.

@@ -61,14 +61,14 @@ Validate the existing workflow template and generate audit artifacts (Mermaid, H
 ```powershell
 $soPath = Join-Path $env:TEMP 'techne-loom-so-runtime-v0291-beta/expanded/Techne.Loom.SkillOrchestrator.latest/lib/net9.0/so.dll'
 dotnet $soPath compile `
-   --workflow-file .github/skills/subtitle-extractslator/assets/so-workflow/so-template.json `
+   --workflow-file .github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json `
   --audit-output artifacts/so-compile-audit
 ```
 
 ```bash
 export SO_PATH="$TMPDIR/techne-loom-so-runtime-v0291-beta/expanded/Techne.Loom.SkillOrchestrator.latest/lib/net9.0/so.dll"
 dotnet $SO_PATH compile \
-   --workflow-file .github/skills/subtitle-extractslator/assets/so-workflow/so-template.json \
+   --workflow-file .github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json \
   --audit-output artifacts/so-compile-audit
 ```
 
@@ -84,7 +84,7 @@ dotnet $SO_PATH compile \
 View effective workflow shape:
 
 ```powershell
-dotnet $soPath inspect-workflow --workflow-file .github/skills/subtitle-extractslator/assets/so-workflow/so-template.json
+dotnet $soPath inspect-workflow --workflow-file .github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json
 ```
 
 ### Execution
@@ -92,7 +92,7 @@ dotnet $soPath inspect-workflow --workflow-file .github/skills/subtitle-extracts
 Run workflow deterministically:
 
 ```powershell
-Copy-Item .github/skills/subtitle-extractslator/assets/so-workflow/so-template.json artifacts/so-run-audit/workflow.current.json
+Copy-Item .github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json artifacts/so-run-audit/workflow.current.json
 dotnet $soPath run `
    --workflow-file artifacts/so-run-audit/workflow.current.json `
   --audit-output artifacts/so-run-audit

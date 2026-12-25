@@ -5,7 +5,7 @@ The prerelease runtime set is published from `development`. Install the skill so
 ## Version
 
 <!-- package-version-block:start -->
-- Current latest published Beta NativeAOT runtime version: `0.2.3-beta`.
+- Current latest published Beta NativeAOT runtime version: `0.2.5-beta`.
 - Beta selects the next patch after the highest numeric version across stable/Beta RID packages and appends exactly `-beta`; alpha, preview, and RC suffixes are not used.
 <!-- package-version-block:end -->
 
@@ -43,7 +43,7 @@ npx skills add ./SubtitleExtractslator/.github/skills/subtitle-extractslator
 
 ## SO-Enhanced Skill Contract
 
-1. Execution basis: `.github/skills/subtitle-extractslator/assets/so-workflow/so-template.json`
+1. Execution basis: `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`
 2. Compile input only: `.github/skills/subtitle-extractslator/assets/so-workflow/skill-plan.md`
 3. Audit artifacts: `.github/skills/subtitle-extractslator/assets/so-workflow/audit/`
 

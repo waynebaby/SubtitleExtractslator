@@ -7,7 +7,8 @@
     "mode": "Optional MCP or CLI preference; the selected path must use the skill's deterministic orchestration and runtime contracts.",
     "ffmpeg_path": "User-owned FFmpeg/ffprobe binary directory when the tools are not discoverable on PATH.",
     "opensubtitles_credentials": "User-owned OpenSubtitles API key, username, and password supplied only to the login flow when authentication is required.",
-    "batch_scope": "Optional folder, season, or library scope for queue-driven processing."
+    "batch_scope": "Optional folder, season, or library scope for queue-driven processing.",
+    "target_skill_path": "Required root of the skill being enhanced path. It must point at the skill directory that directly contains SKILL.md and assets/so-workflow/."
   },
   "outputs": {
     "final_subtitle": "A structurally valid SRT with source cue order and timestamps preserved.",
@@ -35,5 +36,381 @@
     "subtitle_runtime": "The subtitle CLI is binary-free in the skill package and is restored as an exact host-RID NativeAOT package independently of the SO workflow runtime.",
     "loom_runtime": "Use the exact SO runtime version and product/RID package in assets/so-workflow/so-package-lock.json; do not float to latest or confuse it with the subtitle CLI package.",
     "workflow_source": "The checked-in SO workflow JSON is the source template; official run/resume operations use a fresh external workflow copy and keep all audit/runtime files outside the skill folder."
+  },
+  "context_fields": {
+    "schemaVersion": "loom.context-fields.v1",
+    "fields": [
+      {
+        "path": "batch_state_update",
+        "type": "object",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "batch_workspace",
+        "type": "object",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "bitmap_frame_artifacts",
+        "type": "object",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "bitmap_sup_artifact",
+        "type": "object",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "candidate_adoption",
+        "type": "object",
+        "nullable": false,
+        "owner": "user",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "candidate_rank_state",
+        "type": "object",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "cooldown_required",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "downloaded_is_target_language",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "downloaded_subtitle",
+        "type": "object",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "execution_profile",
+        "type": "object",
+        "nullable": false,
+        "owner": "user",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "ffmpeg_path_input",
+        "type": "object",
+        "nullable": false,
+        "owner": "user",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "ffmpeg_path_state",
+        "type": "object",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "ffmpeg_preflight",
+        "type": "object",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "ffmpeg_ready",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "final_subtitle_path",
+        "type": "string",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "has_target_subtitle",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "input_extension",
+        "type": "string",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "localpaths_memory",
+        "type": "object",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "mcp_configured",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "mcp_preflight",
+        "type": "object",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "mcp_setup_permission",
+        "type": "object",
+        "nullable": false,
+        "owner": "user",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "mcp_setup_result",
+        "type": "object",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "mode",
+        "type": "string",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "mux_requested",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "mux_result",
+        "type": "object",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "normalized_request",
+        "type": "object",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "opensubtitles_auth_ready",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "opensubtitles_auth_resume",
+        "type": "object",
+        "nullable": false,
+        "owner": "user",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "opensubtitles_auth_state",
+        "type": "object",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "opensubtitles_candidate_count",
+        "type": "integer",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "opensubtitles_search_result",
+        "type": "object",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "probe_result",
+        "type": "object",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "queue_empty",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "queue_state",
+        "type": "object",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "request_kind",
+        "type": "string",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "resume_signal",
+        "type": "object",
+        "nullable": false,
+        "owner": "caller",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "run_summary_path",
+        "type": "string",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "runtime_host",
+        "type": "object",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "selected_source_is_bitmap",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "selected_source_track",
+        "type": "object",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "single_result",
+        "type": "object",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "source_subtitle",
+        "type": "object",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "subagent_supported",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "target_language",
+        "type": "string",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "target_skill_path",
+        "type": "string",
+        "nullable": false,
+        "owner": "caller",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "timing_check_required",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "timing_ok",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "timing_result",
+        "type": "object",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "translated_groups",
+        "type": "object",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "translation_groups",
+        "type": "object",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "translation_memory",
+        "type": "object",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "use_opensubtitles_candidate",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      },
+      {
+        "path": "worker_batch_result",
+        "type": "object",
+        "nullable": false,
+        "owner": "runtime",
+        "description": "Target-skill context field (derived from template expressions, 0.5.13 migration)."
+      }
+    ]
   }
 }
