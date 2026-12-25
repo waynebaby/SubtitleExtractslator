@@ -24,7 +24,7 @@ This document explains how the subtitle-extractslator skill has been enhanced wi
 
 ### After Enhancement
 
-- Explicit **deterministic workflow JSON** (`assets/so-workflow/so-template.json`) defines all states, transitions, and decision points
+- Explicit **deterministic workflow JSON** (`assets/so-workflow/subtitle-extractslator--so-template.json`) defines all states, transitions, and decision points
 - **Skill plan** (`assets/so-workflow/skill-plan.md`) documents the orchestration intent
 - SO runtime **validates** the existing workflow JSON via `compile` before execution
 - SO runtime **executes** deterministically with explicit weave-out points for external actions
@@ -42,7 +42,7 @@ This document explains how the subtitle-extractslator skill has been enhanced wi
   - Guardrails and success criteria
 - **Maintenance**: Update this when adding new deterministic flows or changing external seam behavior; `compile` does not read this Markdown file as a CLI input
 
-### 2. Workflow Template (`assets/so-workflow/so-template.json`)
+### 2. Workflow Template (`assets/so-workflow/subtitle-extractslator--so-template.json`)
 
 - **Purpose**: Deterministic workflow JSON execution model validated by SO `compile` (execution authority)
 - **Structure**:
@@ -203,7 +203,7 @@ $soPath = Join-Path $env:TEMP 'techne-loom-so-runtime-v0291-beta/expanded/Techne
 
 # Compile with validation
 dotnet $soPath compile `
-  --workflow-file .github/skills/subtitle-extractslator/assets/so-workflow/so-template.json `
+  --workflow-file .github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json `
   --audit-output artifacts/so-compile-audit
 
 # Check output
@@ -223,7 +223,7 @@ Get-Item artifacts/so-compile-audit/*.html
 ### Single Run
 
 ```bash
-cp .github/skills/subtitle-extractslator/assets/so-workflow/so-template.json artifacts/so-run-audit/workflow.current.json
+cp .github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json artifacts/so-run-audit/workflow.current.json
 dotnet $soPath run `
   --workflow-file artifacts/so-run-audit/workflow.current.json `
   --audit-output artifacts/so-run-audit
@@ -308,7 +308,7 @@ cd e:\code\g\SubtitleExtractslator  # Must be repo root
 **Check**:
 
 1. `skill-plan.md` exists and is valid Markdown
-2. `so-template.json` passes compilation
+2. `subtitle-extractslator--so-template.json` passes compilation
 3. Initial context contains required parameters (inputFile, targetLanguage, etc.)
 
 ### Execution Blocks Unexpectedly

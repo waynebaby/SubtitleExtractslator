@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-path = Path(r"e:\code\g\SubtitleExtractslator\.github\skills\subtitle-extractslator\assets\so-workflow\so-template.json")
+path = Path(r"e:\code\g\SubtitleExtractslator\.github\skills\subtitle-extractslator\assets\so-workflow\subtitle-extractslator--so-template.json")
 workflow = json.loads(path.read_text(encoding="utf-8"))
 nodes = workflow["nodes"]
 
@@ -185,4 +185,4 @@ nodes["state.single_check_input_kind"]["groups"][0]["transitionIds"] = [
 nodes["transition.single_is_media"]["guardExpression"] = 'context["input_extension"] != null && context["input_extension"] != ".srt"'
 
 path.write_text(json.dumps(workflow, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-print("patched so-template.json")
+print("patched subtitle-extractslator--so-template.json")

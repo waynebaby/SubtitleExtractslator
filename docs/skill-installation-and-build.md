@@ -19,7 +19,7 @@ Optional resources used here:
 - `.github/skills/subtitle-extractslator/references/commands.md`
 - `.github/skills/subtitle-extractslator/references/troubleshooting.md`
 - `.github/skills/subtitle-extractslator/assets/so-workflow/skill-plan.md`
-- `.github/skills/subtitle-extractslator/assets/so-workflow/so-template.json`
+- `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`
 - `.github/skills/subtitle-extractslator/assets/so-workflow/audit/`
 
 No README is placed inside the skill folder.
@@ -94,5 +94,5 @@ pwsh -NoProfile -File ./scripts/pack-rid-runtime.ps1 -Rid linux-arm64 -PackageVe
 1. `SKILL.md` exists with valid YAML frontmatter.
 2. Skill folder name is kebab-case.
 3. No skill ZIP or `subtitle-extractslator/assets/bin/` is published.
-4. `assets/so-workflow/so-template.json` exists and is the execution basis.
+4. `assets/so-workflow/subtitle-extractslator--so-template.json` exists and is the execution basis.
 5. The bootstrap resolves the selected channel's package for the current RID before invoking the CLI.

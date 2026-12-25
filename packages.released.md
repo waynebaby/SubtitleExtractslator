@@ -44,7 +44,7 @@ npx skills add waynebaby/SubtitleExtractslator --skill subtitle-extractslator
 
 ## SO Execution
 
-- Official run: `dotnet so.dll run --workflow-file <skill-path>/assets/so-workflow/so-template.json`
+- Official run: `dotnet so.dll run --workflow-file <skill-path>/assets/so-workflow/subtitle-extractslator--so-template.json`
 - Official resume: `dotnet so.dll resume --workflow-file <runtime-workflow-copy>.json --result-file <external-result>.json`
 - Direct CLI and MCP are runtime primitives only, not official skill execution history.
 

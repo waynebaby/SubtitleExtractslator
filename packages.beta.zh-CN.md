@@ -43,7 +43,7 @@ npx skills add ./SubtitleExtractslator/.github/skills/subtitle-extractslator
 
 ## SO 增强后的 Skill 约定
 
-1. 真正的执行依据：`.github/skills/subtitle-extractslator/assets/so-workflow/so-template.json`
+1. 真正的执行依据：`.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`
 2. planner 输入文件：`.github/skills/subtitle-extractslator/assets/so-workflow/skill-plan.md`
 3. 审计产物目录：`.github/skills/subtitle-extractslator/assets/so-workflow/audit/`
 

@@ -66,7 +66,7 @@ Native CLI 不需要 .NET Runtime。Bootstrap 需要 Python 3 和 NuGet HTTPS �
 - 仓库继续保留 `.github/skills/subtitle-extractslator/` 作为 skill 路由与策略层。
 - `.github/skills/subtitle-extractslator/` skill 包本身不携带 `assets/bin/`，保持 binary-free。
 - `SubtitleExtractslator.Cli/` 是运行时源码；每 RID NativeAOT NuGet 包提供 CLI + MCP 可执行文件。
-- 对于 SO 增强后的 skill，真正的执行依据是 `.github/skills/subtitle-extractslator/assets/so-workflow/so-template.json`；`skill-plan.md` 仅是 planner 输入。
+- 对于 SO 增强后的 skill，真正的执行依据是 `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`；`skill-plan.md` 仅是 planner 输入。
 - 构建与打包细节见 `docs/skill-installation-and-build.md`。
 
 ### 使用场景示例（短提示模板）
@@ -410,6 +410,15 @@ flowchart TD
 - 在翻译过程中保持 cue 顺序与时间戳稳定。
 - 通过 MCP tools 标准化 agent 侧调用方式。
 - 通过 CLI 暴露分组、批量、重试、模型与端点等运行参数。
+
+## What's New（新功能）
+
+- **VOBSub（dvd_subtitle）位图字幕提取**：原生 subunit 解码器（按 ffmpeg `dvdsubdec` 语义移植：命令链、2-bit/8-bit RLE、交错奇偶场重建、调色板推断）；取代旧的把 VOBSub 送进 SUP muxer 的路线（ffmpeg 对 `dvd_subtitle` 流会拒收）
+- **packet 级时间轴**：cue 起止直接取 ffprobe packet 的 `pts_time`/`duration_time`；输出 cue 数等于 packet 数；相同帧仅做去重省 OCR 成本
+- **校验式批量 OCR**：多图 chat-completions 请求带严格“输出块数 == 输入图数”校验与 `LLM_RETRY_COUNT` 重试；持续不齐即硬失败并保留证据工件，绝不产出错位或残缺 SRT
+- **端点健康检查**：CLI 位图 OCR 与翻译前做真实 `/v1/models` 检查（可达性、模型在列、loaded 状态、视觉能力）
+- **位图 OCR 环境变量泛化**：`SUBTITLEEXTRACTSLATOR_BITMAP_OCR_*` 优先，旧 `SUBTITLEEXTRACTSLATOR_PGS_OCR_*` 回退；新增 `BITMAP_OCR_BATCH_SIZE` 控制单请求图片数
+- **OpenSubtitles 认证缓存**：`%LOCALAPPDATA%` 绝对路径，自动从旧的 CWD 相对路径缓存迁移
 
 ## 当前实现范围
 

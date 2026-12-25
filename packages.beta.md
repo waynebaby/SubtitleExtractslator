@@ -43,7 +43,7 @@ npx skills add ./SubtitleExtractslator/.github/skills/subtitle-extractslator
 
 ## SO-Enhanced Skill Contract
 
-1. Execution basis: `.github/skills/subtitle-extractslator/assets/so-workflow/so-template.json`
+1. Execution basis: `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`
 2. Compile input only: `.github/skills/subtitle-extractslator/assets/so-workflow/skill-plan.md`
 3. Audit artifacts: `.github/skills/subtitle-extractslator/assets/so-workflow/audit/`
 

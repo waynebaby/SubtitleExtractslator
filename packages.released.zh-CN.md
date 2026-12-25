@@ -44,7 +44,7 @@ npx skills add waynebaby/SubtitleExtractslator --skill subtitle-extractslator
 
 ## SO 执行
 
-- 正式运行：`dotnet so.dll run --workflow-file <skill-path>/assets/so-workflow/so-template.json`
+- 正式运行：`dotnet so.dll run --workflow-file <skill-path>/assets/so-workflow/subtitle-extractslator--so-template.json`
 - 正式恢复：`dotnet so.dll resume --workflow-file <runtime-workflow-copy>.json --result-file <external-result>.json`
 - 直接 CLI/MCP 只作为运行时基础能力，不属于正式 skill 执行历史。
 
