@@ -103,7 +103,54 @@ Platform command rule:
 
 - `<cli_entry> --mode cli translate-batch --input-list ".\\inputs.txt" --lang zh --output-dir ".\\out" --output-suffix ".zh.srt"`
 
-Detailed bitmap OCR runtime internals and environment defaults are documented in `docs/skill-runtime-maintainer-notes.md`.
+## Environment Variables
+
+All variables below are optional; defaults are listed. `--env "KEY=VALUE;..."` overrides any of them for a single command.
+
+### LLM / OCR endpoint
+
+1. `LLM_ENDPOINT`: OpenAI-compatible endpoint used for translation and bitmap OCR. May be a base URL (`http://host:port/v1`) or a full chat-completions URL. Bitmap OCR requires a vision-capable model. The health check derives the models URL by stripping known chat suffixes (`/chat/completions`, `/completions`, `/responses`, `/messages`, `/api/v1/chat`, `/v1/chat`, `/api/chat`, `/chat`, `/generate`) and appending `/models`.
+2. `LLM_MODEL`: model id. Default `qwen3.5-9b-uncensored-hauhaucs-aggressive`. Bitmap OCR requires a vision-capable model.
+3. `LLM_API_TYPE`: `openai` (default) or `claude`.
+4. `LLM_AUTH_TYPE`: `none`, `key`, or `azure-rbac`. Inferred from endpoint and key when unset.
+5. `LLM_API_KEY`: API key. Falls back to `OPENAI_API_KEY`, then `ANTHROPIC_API_KEY`.
+6. `LLM_ANTHROPIC_VERSION`: Anthropic API version header (claude API type).
+7. `LLM_AZURE_SCOPE`: Azure scope. Default `https://cognitiveservices.azure.com/.default`.
+8. `LLM_MAX_TOKENS`: default 2048.
+9. `LLM_REASONING`: `off|low|medium|high|on`. Bitmap OCR ignores it (fixed fallback `off` -> `low` -> unset).
+10. `LLM_SYSTEM_PROMPT`: custom translation system prompt.
+11. `LLM_RETRY_COUNT`: per-request retry count. Default 3, clamp 1..20. Also drives bitmap OCR batch count-validation retries.
+
+### Bitmap OCR (PGS and VOBSub)
+
+`SUBTITLEEXTRACTSLATOR_BITMAP_OCR_*` names take precedence; the legacy `SUBTITLEEXTRACTSLATOR_PGS_OCR_*` names keep working as fallbacks.
+
+1. `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_ENDPOINT` (fallback `SUBTITLEEXTRACTSLATOR_PGS_OCR_ENDPOINT`): OCR chat-completions URL, used only when `LLM_ENDPOINT` is unset.
+2. `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_MODEL` (fallback `SUBTITLEEXTRACTSLATOR_PGS_OCR_MODEL`): used only when `LLM_MODEL` is unset.
+3. `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_TIMEOUT_SECONDS` (fallback `SUBTITLEEXTRACTSLATOR_PGS_OCR_TIMEOUT_SECONDS`): per-request timeout. Default 120, clamp 5..600.
+4. `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_BATCH_SIZE` (fallback `SUBTITLEEXTRACTSLATOR_PGS_OCR_BATCH_SIZE`): VOBSub CLI OCR images per request. Default 8, clamp 1..20.
+5. `SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES`: PGS-branch cap on cues sent to OCR. Default 160, clamp 1..2000. The VOBSub branch is NOT capped: its cue count must equal the packet count.
+
+### Other
+
+1. `SUBTITLEEXTRACTSLATOR_TEMPDIR`: intermediate artifacts root. Default `<OS temp>/SubtitleExtractslator`.
+2. `SUBTITLEEXTRACTSLATOR_CUES_PER_GROUP`: cues per translation group. Default 5.
+3. `SUBTITLEEXTRACTSLATOR_TRANSLATION_BODY_SIZE`: default 20.
+4. `SUBTITLEEXTRACTSLATOR_TRANSLATION_PARALLELISM`: translation / OCR batch parallelism. Default 4, clamp 1..32.
+5. `SUBTITLEEXTRACTSLATOR_CLI_LOG` / `SUBTITLEEXTRACTSLATOR_MCP_LOG`: set `false` to disable runtime logs.
+6. `SUBTITLEEXTRACTSLATOR_DUMP_PROMPT`: debug prompt dumps for translation.
+7. `FFMPEG_BIN_DIR`: directory containing both `ffmpeg` and `ffprobe`.
+8. `OPENSUBTITLES_MOCK`: when set, generates mock OpenSubtitles candidates (testing only).
+
+### Endpoint health check
+
+Before bitmap OCR (CLI mode) and translation (CLI mode), the runtime performs a real health check against the endpoint's models URL instead of trusting startup logs:
+
+1. Unreachable endpoint (connection refused/timeout) fails fast with a clear error; no partial output is written.
+2. OCR only: the configured `LLM_MODEL` must appear in the returned model list.
+3. OCR only: if the server reports a model `state`/`status` (string, or `{"value": "..."}` object), it must be one of `loaded`, `ready`, `active`, `running`, `online`.
+4. OCR only: if the server reports `input_modalities` (top level or under `architecture`), it must include `image`.
+5. Translation checks endpoint reachability only (any HTTP answer counts as listening); model-list validation is OCR-only to stay compatible with servers that do not expose `/models`.
 
 ## Batch Input Rules
 

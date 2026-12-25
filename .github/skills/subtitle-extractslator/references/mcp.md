@@ -113,8 +113,12 @@ Timing-check parameter contract:
 `extract` behavior in MCP mode:
 
 1. Non-bitmap subtitle extraction follows the same FFmpeg flow as CLI.
-2. Bitmap subtitle branch (`hdmv_pgs_subtitle` / `dvd_subtitle`) runs SUP -> PNG+timeline in C# and OCR through MCP sampling.
-3. This differs from CLI only at OCR source: MCP uses sampling, CLI uses configured local OpenAI-compatible endpoint.
+2. Bitmap subtitle branch is codec-specific and shared with CLI (same C# code path):
+   - `hdmv_pgs_subtitle` (PGS): SUP export -> built-in SUP decode to PNG+timeline -> OCR.
+   - `dvd_subtitle` (VOBSub): native subunit decode (ffmpeg `dvdsubdec` semantics ported to C#; libass cannot render bitmap subtitles) -> one PNG per packet -> OCR. Cue timing comes from ffprobe packet `pts_time`/`duration_time`; cue count equals packet count; identical frames are deduped for OCR only.
+3. This differs from CLI only at OCR source: MCP uses MCP sampling (one image per request, with retry), CLI uses batched requests against the configured local OpenAI-compatible endpoint.
+4. Bitmap OCR validates that the model response covers every input image; on persistent mismatch it fails hard and keeps evidence artifacts instead of writing a misaligned or partial SRT.
+5. Endpoint health checking (`/v1/models`) applies to CLI bitmap OCR and CLI translation; MCP sampling goes through the host client and is not health-checked by the runtime.
 
 `translate-batch` is intentionally not exposed in MCP mode due to timeout risk in common MCP clients.
 

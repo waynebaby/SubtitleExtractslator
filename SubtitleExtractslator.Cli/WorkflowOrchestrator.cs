@@ -5,11 +5,13 @@ namespace SubtitleExtractslator.Cli;
 
 internal sealed class WorkflowOrchestrator
 {
+    private readonly ModeContext _modeContext;
     private readonly SubtitleOperations _ops;
     private readonly TranslationPipeline _translator;
 
     public WorkflowOrchestrator(ModeContext modeContext)
     {
+        _modeContext = modeContext;
         _ops = new SubtitleOperations(modeContext);
         _translator = new TranslationPipeline(modeContext, new ExternalTranslationProvider(), new SamplingTranslationProvider());
     }
@@ -84,6 +86,12 @@ internal sealed class WorkflowOrchestrator
         if (!Path.GetExtension(input).Equals(".srt", StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException("translate only accepts subtitle input (*.srt). Use other tools for probe/search/extract first.");
+        }
+
+        if (_modeContext == ModeContext.Cli)
+        {
+            // R5: real endpoint health check before routing translation traffic.
+            await LlmEndpointHealth.EnsureTranslationEndpointHealthyAsync();
         }
 
         var groupResults = await TranslateSubtitleToOutputAsync(input, targetLanguage, output, cuesPerGroupOverride, bodySizeOverride);
