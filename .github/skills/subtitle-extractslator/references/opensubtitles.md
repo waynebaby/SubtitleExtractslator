@@ -6,7 +6,8 @@ Implementation rationale and internal design notes are maintained in `docs/opens
 ## Credential Contract (Critical)
 
 1. Credentials are managed by auth commands, not by per-call username/password parameters.
-2. Auth command contract:
+2. Credential acquisition: an OpenSubtitles account plus an API key are required before `subtitle auth login`. Users obtain the API key themselves at the official consumer page: https://www.opensubtitles.com/consumers (sign in or create an account, then apply for/copy the API key). The skill never asks the user to paste secrets into chat; the key is passed to `subtitle auth login` and cached locally.
+3. Auth command contract:
 - `subtitle auth login`:
 	- required: `api-key`, `username`, `password`
 	- missing required fields prompt interactively in TTY
@@ -15,11 +16,11 @@ Implementation rationale and internal design notes are maintained in `docs/opens
 - `subtitle auth aquire`: no arguments, read-only acquire/validate
 - `subtitle auth status`: no arguments, read-only status
 - `subtitle auth clear`: no arguments, clears auth cache
-3. Write policy:
+4. Write policy:
 - only `login` writes cache
 - only `clear` deletes cache
 - `aquire` and OpenSubtitles operational commands are read-only
-4. Optional per-call non-secret overrides:
+5. Optional per-call non-secret overrides:
 - `opensubtitlesEndpoint` (default `https://api.opensubtitles.com/api/v1`)
 - `opensubtitlesUserAgent` (default `SubtitleExtractslator/0.1`)
 
