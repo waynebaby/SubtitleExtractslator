@@ -46,13 +46,13 @@ The native CLI does not require the .NET runtime. Python 3, NuGet HTTPS access, 
 
 ## SkillOrchestrator (SO) Deterministic Orchestration
 
-This skill is now enhanced with **SkillOrchestrator deterministic workflow** support (Beta).
+This skill uses **SkillOrchestrator deterministic workflow** support with the released Loom runtime locked to `0.5.13` in [so-package-lock.json](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json). Acquire the exact host-RID `Techne.Loom.Runtime.<rid>` package using the [Loom released package index](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md); this is separate from the SubtitleExtractslator CLI package.
 
 ### What's New
 
 - **Deterministic Workflow**: Explicit execution model defined in `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`
-- **Skill Plan**: Orchestration intent documented in `.github/skills/subtitle-extractslator/assets/so-workflow/skill-plan.md`
-- **SO Compilation**: Workflow is validated and compiled before execution via `dotnet so.dll compile`
+- **Skill Plan**: Per-run planning stays outside the skill folder; it is not a compile input.
+- **SO Compilation**: Workflow is validated before execution via `loom skill compile`
 - **Audit Artifacts**: Mermaid visualizations, HTML diagrams, and event logs for transparency
 - **Transparent Weave-Outs**: Explicit external action points (AskUser, McpCall, SubagentCall, WaitResume)
 - **VOBSub (dvd_subtitle) bitmap extraction**: native subunit decoder ported from ffmpeg `dvdsubdec` semantics (command chain, 2-bit/8-bit RLE, interlaced even/odd field reconstruction, palette inference); replaces the legacy route that sent VOBSub through the SUP muxer, which ffmpeg rejects for `dvd_subtitle` streams
@@ -64,30 +64,30 @@ This skill is now enhanced with **SkillOrchestrator deterministic workflow** sup
 
 ### Quick Start with SO
 
+Use the extracted `loom.exe` on Windows or `loom` on Unix. First run `loom --guide` and read the returned version-matched guide. Copy the checked-in template outside the skill folder before compiling and running it.
+
 1. **Validate workflow**:
 
    ```bash
-   dotnet so.dll compile --description-file .github/skills/subtitle-extractslator/assets/so-workflow/skill-plan.md \
-     --workflow-file .github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json
+   loom skill compile --workflow-file <external-workflow-copy>.json --audit-output <external-audit-root>
    ```
 
 2. **Execute deterministically**:
 
    ```bash
-   dotnet so.dll run --workflow-file .github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json
+   loom skill run --workflow-file <runtime-workflow-copy>.json
    ```
 
 3. **Resume from external action**:
 
    ```bash
-   dotnet so.dll resume --workflow-file <current>.json --result-file <external-result>.json
+   loom skill resume --workflow-file <runtime-workflow-copy>.json --result-file <external-result>.json
    ```
 
 ### Documentation
 
 - [SO Enhancement Guide](docs/so-enhancement-guide.md) — Comprehensive SO integration documentation
-- [Skill Plan](.github/skills/subtitle-extractslator/assets/so-workflow/skill-plan.md) — Deterministic flow specification
-- [SO Guide (Techne Loom)](https://github.com/waynebaby/Techne-Loom/blob/development/docs/en/reference/products/so-guide.md) — SO framework reference
+- [SO Guide (Techne Loom)](https://github.com/waynebaby/Techne-Loom/blob/main/docs/en/guides/so-guide.md) — SO framework reference
 - [Skill SKILL.md](.github/skills/subtitle-extractslator/SKILL.md) — Skill contract and guardrails
 
 <!-- release-links:start -->
@@ -112,7 +112,7 @@ Notes:
 - This repository keeps `.github/skills/subtitle-extractslator/` for skill routing and policy context.
 - The `.github/skills/subtitle-extractslator/` skill package is binary-free and does not ship `assets/bin/`.
 - The `SubtitleExtractslator.Cli/` project is the runtime source; per-RID NativeAOT NuGet packages provide CLI + MCP executables.
-- For the SO-enhanced skill, `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json` is the execution basis; `skill-plan.md` is compile input only.
+- For the SO-enhanced skill, `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json` is the execution basis; per-run planning is external and is not compile input.
 - Build and packaging details are in `docs/skill-installation-and-build.md`.
 
 ### Usage Scenarios (Short Prompts)

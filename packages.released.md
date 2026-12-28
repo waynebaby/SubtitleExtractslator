@@ -44,8 +44,10 @@ npx skills add waynebaby/SubtitleExtractslator --skill subtitle-extractslator
 
 ## SO Execution
 
-- Official run: `dotnet so.dll run --workflow-file <skill-path>/assets/so-workflow/subtitle-extractslator--so-template.json`
-- Official resume: `dotnet so.dll resume --workflow-file <runtime-workflow-copy>.json --result-file <external-result>.json`
+- Loom SO is separate from the subtitle runtime above: use the released `Techne.Loom.Runtime.<rid>` version `0.5.13` from the [Loom package index](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md), as pinned in `.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json`.
+- Run `loom --guide` first; use `loom.exe` on Windows.
+- Official run: `loom skill run --workflow-file <runtime-workflow-copy>.json`
+- Official resume: `loom skill resume --workflow-file <runtime-workflow-copy>.json --result-file <external-result>.json`
 - Direct CLI and MCP are runtime primitives only, not official skill execution history.
 
 ## GitHub Fallback

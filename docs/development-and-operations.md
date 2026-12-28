@@ -52,24 +52,16 @@ pwsh ./scripts/pack-rid-runtime.ps1 -Rid linux-arm64 -PackageVersion 0.1.0 -Outp
 
 ## 3. SO Workflow Compilation and Validation
 
-**Note**: Requires Techne Loom SO runtime. See `.github/skills/subtitle-extractslator/SKILL.md` for acquisition links.
+**Note**: SO uses the released Loom `Techne.Loom.Runtime.<rid>` version `0.5.13`, pinned in `.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json`. Acquire the exact host-RID package using the [Loom released package index](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md). This is separate from the subtitle CLI runtime.
+
+Run the extracted `loom --guide` (`loom.exe --guide` on Windows) first and read its version-matched guide. In the examples below, `<loom>` is the absolute apphost path and `<external-workflow-copy>.json` is a copy of the checked-in template outside the skill folder.
 
 ### Compile Workflow
 
 Validate the existing workflow template and generate audit artifacts (Mermaid, HTML, workflow JSON backup, analysis):
 
-```powershell
-$soPath = Join-Path $env:TEMP 'techne-loom-so-runtime-v0291-beta/expanded/Techne.Loom.SkillOrchestrator.latest/lib/net9.0/so.dll'
-dotnet $soPath compile `
-   --workflow-file .github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json `
-  --audit-output artifacts/so-compile-audit
-```
-
 ```bash
-export SO_PATH="$TMPDIR/techne-loom-so-runtime-v0291-beta/expanded/Techne.Loom.SkillOrchestrator.latest/lib/net9.0/so.dll"
-dotnet $SO_PATH compile \
-   --workflow-file .github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json \
-  --audit-output artifacts/so-compile-audit
+<loom> skill compile --workflow-file <external-workflow-copy>.json --audit-output <external-audit-root>
 ```
 
 **Output**:
@@ -81,50 +73,37 @@ dotnet $SO_PATH compile \
 
 ### Inspect Workflow Structure
 
-View effective workflow shape:
+Inspect workflow metadata:
 
-```powershell
-dotnet $soPath inspect-workflow --workflow-file .github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json
+```bash
+<loom> skill inspect-workflow --workflow-file <external-workflow-copy>.json
 ```
 
 ### Execution
 
 Run workflow deterministically:
 
-```powershell
-Copy-Item .github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json artifacts/so-run-audit/workflow.current.json
-dotnet $soPath run `
-   --workflow-file artifacts/so-run-audit/workflow.current.json `
-  --audit-output artifacts/so-run-audit
+```bash
+<loom> skill run --workflow-file <runtime-workflow-copy>.json --audit-output <external-audit-root>
 ```
 
 Resume from weave-out:
 
-```powershell
-dotnet $soPath resume `
-  --workflow-file artifacts/so-run-audit/workflow.current.json `
-  --result-file artifacts/external-result.json
+```bash
+<loom> skill resume --workflow-file <runtime-workflow-copy>.json --result-file <external-result>.json
 ```
 
 ### Event Inspection
 
 View execution event log:
 
-```powershell
-dotnet $soPath inspect-events --workflow-file artifacts/so-run-audit/workflow.current.json | Select-Object -First 50
+```bash
+<loom> skill inspect-events --workflow-file <runtime-workflow-copy>.json
 ```
 
 ### Troubleshooting
 
-If SO runtime not found, install from package index:
-
-```bash
-# Beta channel (development)
-https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md
-
-# Extract to temp directory or install via NuGet
-nuget install Techne.Loom.SkillOrchestrator.CliTool -OutputDirectory <temp-dir>
-```
+If the SO runtime is missing, follow the released package index's NuGet-first acquisition and verification instructions for the locked version and host RID. GitHub fallback requires explicit human approval.
 
 For detailed SO diagnostics, see [SO Enhancement Guide](so-enhancement-guide.md).
 

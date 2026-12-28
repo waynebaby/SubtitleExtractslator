@@ -7,11 +7,11 @@ This document explains how the subtitle-extractslator skill has been enhanced wi
 ## Enhancement Status
 
 - **Status**: SO-Exclusive Governed Implementation
-- **Version**: 0.1.14
-- **SO Channel**: Beta (development branch)
-- **SO Runtime Version**: 0.2.91-beta
-- **SO Package Index**: [Techne Loom packages.beta.md](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md)
-- **SO Guide**: [Techne Loom so-guide.md](https://github.com/waynebaby/Techne-Loom/blob/development/docs/en/reference/products/so-guide.md)
+- **SO Channel**: released
+- **SO Runtime Version**: 0.5.13, pinned in [so-package-lock.json](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json)
+- **SO Runtime Package**: `Techne.Loom.Runtime.<rid>` for the host, separate from the subtitle CLI package
+- **SO Package Index**: [Techne Loom packages.released.md](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md)
+- **SO Guide**: Run the locked `loom --guide` and read the returned version-matched guide; see also the [upstream SO guide](https://github.com/waynebaby/Techne-Loom/blob/main/docs/en/guides/so-guide.md).
 
 ## What Changed
 
@@ -25,14 +25,14 @@ This document explains how the subtitle-extractslator skill has been enhanced wi
 ### After Enhancement
 
 - Explicit **deterministic workflow JSON** (`assets/so-workflow/subtitle-extractslator--so-template.json`) defines all states, transitions, and decision points
-- **Skill plan** (`assets/so-workflow/skill-plan.md`) documents the orchestration intent
+- **Per-run plan** outside the skill folder documents the orchestration intent
 - SO runtime **validates** the existing workflow JSON via `compile` before execution
 - SO runtime **executes** deterministically with explicit weave-out points for external actions
 - **Audit artifacts** (Mermaid visualizations, event logs) provide execution transparency
 
 ## Key Files
 
-### 1. Skill Plan (`assets/so-workflow/skill-plan.md`)
+### 1. Per-run Plan
 
 - **Purpose**: High-level maintainer-facing orchestration plan used to review and evolve the workflow template
 - **Content**:
@@ -40,7 +40,7 @@ This document explains how the subtitle-extractslator skill has been enhanced wi
   - Goal and deterministic node design
   - External seam classifications (AskUser, McpCall, SubagentCall, WaitResume)
   - Guardrails and success criteria
-- **Maintenance**: Update this when adding new deterministic flows or changing external seam behavior; `compile` does not read this Markdown file as a CLI input
+- **Maintenance**: Keep this outside the skill folder when adding new deterministic flows or changing external seam behavior; `compile` does not read it as a CLI input
 
 ### 2. Workflow Template (`assets/so-workflow/subtitle-extractslator--so-template.json`)
 
@@ -60,7 +60,7 @@ This document explains how the subtitle-extractslator skill has been enhanced wi
   - `wait` (WaitResume): Pause for external signal
   - Current validated template mix: `modelThink`, `mcpCall`, `subagentCall`, `askUser`, `conditionBranch`, `waitResume`
 
-### 3. Audit Output (`assets/so-workflow/audit/`)
+### 3. Audit Output (external to the skill folder)
 
 - **Mermaid Markdown** (`*.mermaid.md`): Visual flowchart of workflow
 - **HTML** (`*.html`): Interactive HTML visualization
@@ -193,22 +193,10 @@ When SO encounters a weave-out, it returns a `<so_property>` JSON payload with:
 
 ## Compilation & Validation
 
-To validate the workflow template:
+Acquire the exact host-RID runtime following the released package index's NuGet-first verification and explicit-approval fallback rules. Run `loom --guide` first; use `loom.exe` on Windows. Copy the checked-in template outside the skill folder before validating it:
 
 ```bash
-cd e:\code\g\SubtitleExtractslator
-
-# Set SO runtime path
-$soPath = Join-Path $env:TEMP 'techne-loom-so-runtime-v0291-beta/expanded/Techne.Loom.SkillOrchestrator.latest/lib/net9.0/so.dll'
-
-# Compile with validation
-dotnet $soPath compile `
-  --workflow-file .github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json `
-  --audit-output artifacts/so-compile-audit
-
-# Check output
-Get-Item artifacts/so-compile-audit/*.mermaid.md
-Get-Item artifacts/so-compile-audit/*.html
+loom skill compile --workflow-file <external-workflow-copy>.json --audit-output <external-audit-root>
 ```
 
 **Compilation outputs**:
@@ -223,10 +211,7 @@ Get-Item artifacts/so-compile-audit/*.html
 ### Single Run
 
 ```bash
-cp .github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json artifacts/so-run-audit/workflow.current.json
-dotnet $soPath run `
-  --workflow-file artifacts/so-run-audit/workflow.current.json `
-  --audit-output artifacts/so-run-audit
+loom skill run --workflow-file <runtime-workflow-copy>.json --audit-output <external-audit-root>
 ```
 
 ### Resume from Weave-Out
@@ -246,9 +231,7 @@ When SO blocks, create a resume result JSON:
 Then resume:
 
 ```bash
-dotnet $soPath resume `
-  --workflow-file <current-workflow>.json `
-  --result-file <resume-result>.json
+loom skill resume --workflow-file <runtime-workflow-copy>.json --result-file <resume-result>.json
 ```
 
 ## Integration with Existing Runtime
@@ -307,9 +290,8 @@ cd e:\code\g\SubtitleExtractslator  # Must be repo root
 
 **Check**:
 
-1. `skill-plan.md` exists and is valid Markdown
-2. `subtitle-extractslator--so-template.json` passes compilation
-3. Initial context contains required parameters (inputFile, targetLanguage, etc.)
+1. The external workflow copy passes compilation with the locked runtime.
+2. Initial context contains required parameters (inputFile, targetLanguage, etc.).
 
 ### Execution Blocks Unexpectedly
 
@@ -333,12 +315,10 @@ New-Item -ItemType Directory artifacts/so-audit -Force
 
 ## References
 
-- [Techne Loom SO Guide](https://github.com/waynebaby/Techne-Loom/blob/development/docs/en/reference/products/so-guide.md)
-- [Workflow Terminology](https://github.com/waynebaby/Techne-Loom/blob/development/docs/en/architecture/workflow-terminology.md)
+- [Techne Loom SO Guide](https://github.com/waynebaby/Techne-Loom/blob/main/docs/en/guides/so-guide.md)
+- [Workflow Terminology](https://github.com/waynebaby/Techne-Loom/blob/main/docs/en/architecture/workflow-terminology.md)
 - [Skill Enhancement Guide](https://github.com/waynebaby/SubtitleExtractslator/blob/main/docs/skill-installation-and-build.md)
 
 ---
 
-**Last Updated**: 2026-06-11
-**Enhancement Version**: 1.0
-**SO Channel**: Beta (v0.2.1+)
+**SO Channel**: released (`0.5.13`; see the lock file)

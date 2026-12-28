@@ -18,11 +18,13 @@ metadata:
 
 This repository is skill-first: the subtitle skill package is the primary deliverable, and execution authority is governed by Loom SO.
 
-**This skill has been enhanced by Loom SO and is now SO-exclusive governed (Released channel, locked to 0.3.328).** Only `so.exe run` and `so.exe resume` on Windows (`so run` and `so resume` on Unix) count as official skill runs and official skill execution history. Direct CLI and direct MCP are runtime primitives for component operations only.
+**This skill is SO-exclusive governed (released Loom runtime 0.5.13).** Only `loom.exe skill run` and `loom.exe skill resume` on Windows (`loom skill run` and `loom skill resume` on Unix) count as official skill runs and official skill execution history. Direct CLI and direct MCP are runtime primitives for component operations only.
 
-Deterministic orchestration is encoded in the checked-in workflow JSON template and validated by SO runtime 0.3.328 (see `Workflow Contract` below). The checked-in template compiles on that runtime; end-to-end runs still need real external results and inputs. The authoritative runtime lock is `assets/so-workflow/so-package-lock.json`. Runtime contracts remain in `references/` for SO-orchestrated implementation.
+Deterministic orchestration is encoded in the checked-in workflow JSON template, migrated and compile-validated with Loom 0.5.13. End-to-end runs still need real external results and inputs. The authoritative runtime lock is `assets/so-workflow/so-package-lock.json`. Runtime contracts remain in `references/` for SO-orchestrated implementation.
 
-Normal governance and maintenance for this skill must stay on the direct apphost path (`--guide`, `compile`, `run`, `resume`). Do not treat direct edits to `assets/so-workflow/subtitle-extractslator--so-template.json` as a routine operating path. Touch that JSON only as a minimal last-resort workaround when execution is completely blocked and the user explicitly authorizes it, then return immediately to `so.exe compile` and the governed SO path.
+The template still contains a legacy `runtimeVersion` of `0.3.328` and a legacy version in its instance ID. These are not the runtime lock; resolve the package from `so-package-lock.json`. Review and migrate that metadata through the governed workflow rather than editing the template as routine documentation maintenance.
+
+Normal governance and maintenance for this skill must stay on the direct Loom apphost path (`--guide`, `skill compile`, `skill run`, `skill resume`). Do not treat direct edits to `assets/so-workflow/subtitle-extractslator--so-template.json` as a routine operating path. Touch that JSON only as a minimal last-resort workaround when execution is completely blocked and the user explicitly authorizes it, then return immediately to `loom skill compile` and the governed SO path.
 
 ## Installation and Release Links
 
@@ -33,10 +35,8 @@ Use this repository's package index pages as the canonical runtime source. This 
 - Stable package index (zh-CN): [packages.released.zh-CN.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.zh-CN.md)
 - Beta package index: [packages.beta.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.md)
 - Beta package index (zh-CN): [packages.beta.zh-CN.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.zh-CN.md)
-- SO package index (Current source of truth): [Techne Loom packages.beta.md](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md)
-- SO guide (Current source of truth, zh-CN): [Techne Loom so-guide.md](https://github.com/waynebaby/Techne-Loom/blob/development/docs/zh-cn/reference/products/so-guide.md)
-- SO package index (Released reference): [Techne Loom packages.released.md](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md)
-- SO guide (Released reference): [Techne Loom so-guide.md](https://github.com/waynebaby/Techne-Loom/blob/main/docs/en/reference/products/so-guide.md)
+- Loom runtime: select `Techne.Loom.Runtime.<rid>` for the host at the exact released version `0.5.13` in the [Loom released package index](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md). Follow its NuGet-first verification and approval requirements for GitHub fallback; do not float to the latest version.
+- Loom SO guides: [English](https://github.com/waynebaby/Techne-Loom/blob/main/docs/en/guides/so-guide.md) and [中文](https://github.com/waynebaby/Techne-Loom/blob/main/docs/zh-cn/guides/so-guide.md). Run the locked apphost's `--guide` first and read its version-matched guide.
 - Runtime fallback `.nupkg` links are maintained inside the package index pages above.
 - Runtime missing diagnosis and fallback guide: `references/binary-missing.md`
 
@@ -49,7 +49,7 @@ SO workflow files in this skill package:
 
 Workflow modification confirmation loop for maintainers:
 1. Write the per-run plan under the execution output root first and keep governance changes plan-first; do not add a plan file to this skill.
-2. Validate the current `assets/so-workflow/subtitle-extractslator--so-template.json` with the locked `0.3.328` SO apphost (`so.exe` on Windows, `so` on Unix) and an external audit root. Compile a copy outside the skill folder, never the checked-in file.
+2. Validate the current `assets/so-workflow/subtitle-extractslator--so-template.json` with the locked `0.5.13` Loom apphost and an external audit root. Compile a copy outside the skill folder, never the checked-in file.
 3. Review Mermaid, HTML, workflow backup, and `workflow.analysis.json`.
 4. If governance, seam ownership, or route coverage is still unsatisfied, revise the plan and recompile again.
 5. Only when execution is completely blocked and the user explicitly permits a minimal workaround may you make the smallest necessary edit to `assets/so-workflow/subtitle-extractslator--so-template.json`; then immediately recompile and continue on the direct apphost path.
@@ -58,13 +58,13 @@ Workflow modification confirmation loop for maintainers:
 Official SO guide refresh for governed maintenance and validation:
 
 ```bash
-so.exe --guide
+loom --guide
 ```
 
-Resolve the channel's latest native runtime before CLI or MCP operations. The bootstrap prints the absolute executable path; use that path as `<cli_entry>`:
+For the separate SubtitleExtractslator CLI runtime, resolve the skill metadata channel's latest native runtime before CLI or MCP operations. The bootstrap prints the absolute executable path; use that path as `<cli_entry>`:
 
 ```bash
-python3 assets/bootstrap/restore_runtime.py --channel beta
+python3 assets/bootstrap/restore_runtime.py --channel stable
 ```
 
 On Windows, use `py -3` if `python3` is not on PATH.
@@ -72,8 +72,8 @@ On Windows, use `py -3` if `python3` is not on PATH.
 Official skill execution entry:
 
 ```bash
-so.exe run --workflow-file <runtime-workflow-copy>.json
-so.exe resume --workflow-file <runtime-workflow-copy>.json --result-file <external-result>.json
+loom skill run --workflow-file <runtime-workflow-copy>.json
+loom skill resume --workflow-file <runtime-workflow-copy>.json --result-file <external-result>.json
 ```
 
 Primary goals:
@@ -126,24 +126,24 @@ Read these reference files for operational details:
 
 SO template (`assets/so-workflow/subtitle-extractslator--so-template.json`) is the canonical and exclusive deterministic execution model. Official skill runs and official skill history are SO-owned.
 
-The per-run plan is maintainer-side context outside this skill. Public `so.exe compile` validates the existing workflow JSON template; it does not accept a plan file as a CLI input.
+The per-run plan is maintainer-side context outside this skill. Public `loom skill compile` validates the existing workflow JSON template; it does not accept a plan file as a CLI input.
 
 Routine governed work is plan-first and apphost-validated. Direct edits to `assets/so-workflow/subtitle-extractslator--so-template.json` are exception-only and require a completely blocked path plus explicit user permission for a minimal workaround.
 
 **Compilation Authority**: Validate with:
 ```bash
-so.exe compile \
-  --workflow-file assets/so-workflow/subtitle-extractslator--so-template.json \
+loom skill compile \
+  --workflow-file <external-workflow-copy>.json \
   [--audit-output <external-audit-root>]
 ```
 
 **Execution**: Run via SO runtime against a runtime copy outside the skill folder:
 ```bash
-so.exe run --workflow-file <runtime-workflow-copy>.json [--audit-output <external-audit-root>]
-so.exe resume --workflow-file <current>.json --result-file <external-result>.json
+loom skill run --workflow-file <runtime-workflow-copy>.json [--audit-output <external-audit-root>]
+loom skill resume --workflow-file <current>.json --result-file <external-result>.json
 ```
 
-Before `so.exe resume` on any auth-related or other external seam, validate that the current waiting node, the resume result ID, and the active context/output-policy snapshot all point to the same seam completion. Do not reuse stale seam artifacts.
+Before `loom skill resume` on any auth-related or other external seam, validate that the current waiting node, the resume result ID, and the active context/output-policy snapshot all point to the same seam completion. Do not reuse stale seam artifacts.
 
 **High-level flow**:
 1. Normalize input (media/SRT, target language, output path).
@@ -185,7 +185,7 @@ Before `so.exe resume` on any auth-related or other external seam, validate that
 15. Keep MCP orchestration agent-driven and avoid script-driven tool loops.
 16. Keep `subtitle-extractslator/` binary-free; acquire runtime from this repository's `packages.*.md` absolute URLs.
 17. Never use workflow nodes or steps equivalent to `run a multistep plan`; this pattern is prohibited because it weakens SO governance boundaries and can expose execution-leak paths.
-18. Do not directly edit `assets/so-workflow/subtitle-extractslator--so-template.json` as normal maintenance. Only when the governed path is completely blocked and the user explicitly allows it may a minimal workaround be applied, followed immediately by `so.exe compile` and continued SO-governed execution.
+18. Do not directly edit `assets/so-workflow/subtitle-extractslator--so-template.json` as normal maintenance. Only when the governed path is completely blocked and the user explicitly allows it may a minimal workaround be applied, followed immediately by `loom skill compile` and continued SO-governed execution.
 19. When a named worker subagent is not registered, use the generic driver fallback in `references/worker.md`. Never substitute a similar role or run the batch inline without explicit user approval.
 
 ## Operational Notes
