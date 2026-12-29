@@ -1,17 +1,18 @@
-# SO Guide（Beta 通道本地镜像）
+# SO Guide（本地指引）
 
-这个本地镜像文件用于满足当前 Beta SO 运行时的 `dotnet so.dll --guide --lang zh-cn` 启动契约查找。
+这个历史本地路径只是指引，并非与运行时版本匹配的指南。请运行锁定的 Loom apphost 的 `loom --guide`，并阅读返回的指南。
 
-当前权威 Beta 参考：
-- packages index: https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md
-- guide (zh-CN): https://github.com/waynebaby/Techne-Loom/blob/development/docs/zh-cn/reference/products/so-guide.md
-- guide (en): https://github.com/waynebaby/Techne-Loom/blob/development/docs/en/reference/products/so-guide.md
+正式版参考：
+- packages index: https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md
+- guide (zh-CN): https://github.com/waynebaby/Techne-Loom/blob/main/docs/zh-cn/guides/so-guide.md
+- guide (en): https://github.com/waynebaby/Techne-Loom/blob/main/docs/en/guides/so-guide.md
 
 当前运行时锁定：
-- channel: beta
-- resolved version: 0.2.91-beta
+- package: Techne.Loom.Runtime.<rid>
+- channel: released
+- resolved version: 0.5.13
 - lock file: .github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json
 
 执行权提醒：
-- 官方技能运行只承认 `dotnet so.dll run` 和 `dotnet so.dll resume`。
+- 官方技能运行只承认 `loom skill run` 和 `loom skill resume`（Windows 使用 `loom.exe`）。
 - 直接 CLI 与直接 MCP 只是运行时原语，不计入官方技能执行历史。

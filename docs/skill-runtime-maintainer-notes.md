@@ -49,13 +49,13 @@ Cross-platform command path rule:
 Canonical execution basis for the SO-enhanced skill:
 
 1. Checked-in workflow authority: `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`
-2. Supporting planning source: `.github/skills/subtitle-extractslator/assets/so-workflow/skill-plan.md`
+2. Supporting planning source: the per-run plan outside the skill folder, not a compile input.
 3. Runtime compile/run audit evidence should stay outside the skill folder.
 
 Official SO guide refresh for governed maintenance:
 
-1. Resolve the selected SO runtime directory.
-2. Run `dotnet so.dll --guide --lang zh-cn`.
+1. Acquire the released `Techne.Loom.Runtime.<rid>` version `0.5.13` specified in `.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json` using the [Loom package index](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md).
+2. Run the extracted `loom --guide` (`loom.exe --guide` on Windows) and read its version-matched guide.
 
 Component primitive guide for direct CLI runtime diagnostics:
 

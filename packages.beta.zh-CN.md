@@ -44,8 +44,10 @@ npx skills add ./SubtitleExtractslator/.github/skills/subtitle-extractslator
 ## SO 增强后的 Skill 约定
 
 1. 真正的执行依据：`.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`
-2. planner 输入文件：`.github/skills/subtitle-extractslator/assets/so-workflow/skill-plan.md`
-3. 审计产物目录：`.github/skills/subtitle-extractslator/assets/so-workflow/audit/`
+2. 每次运行的计划：保存在 skill 目录外的维护上下文，不是 compile 输入。
+3. 审计产物目录：skill 目录外的审计根目录。
+
+Loom SO 运行时与字幕 Beta 运行时是不同的包。请遵循 [SO 锁文件](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json)及 [Loom 正式版包索引](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md)：对应 RID 的正式版 `Techne.Loom.Runtime.<rid>` `0.5.13`。
 
 ## GitHub 回退
 

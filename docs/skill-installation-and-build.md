@@ -18,9 +18,10 @@ Optional resources used here:
 
 - `.github/skills/subtitle-extractslator/references/commands.md`
 - `.github/skills/subtitle-extractslator/references/troubleshooting.md`
-- `.github/skills/subtitle-extractslator/assets/so-workflow/skill-plan.md`
 - `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`
-- `.github/skills/subtitle-extractslator/assets/so-workflow/audit/`
+- `.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json`
+
+SO uses the separately acquired released Loom `Techne.Loom.Runtime.<rid>` version `0.5.13`, not the subtitle CLI package. Follow the [Loom released package index](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md) and run the locked apphost's `--guide`. Per-run plans and audit outputs stay outside the skill folder.
 
 No README is placed inside the skill folder.
 

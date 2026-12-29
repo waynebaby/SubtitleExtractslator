@@ -66,7 +66,8 @@ Native CLI 不需要 .NET Runtime。Bootstrap 需要 Python 3 和 NuGet HTTPS �
 - 仓库继续保留 `.github/skills/subtitle-extractslator/` 作为 skill 路由与策略层。
 - `.github/skills/subtitle-extractslator/` skill 包本身不携带 `assets/bin/`，保持 binary-free。
 - `SubtitleExtractslator.Cli/` 是运行时源码；每 RID NativeAOT NuGet 包提供 CLI + MCP 可执行文件。
-- 对于 SO 增强后的 skill，真正的执行依据是 `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`；`skill-plan.md` 仅是 planner 输入。
+- 对于 SO 增强后的 skill，真正的执行依据是 `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`；每次运行的计划保存在 skill 目录外，不是 compile 的输入。
+- Loom SO 使用正式版 `0.5.13`，由 [so-package-lock.json](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) 锁定；按照 [Loom 正式版包索引](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md) 获取对应 RID 的 `Techne.Loom.Runtime.<rid>`。这与字幕 CLI 的运行时包不同。先运行 `loom --guide`，再使用 `loom skill compile`、`loom skill run` 和 `loom skill resume`（Windows 使用 `loom.exe`）；运行和审计文件放在 skill 目录外。
 - 构建与打包细节见 `docs/skill-installation-and-build.md`。
 
 ### 使用场景示例（短提示模板）
