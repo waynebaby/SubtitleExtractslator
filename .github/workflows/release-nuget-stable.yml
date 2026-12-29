@@ -82,7 +82,7 @@ jobs:
         run: dotnet restore SubtitleExtractslator.sln
 
       - name: Build
-        run: dotnet build SubtitleExtractslator.sln -c Release --no-restore
+        run: dotnet build SubtitleExtractslator.sln -c Release --no-restore -p:Version=${{ steps.version.outputs.package_version }}
 
       - name: Test
         run: dotnet test SubtitleExtractslator.sln -c Release --no-build

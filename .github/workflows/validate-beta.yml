@@ -29,7 +29,11 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 9.0.x
+      - name: Check version precedence with GitVersion branch metadata
+        run: python3 -B scripts/verify_build_version.py
       - name: Test .NET CLI and MCP
+        env:
+          informationalVersion: 0.1.21-beta.40+Branch.development.Sha.abc123
         run: dotnet test SubtitleExtractslator.sln -c Release
       - name: Install media and NativeAOT tools
         run: |
