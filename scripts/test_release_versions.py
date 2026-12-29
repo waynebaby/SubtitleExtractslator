@@ -1,3 +1,4 @@
+import json
 import sys
 import tempfile
 import unittest
@@ -79,6 +80,16 @@ class SharedVersionTests(unittest.TestCase):
             updated = skill_path.read_text(encoding="utf-8")
             self.assertIn("  version: 0.2.2", updated)
             self.assertIn("  channel: stable", updated)
+
+    def test_loom_workflow_metadata_matches_locked_runtime_version(self):
+        skill_root = Path(__file__).resolve().parents[1] / ".github/skills/subtitle-extractslator"
+        workflow_dir = skill_root / "assets/so-workflow"
+        lock = json.loads((workflow_dir / "so-package-lock.json").read_text(encoding="utf-8"))
+        workflow = json.loads(
+            (workflow_dir / "subtitle-extractslator--so-template.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(lock["resolved_version"], workflow["runtimeVersion"])
+        self.assertIn(f'-{lock["resolved_version"]}-', workflow["instanceId"])
 
 
 if __name__ == "__main__":
