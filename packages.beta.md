@@ -47,7 +47,7 @@ npx skills add ./SubtitleExtractslator/.github/skills/subtitle-extractslator
 2. Per-run plan: maintainer context outside the skill folder, not a compile input.
 3. Audit artifacts: an external audit root outside the skill folder.
 
-The Loom SO runtime is separate from the subtitle Beta runtime. Follow the [SO lock](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) and the [Loom released package index](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md): released `Techne.Loom.Runtime.<rid>` version `0.5.13`.
+The Loom SO runtime is separate from the subtitle Beta runtime. Follow the [SO lock](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) and the [Loom released package index](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md): released `Techne.Loom.Runtime.<rid>` version `0.5.13`. New Linux x64 sessions can explicitly use the [Loom Rust 0.5.16-beta CI candidate](.github/skills/subtitle-extractslator/references/rust-beta.md) with its own offline lock.
 
 ## GitHub Fallback
 

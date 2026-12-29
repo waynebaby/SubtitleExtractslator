@@ -2,6 +2,8 @@
 
 这个历史本地路径只是指引，并非与运行时版本匹配的指南。请运行锁定的 Loom apphost 的 `loom --guide`，并阅读返回的指南。
 
+新建 Linux x64 会话时，可显式选择 [Loom SO 0.5.16-beta 的 Rust 验证流程](../../../../.github/skills/subtitle-extractslator/references/rust-beta.md)，使用单独的 CI 离线包、Lua 模板和锁文件。已有会话继续使用原有的运行时和版本。
+
 正式版参考：
 - packages index: https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md
 - guide (zh-CN): https://github.com/waynebaby/Techne-Loom/blob/main/docs/zh-cn/guides/so-guide.md

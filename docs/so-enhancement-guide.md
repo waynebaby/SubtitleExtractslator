@@ -7,11 +7,13 @@ This document explains how the subtitle-extractslator skill has been enhanced wi
 ## Enhancement Status
 
 - **Status**: SO-Exclusive Governed Implementation
-- **SO Channel**: released
+- **Default SO channel**: released
 - **SO Runtime Version**: 0.5.13, pinned in [so-package-lock.json](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json)
 - **SO Runtime Package**: `Techne.Loom.Runtime.<rid>` for the host, separate from the subtitle CLI package
 - **SO Package Index**: [Techne Loom packages.released.md](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md)
 - **SO Guide**: Run the locked `loom --guide` and read the returned version-matched guide; see also the [upstream SO guide](https://github.com/waynebaby/Techne-Loom/blob/main/docs/en/guides/so-guide.md).
+
+New Linux x64 sessions can explicitly select the [Rust beta profile](../.github/skills/subtitle-extractslator/references/rust-beta.md) for Loom SO 0.5.16-beta. It uses a separate offline CI package, Lua template and lock. Keep existing sessions on their original apphost and version. The commands below describe the released workflow.
 
 ## What Changed
 
@@ -321,4 +323,4 @@ New-Item -ItemType Directory artifacts/so-audit -Force
 
 ---
 
-**SO Channel**: released (`0.5.13`; see the lock file)
+**Default SO channel**: released (`0.5.13`; see the lock file)

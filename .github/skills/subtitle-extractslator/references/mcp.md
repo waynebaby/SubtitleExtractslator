@@ -1,5 +1,11 @@
 # MCP Reference
 
+## Linux x64 Rust beta
+
+The Loom 0.5.16-beta skill server passed tool discovery, status and fragment reads. The separate subtitle 0.2.6 Linux binary exited during MCP startup on a missing JSON serialization descriptor for the probe result. Choose CLI mode before dispatch for this combination. Do not retry a dispatched tool operation using a different transport.
+
+Use `loom skill mcp stdio` for Loom tools. Follow the [beta procedure](rust-beta.md) in CLI mode for subtitle operations. The MCP-first policy below applies only to a working subtitle server.
+
 This file is skill-facing runtime contract only.
 
 ## MCP-First Policy

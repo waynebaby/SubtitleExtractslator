@@ -23,6 +23,8 @@ Optional resources used here:
 
 SO uses the separately acquired released Loom `Techne.Loom.Runtime.<rid>` version `0.5.13`, not the subtitle CLI package. Follow the [Loom released package index](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md) and run the locked apphost's `--guide`. Per-run plans and audit outputs stay outside the skill folder.
 
+New Linux x64 sessions can explicitly select the [Rust beta profile](../.github/skills/subtitle-extractslator/references/rust-beta.md) for Loom SO 0.5.16-beta. It uses a separate offline CI package, Lua template and lock. Keep existing sessions on their original apphost and version. The separate subtitle CLI used for this profile is 0.2.6.
+
 No README is placed inside the skill folder.
 
 Binary-free rule:
@@ -95,5 +97,5 @@ pwsh -NoProfile -File ./scripts/pack-rid-runtime.ps1 -Rid linux-arm64 -PackageVe
 1. `SKILL.md` exists with valid YAML frontmatter.
 2. Skill folder name is kebab-case.
 3. No skill ZIP or `subtitle-extractslator/assets/bin/` is published.
-4. `assets/so-workflow/subtitle-extractslator--so-template.json` exists and is the execution basis.
+4. `assets/so-workflow/subtitle-extractslator--so-template.json` exists and is the released workflow.
 5. The bootstrap resolves the selected channel's package for the current RID before invoking the CLI.

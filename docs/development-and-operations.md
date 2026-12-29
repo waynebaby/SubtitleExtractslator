@@ -54,6 +54,8 @@ pwsh ./scripts/pack-rid-runtime.ps1 -Rid linux-arm64 -PackageVersion 0.1.0 -Outp
 
 **Note**: SO uses the released Loom `Techne.Loom.Runtime.<rid>` version `0.5.13`, pinned in `.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json`. Acquire the exact host-RID package using the [Loom released package index](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md). This is separate from the subtitle CLI runtime.
 
+New Linux x64 sessions can explicitly select the [Rust beta profile](../.github/skills/subtitle-extractslator/references/rust-beta.md) for Loom SO 0.5.16-beta. It uses a separate offline CI package, Lua template and lock. Keep existing sessions on their original apphost and version.
+
 Run the extracted `loom --guide` (`loom.exe --guide` on Windows) first and read its version-matched guide. In the examples below, `<loom>` is the absolute apphost path and `<external-workflow-copy>.json` is a copy of the checked-in template outside the skill folder.
 
 ### Compile Workflow

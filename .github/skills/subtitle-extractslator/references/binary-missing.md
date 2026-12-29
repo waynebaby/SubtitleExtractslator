@@ -1,5 +1,7 @@
 # Binary Missing Recovery
 
+For the [isolated Rust beta](rust-beta.md), restore the exact verified CI feed. The released package sources and subtitle CLI bootstrap below do not supply this Loom build.
+
 Use this reference when NativeAOT runtime restore fails or the platform executable is unavailable. The skill source is binary-free; do not copy runtime binaries into the skill folder.
 
 For SO-governed guide refresh and workflow maintenance, run the locked Loom 0.5.13 apphost directly: `loom.exe --guide` on Windows or `loom --guide` on Unix; SO commands use `loom skill`. The subtitle CLI itself is a separate RID-specific NativeAOT executable and does not require the .NET runtime.

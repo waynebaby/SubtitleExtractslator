@@ -29,7 +29,8 @@ Use the canonical terms below across `README*.md`, `docs/*.md`, and `.github/ski
 | run-to-completion | Continue processing until queue is empty or only hard blockers remain. | per-batch permission loop |
 | hard blocker | Real unresolved item-level blocker recorded in `failed.txt`. | transient error treated as blocker |
 | planning source | Per-run maintainer-facing orchestration intent outside the skill folder, reviewed alongside the workflow template but not a public `compile` CLI input. | compile input, canonical runtime contract |
-| workflow template | `assets/so-workflow/subtitle-extractslator--so-template.json`; canonical deterministic execution basis after SO enhancement. | plan markdown, draft note |
+| released workflow template | `assets/so-workflow/subtitle-extractslator--so-template.json`; canonical deterministic execution basis after SO enhancement. | plan markdown, draft note |
+| [Rust beta workflow](../.github/skills/subtitle-extractslator/references/rust-beta.md) | Linux x64 only. Pair `subtitle-extractslator--so-template.lua.json` with `so-package-lock.rust-beta.json`. |
 
 ## Suggested reading order
 

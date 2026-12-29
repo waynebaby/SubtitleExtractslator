@@ -48,9 +48,11 @@ Cross-platform command path rule:
 
 Canonical execution basis for the SO-enhanced skill:
 
-1. Checked-in workflow authority: `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`
+1. Released .NET workflow authority: `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`
 2. Supporting planning source: the per-run plan outside the skill folder, not a compile input.
 3. Runtime compile/run audit evidence should stay outside the skill folder.
+
+New Linux x64 sessions can explicitly select the [Rust beta profile](../.github/skills/subtitle-extractslator/references/rust-beta.md) for Loom SO 0.5.16-beta. It uses a separate offline CI package, Lua template and lock. Keep existing sessions on their original apphost and version.
 
 Official SO guide refresh for governed maintenance:
 

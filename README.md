@@ -48,9 +48,11 @@ The native CLI does not require the .NET runtime. Python 3, NuGet HTTPS access, 
 
 This skill uses **SkillOrchestrator deterministic workflow** support with the released Loom runtime locked to `0.5.13` in [so-package-lock.json](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json). Acquire the exact host-RID `Techne.Loom.Runtime.<rid>` package using the [Loom released package index](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md); this is separate from the SubtitleExtractslator CLI package.
 
+New Linux x64 sessions can explicitly select the [Rust beta profile](.github/skills/subtitle-extractslator/references/rust-beta.md) for Loom SO 0.5.16-beta. It uses a separate offline CI package, Lua template and lock. Keep existing sessions on their original apphost and version.
+
 ### What's New
 
-- **Deterministic Workflow**: Explicit execution model defined in `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`
+- **Deterministic Workflow**: Released workflow defined in `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`
 - **Skill Plan**: Per-run planning stays outside the skill folder; it is not a compile input.
 - **SO Compilation**: Workflow is validated before execution via `loom skill compile`
 - **Audit Artifacts**: Mermaid visualizations, HTML diagrams, and event logs for transparency
@@ -112,7 +114,7 @@ Notes:
 - This repository keeps `.github/skills/subtitle-extractslator/` for skill routing and policy context.
 - The `.github/skills/subtitle-extractslator/` skill package is binary-free and does not ship `assets/bin/`.
 - The `SubtitleExtractslator.Cli/` project is the runtime source; per-RID NativeAOT NuGet packages provide CLI + MCP executables.
-- For the SO-enhanced skill, `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json` is the execution basis; per-run planning is external and is not compile input.
+- For the released .NET profile, `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json` is the execution basis; per-run planning is external and is not compile input.
 - Build and packaging details are in `docs/skill-installation-and-build.md`.
 
 ### Usage Scenarios (Short Prompts)
