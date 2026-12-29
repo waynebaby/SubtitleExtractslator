@@ -1,5 +1,9 @@
 # Troubleshooting
 
+## Rust beta checks
+
+Check the [Rust beta lock and acquisition procedure](rust-beta.md). If the Linux subtitle MCP server exits during initialization, use the pinned subtitle CLI directly. Keep the original Loom host and workflow file.
+
 ## Skill does not run commands
 
 Check:

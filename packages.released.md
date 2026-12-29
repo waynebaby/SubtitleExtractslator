@@ -44,7 +44,7 @@ npx skills add waynebaby/SubtitleExtractslator --skill subtitle-extractslator
 
 ## SO Execution
 
-- Loom SO is separate from the subtitle runtime above: use the released `Techne.Loom.Runtime.<rid>` version `0.5.13` from the [Loom package index](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md), as pinned in `.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json`.
+- Loom SO is separate from the subtitle runtime above: use the released `Techne.Loom.Runtime.<rid>` version `0.5.13` from the [Loom package index](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md), as pinned in `.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json`. New Linux x64 sessions can explicitly use the [Loom Rust 0.5.16-beta CI candidate](.github/skills/subtitle-extractslator/references/rust-beta.md) with its own offline lock.
 - Run `loom --guide` first; use `loom.exe` on Windows.
 - Official run: `loom skill run --workflow-file <runtime-workflow-copy>.json`
 - Official resume: `loom skill resume --workflow-file <runtime-workflow-copy>.json --result-file <external-result>.json`

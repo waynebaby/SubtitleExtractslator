@@ -4,6 +4,8 @@ Date: 2026-06-16
 
 Historical note: the versions, commands, and observations below describe the 0.2.77-era investigation, not the current runtime. The current lock is released Loom `0.5.13`; see [SKILL.md](../.github/skills/subtitle-extractslator/SKILL.md) and its lock file for current instructions.
 
+For current [Rust beta instructions](../.github/skills/subtitle-extractslator/references/rust-beta.md), use the separate candidate lock and its version-matched guide.
+
 ## Why this note exists
 
 During the SubtitleExtractslator SO governance upgrade, we reached a successful compiled multi-node workflow, but only after several detours that look avoidable at the SO authoring/runtime layer. This note records those detours and the solution directions that would have reduced them.

@@ -47,7 +47,7 @@ npx skills add ./SubtitleExtractslator/.github/skills/subtitle-extractslator
 2. 每次运行的计划：保存在 skill 目录外的维护上下文，不是 compile 输入。
 3. 审计产物目录：skill 目录外的审计根目录。
 
-Loom SO 运行时与字幕 Beta 运行时是不同的包。请遵循 [SO 锁文件](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json)及 [Loom 正式版包索引](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md)：对应 RID 的正式版 `Techne.Loom.Runtime.<rid>` `0.5.13`。
+Loom SO 运行时与字幕 Beta 运行时是不同的包。请遵循 [SO 锁文件](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json)及 [Loom 正式版包索引](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md)：对应 RID 的正式版 `Techne.Loom.Runtime.<rid>` `0.5.13`。 新建 Linux x64 会话时可显式选择 [Loom Rust 0.5.16-beta CI 候选版](.github/skills/subtitle-extractslator/references/rust-beta.md)，使用独立的离线锁文件。
 
 ## GitHub 回退
 

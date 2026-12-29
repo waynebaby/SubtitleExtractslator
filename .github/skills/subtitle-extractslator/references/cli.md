@@ -1,5 +1,9 @@
 # CLI Reference
 
+## Rust beta exception
+
+For the [isolated Linux x64 profile](rust-beta.md), use the verified SubtitleExtractslator CLI 0.2.6 and the exact Loom Rust 0.5.16-beta apphost. The channel bootstrap below selects the subtitle CLI for normal installations and may return a newer build.
+
 This file is skill-facing runtime contract only.
 
 ## Runtime Package Source

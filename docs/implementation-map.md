@@ -179,6 +179,7 @@ Common modification entry points:
 ## 10. SO workflow artifacts
 
 - Per-run plan outside the skill folder: Supporting context for governed workflow updates and workflow authoring review.
-- `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`: Canonical deterministic execution authority, authored as workflow JSON and validated by `loom skill compile` using the locked Loom runtime.
+- `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`: Released .NET deterministic execution authority, authored as workflow JSON and validated by `loom skill compile` using the locked Loom runtime.
+- `../.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.lua.json` and `contract.lua.json` implement the [Rust beta](../.github/skills/subtitle-extractslator/references/rust-beta.md).
 - External audit output root
   - Stores compile and run/resume audit evidence including Mermaid Markdown, HTML, workflow backups, and event logs.

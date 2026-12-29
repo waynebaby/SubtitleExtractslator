@@ -18,9 +18,17 @@ metadata:
 
 This repository is skill-first: the subtitle skill package is the primary deliverable, and execution authority is governed by Loom SO.
 
-**This skill is SO-exclusive governed (released Loom runtime 0.5.13).** Only `loom.exe skill run` and `loom.exe skill resume` on Windows (`loom skill run` and `loom skill resume` on Unix) count as official skill runs and official skill execution history. Direct CLI and direct MCP are runtime primitives for component operations only.
+## Select the Loom SO runtime
 
-Deterministic orchestration is encoded in the checked-in workflow JSON template, migrated and compile-validated with Loom 0.5.13. End-to-end runs still need real external results and inputs. The authoritative runtime lock is `assets/so-workflow/so-package-lock.json`. Runtime contracts remain in `references/` for SO-orchestrated implementation.
+Only the selected Loom apphost's `skill run` and `skill resume` commands on an external workflow copy advance official history.
+
+- **New Rust beta sessions on Linux x64** use the [candidate lock](assets/so-workflow/so-package-lock.rust-beta.json), [Lua template](assets/so-workflow/subtitle-extractslator--so-template.lua.json) and [Lua contract](assets/so-workflow/contract.lua.json). Follow the [Rust beta instructions](references/rust-beta.md) before starting. This profile uses the verified Loom CI artifact and the separate subtitle CLI 0.2.6 in CLI mode.
+- **Released installations** continue to use the [released lock](assets/so-workflow/so-package-lock.json) and .NET workflow below. The skill's own beta channel does not select a Loom runtime.
+- **Existing sessions** must keep their original workflow file, binding and exact apphost version. Never convert a live session or silently switch hosts after a failed check.
+
+### Released .NET workflow
+
+The released SO package is `Techne.Loom.Runtime.<rid>` 0.5.13. End-to-end runs need real external results and inputs.
 
 The template still contains a legacy `runtimeVersion` of `0.3.328` and a legacy version in its instance ID. These are not the runtime lock; resolve the package from `so-package-lock.json`. Review and migrate that metadata through the governed workflow rather than editing the template as routine documentation maintenance.
 
@@ -35,12 +43,12 @@ Use this repository's package index pages as the canonical runtime source. This 
 - Stable package index (zh-CN): [packages.released.zh-CN.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.zh-CN.md)
 - Beta package index: [packages.beta.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.md)
 - Beta package index (zh-CN): [packages.beta.zh-CN.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.zh-CN.md)
-- Loom runtime: select `Techne.Loom.Runtime.<rid>` for the host at the exact released version `0.5.13` in the [Loom released package index](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md). Follow its NuGet-first verification and approval requirements for GitHub fallback; do not float to the latest version.
+- Released Loom runtime: select `Techne.Loom.Runtime.<rid>` for the host at the exact released version `0.5.13` in the [Loom released package index](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md). Follow its NuGet-first verification and approval requirements for GitHub fallback; do not float to the latest version.
 - Loom SO guides: [English](https://github.com/waynebaby/Techne-Loom/blob/main/docs/en/guides/so-guide.md) and [中文](https://github.com/waynebaby/Techne-Loom/blob/main/docs/zh-cn/guides/so-guide.md). Run the locked apphost's `--guide` first and read its version-matched guide.
 - Runtime fallback `.nupkg` links are maintained inside the package index pages above.
 - Runtime missing diagnosis and fallback guide: `references/binary-missing.md`
 
-SO workflow files in this skill package:
+Files for the released workflow:
 1. Per-run plan — runtime-owned under the execution output root; not shipped with this skill
 2. `assets/so-workflow/subtitle-extractslator--so-template.json` — Workflow JSON template (execution authority)
 3. `assets/so-workflow/so-package-lock.json` — Authoritative SO runtime version lock
@@ -124,7 +132,7 @@ Read these reference files for operational details:
 
 ## Workflow Contract
 
-SO template (`assets/so-workflow/subtitle-extractslator--so-template.json`) is the canonical and exclusive deterministic execution model. Official skill runs and official skill history are SO-owned.
+Loom SO owns deterministic execution and official history. Select the template and lock together as described above. For the Rust beta, use the [candidate handoff rules](references/rust-beta.md#execution-and-handoff) and [node map](assets/so-workflow/node-to-file-map.md).
 
 The per-run plan is maintainer-side context outside this skill. Public `loom skill compile` validates the existing workflow JSON template; it does not accept a plan file as a CLI input.
 

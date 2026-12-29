@@ -261,5 +261,6 @@ Contract source:
 ## 11. SO Template Ownership
 
 1. The per-run plan is supporting maintainer context outside the skill folder, not a compile input.
-2. `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json` is the canonical deterministic execution authority after SO enhancement.
+2. `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json` is the released .NET deterministic execution authority after SO enhancement.
+   For the [Rust beta](../.github/skills/subtitle-extractslator/references/rust-beta.md), use the separately locked Lua template and contract.
 3. Compile and run/resume audit evidence should be emitted to an external audit root outside the skill folder.

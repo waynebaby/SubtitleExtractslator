@@ -44,7 +44,7 @@ npx skills add waynebaby/SubtitleExtractslator --skill subtitle-extractslator
 
 ## SO 执行
 
-- Loom SO 与上述字幕运行时不同：使用 [Loom 包索引](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md) 中对应 RID 的正式版 `Techne.Loom.Runtime.<rid>` `0.5.13`，版本由 `.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json` 锁定。
+- Loom SO 与上述字幕运行时不同：使用 [Loom 包索引](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md) 中对应 RID 的正式版 `Techne.Loom.Runtime.<rid>` `0.5.13`，版本由 `.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json` 锁定。 新建 Linux x64 会话时可显式选择 [Loom Rust 0.5.16-beta CI 候选版](.github/skills/subtitle-extractslator/references/rust-beta.md)，使用独立的离线锁文件。
 - 先运行 `loom --guide`；Windows 使用 `loom.exe`。
 - 正式运行：`loom skill run --workflow-file <runtime-workflow-copy>.json`
 - 正式恢复：`loom skill resume --workflow-file <runtime-workflow-copy>.json --result-file <external-result>.json`
