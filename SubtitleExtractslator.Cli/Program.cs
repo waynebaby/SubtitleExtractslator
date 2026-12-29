@@ -1,10 +1,14 @@
 ﻿using SubtitleExtractslator.Cli;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using System.Globalization;
 
 var options = AppOptions.Parse(args);
+if (RuntimeContract.Describe(options) is { } description)
+{
+	Console.WriteLine(description);
+	return;
+}
 
 var cliLogsEnabled = true;
 if (options.Arguments.TryGetValue("quiet", out var quietArg)
@@ -42,11 +46,7 @@ if (options.Mode == AppMode.Mcp)
 	var hostBuilder = Host.CreateApplicationBuilder(args);
 	hostBuilder.Logging.ClearProviders();
 	hostBuilder.Logging.SetMinimumLevel(LogLevel.None);
-	hostBuilder.Services.AddSingleton(new WorkflowOrchestrator(ModeContext.Mcp));
-	hostBuilder.Services
-		.AddMcpServer()
-		.WithStdioServerTransport()
-		.WithTools<SubtitleMcpTools>();
+	RuntimeContract.ConfigureMcp(hostBuilder.Services);
 
 	using var host = hostBuilder.Build();
 	CliRuntimeLog.Info("mcp", "Connection state: Starting (stdio transport ready)");

@@ -11,6 +11,8 @@ SubtitleExtractslator CLI
 Usage:
 SubtitleExtractslator.Cli --mode cli <command> [--key value ...] [--env "KEY=VALUE;KEY2=VALUE2"]
 SubtitleExtractslator.Cli --mode mcp
+SubtitleExtractslator.Cli --version
+SubtitleExtractslator.Cli --capabilities
 SubtitleExtractslator.Cli --guide
 SubtitleExtractslator.Cli --help
 
@@ -34,11 +36,13 @@ translate-batch --input-list <paths.txt> --lang <targetLang> --output-dir <folde
     [--output-suffix <suffix>] [--cues-per-group <n>] [--body-size <n>] [--llm-retry-count <n>]
 
 Global CLI options:
+--version                       print the exact runtime package version
+--capabilities                  print the version, commands and MCP tools as JSON
 --env "KEY=VALUE;KEY2=VALUE2"  temporary per-command environment override
 --help                          print this help text
 
 MCP notes:
-MCP exposes tool `translate` (translation-only; not a CLI command).
+The MCP tool `translate` uses sampling for translation. Use --capabilities for the complete tool list.
 """;
 
     public static AppOptions Parse(string[] args)
