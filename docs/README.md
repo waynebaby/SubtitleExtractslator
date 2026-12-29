@@ -6,7 +6,7 @@ This folder contains maintainer-facing project design and implementation documen
 
 - `docs/`: design decisions, architecture, implementation mapping, maintenance guidance.
 - `.github/skills/subtitle-extractslator/references/`: runtime-facing skill contract and execution references used by agent workflows.
-- `.github/skills/subtitle-extractslator/assets/so-workflow/`: checked-in planning source, canonical workflow template, and runtime lock; compile/run audit artifacts stay external.
+- `.github/skills/subtitle-extractslator/assets/so-workflow/` holds the templates, contracts and locks. Per-run plans, instances and audits remain external.
 - `README.md` and `README.zh-CN.md`: repository overview and quick-start usage.
 
 This separation keeps runtime contract docs stable while allowing implementation notes to evolve.
@@ -29,14 +29,15 @@ Use the canonical terms below across `README*.md`, `docs/*.md`, and `.github/ski
 | run-to-completion | Continue processing until queue is empty or only hard blockers remain. | per-batch permission loop |
 | hard blocker | Real unresolved item-level blocker recorded in `failed.txt`. | transient error treated as blocker |
 | planning source | Per-run maintainer-facing orchestration intent outside the skill folder, reviewed alongside the workflow template but not a public `compile` CLI input. | compile input, canonical runtime contract |
-| released workflow template | `assets/so-workflow/subtitle-extractslator--so-template.json`; canonical deterministic execution basis after SO enhancement. | plan markdown, draft note |
-| [Rust beta workflow](../.github/skills/subtitle-extractslator/references/rust-beta.md) | Linux x64 only. Pair `subtitle-extractslator--so-template.lua.json` with `so-package-lock.rust-beta.json`. |
+| [Rust beta workflow](../.github/skills/subtitle-extractslator/references/rust-beta.md) | New sessions use `subtitle-extractslator--so-template.lua.json`, `contract.lua.json` and `so-package-lock.json` for `Techne.Loom.Runtime.Rust.<rid>` `0.5.16-beta` across eight RIDs. | switching hosts during a run |
+| historical .NET workflow | `subtitle-extractslator--so-template.json` and `so-package-lock.released.json` preserve prior workflow information. Keep each active instance on its original exact host. | automatic downgrade |
 
 ## Suggested reading order
 
 1. [System Architecture](./system-architecture.md)
 2. [Implementation Map](./implementation-map.md)
 3. [Development and Operations](./development-and-operations.md)
+4. [Loom Rust workflow and evidence](./so-enhancement-guide.md)
 
 ## Existing deep-dive documents in this folder
 

@@ -11,13 +11,13 @@
 
 ## 恢复本机运行时
 
-Skill 每次启动都会检查此通道最新的预发布版本；仅当本机 RID 包缺失或缓存过期时才下载：
+以下版本号只适用于字幕 CLI。在包含 [Node.js 引导程序](.github/skills/subtitle-extractslator/assets/bootstrap/restore_runtime.cjs) 的技能目录中运行以下命令，需要 Node.js 20+ 和 NuGet HTTPS 访问。
 
 ```bash
-python3 assets/bootstrap/restore_runtime.py --channel beta
+node assets/bootstrap/restore_runtime.cjs --channel beta
 ```
 
-Windows 如没有 `python3`，请使用 `py -3`。Bootstrap 需要 Python 3 和访问 NuGet 的 HTTPS 网络，会验证 SHA-512 sidecar，并输出绝对可执行文件路径。
+通道与技能元数据相同时，默认恢复 `SKILL.md` 中的明确版本。显式切换字幕通道或加 `--update` 才查询对应通道的新版本。已知版本直接使用 NuGet flat container 的精确地址，依据 NuGet 目录的 SHA-512 校验。解析返回的 JSON，读取 `loom` 和 `cli` 两个绝对路径，以及 `loom_version`、`cli_version` 和 `rid`。分别运行两个程序的 `--guide`。
 
 ## 运行时包
 
@@ -41,16 +41,10 @@ git clone --branch development https://github.com/waynebaby/SubtitleExtractslato
 npx skills add ./SubtitleExtractslator/.github/skills/subtitle-extractslator
 ```
 
-## SO 增强后的 Skill 约定
+## 工作流与旧会话
 
-1. 真正的执行依据：`.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`
-2. 每次运行的计划：保存在 skill 目录外的维护上下文，不是 compile 输入。
-3. 审计产物目录：skill 目录外的审计根目录。
+Loom 与字幕 CLI 分开锁定版本。新建 beta 会话使用 [SO 主锁](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) 中的 `Techne.Loom.Runtime.Rust.<rid>` `0.5.16-beta`。从 [Loom beta 包索引](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md) 选择同平台的包。先运行 `loom --guide`，按 [Rust 启动和交接步骤](.github/skills/subtitle-extractslator/references/rust-beta.md) 用 `loom skill start` 从 `subtitle-extractslator--so-template.lua.json` 创建外部实例。
 
-Loom SO 运行时与字幕 Beta 运行时是不同的包。请遵循 [SO 锁文件](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json)及 [Loom 正式版包索引](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md)：对应 RID 的正式版 `Techne.Loom.Runtime.<rid>` `0.5.13`。 新建 Linux x64 会话时可显式选择 [Loom Rust 0.5.16-beta CI 候选版](.github/skills/subtitle-extractslator/references/rust-beta.md)，使用独立的离线锁文件。
+已有会话保留原可执行文件、绑定、版本和实例。旧版 .NET `0.5.13` 的记录见 [历史锁](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.released.json)。校验失败时停止并查看 [恢复指南](.github/skills/subtitle-extractslator/references/binary-missing.md)，不自动切换渠道、主机或版本。
 
-## GitHub 回退
-
-仅在 NuGet 不可用时使用 Beta 通道移动回退 Release；其中包含精确版本的各 RID `.nupkg` 及对应 `.nupkg.sha512` sidecar：
-
-<https://github.com/waynebaby/SubtitleExtractslator/releases/tag/nuget-beta-latest>
+[字幕 CLI 的 GitHub 发布资产](https://github.com/waynebaby/SubtitleExtractslator/releases/tag/nuget-beta-latest) 可用于核对发布记录。引导程序只从 NuGet 恢复包。

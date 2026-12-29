@@ -11,13 +11,13 @@
 
 ## 恢复本机运行时
 
-Skill 每次启动都会检查此通道的 NuGet 最新版本；仅当本机 RID 包缺失或缓存版本过期时才下载：
+以下版本号只适用于字幕 CLI。在包含 [Node.js 引导程序](.github/skills/subtitle-extractslator/assets/bootstrap/restore_runtime.cjs) 的技能目录中运行以下命令，需要 Node.js 20+ 和 NuGet HTTPS 访问。
 
 ```bash
-python3 assets/bootstrap/restore_runtime.py --channel stable
+node assets/bootstrap/restore_runtime.cjs --channel stable
 ```
 
-Windows 如没有 `python3`，请使用 `py -3`。Bootstrap 需要 Python 3 和访问 NuGet 的 HTTPS 网络，会验证 SHA-512 sidecar，并输出绝对可执行文件路径。
+通道与技能元数据相同时，默认恢复 `SKILL.md` 中的明确版本。显式切换字幕通道或加 `--update` 才查询对应通道的新版本。已知版本直接使用 NuGet flat container 的精确地址，依据 NuGet 目录的 SHA-512 校验。解析返回的 JSON，读取 `loom` 和 `cli` 两个绝对路径，以及 `loom_version`、`cli_version` 和 `rid`。分别运行两个程序的 `--guide`。
 
 ## 运行时包
 
@@ -42,16 +42,10 @@ Windows 如没有 `python3`，请使用 `py -3`。Bootstrap 需要 Python 3 和�
 npx skills add waynebaby/SubtitleExtractslator --skill subtitle-extractslator
 ```
 
-## SO 执行
+## 工作流与旧会话
 
-- Loom SO 与上述字幕运行时不同：使用 [Loom 包索引](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md) 中对应 RID 的正式版 `Techne.Loom.Runtime.<rid>` `0.5.13`，版本由 `.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json` 锁定。 新建 Linux x64 会话时可显式选择 [Loom Rust 0.5.16-beta CI 候选版](.github/skills/subtitle-extractslator/references/rust-beta.md)，使用独立的离线锁文件。
-- 先运行 `loom --guide`；Windows 使用 `loom.exe`。
-- 正式运行：`loom skill run --workflow-file <runtime-workflow-copy>.json`
-- 正式恢复：`loom skill resume --workflow-file <runtime-workflow-copy>.json --result-file <external-result>.json`
-- 直接 CLI/MCP 只作为运行时基础能力，不属于正式 skill 执行历史。
+Loom 与字幕 CLI 分开锁定版本。在 development 版技能中新建 beta 会话时，即使显式选择稳定版字幕 CLI，也使用 [SO 主锁](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) 中的 `Techne.Loom.Runtime.Rust.<rid>` `0.5.16-beta`。从 [Loom beta 包索引](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md) 选择同平台的包。先运行 `loom --guide`，按 [Rust 启动和交接步骤](.github/skills/subtitle-extractslator/references/rust-beta.md) 用 `loom skill start` 从 `subtitle-extractslator--so-template.lua.json` 创建外部实例。
 
-## GitHub 回退
+已有会话保留原可执行文件、绑定、版本和实例。旧版 .NET `0.5.13` 的记录见 [历史锁](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.released.json)。校验失败时停止并查看 [恢复指南](.github/skills/subtitle-extractslator/references/binary-missing.md)，不自动切换渠道、主机或版本。
 
-仅在 NuGet 不可用时使用稳定通道移动回退 Release；其中包含精确版本的各 RID `.nupkg` 及对应 `.nupkg.sha512` sidecar：
-
-<https://github.com/waynebaby/SubtitleExtractslator/releases/tag/nuget-stable-latest>
+[字幕 CLI 的 GitHub 发布资产](https://github.com/waynebaby/SubtitleExtractslator/releases/tag/nuget-stable-latest) 可用于核对发布记录。引导程序只从 NuGet 恢复包。

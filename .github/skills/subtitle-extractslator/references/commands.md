@@ -1,6 +1,6 @@
 # Command Reference
 
-This file is aligned to actual `--help` output from the current CLI build.
+Use the absolute `cli` path from [bootstrap](cli.md) in place of `SubtitleExtractslator.Cli`. Check `--guide` first. Current builds also expose `--version` and `--capabilities` for discovery. Older packages may only provide `--guide` and `--help`.
 
 ## Usage
 
@@ -35,4 +35,4 @@ translate-batch --input-list <paths.txt> --lang <targetLang> --output-dir <folde
 --help                          print this help text
 ```
 
- 
+

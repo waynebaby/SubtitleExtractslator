@@ -1,30 +1,23 @@
 # CLI Reference
 
-## Rust beta exception
-
-For the [isolated Linux x64 profile](rust-beta.md), use the verified SubtitleExtractslator CLI 0.2.6 and the exact Loom Rust 0.5.16-beta apphost. The channel bootstrap below selects the subtitle CLI for normal installations and may return a newer build.
-
-This file is skill-facing runtime contract only.
-
 ## Runtime Package Source
 
-1. The `subtitle-extractslator/` skill source is binary-free and does not ship `./assets/bin/` or a skill ZIP.
-2. Before every skill run, execute `assets/bootstrap/restore_runtime.py --channel <metadata.channel>` using Python 3. The helper detects the host RID, checks that channel's latest `SubtitleExtractslator.Cli.<rid>` NuGet version, verifies its SHA-512 sidecar, and prints the absolute native executable path.
-3. The helper downloads only when the versioned local cache is missing. Do not invoke `dotnet restore` or install the .NET runtime for the CLI package.
-4. If NuGet is unavailable, stop with the restore error and use the exact-version `.nupkg` fallback listed in the selected channel index after verifying its SHA-512 sidecar.
+1. From the installed skill directory run `node assets/bootstrap/restore_runtime.cjs` with Node.js 20+. Read `cli` and `cli_version` from its JSON output. The command also returns `loom`, `loom_version` and `rid` for [workflow execution](rust-beta.md).
+2. The subtitle executable comes from `SubtitleExtractslator.Cli.<rid>` at the version and channel recorded in `SKILL.md`. The [Loom lock](../assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.16-beta` independently. Use `--update` only when intentionally checking for a newer subtitle CLI.
+3. Keep the verified cache outside the binary-free skill. No .NET installation is needed to run the native CLI. On a download or catalog SHA-512 failure, follow [recovery checks](binary-missing.md) and keep the current run's original host.
 
 ## Runtime Entry
 
 Execution path rules:
 
-1. Use the absolute native executable path printed by the bootstrap as `<cli_entry>`.
+1. Use the absolute native executable path from `cli` as `<cli_entry>`.
 2. Do not scan the skill folder for runtime binaries.
 3. Quote paths with spaces.
 
 Quick check:
 
 1. Resolve `<cli_entry>` by running the bootstrap before other CLI work.
-2. Run: `<cli_entry> --help`
+2. Run `<cli_entry> --guide` first. Use `--help` for syntax. Where supported, `--version` prints the CLI package version and `--capabilities` reports commands and MCP tools in JSON.
 
 Endpoint readiness rule:
 

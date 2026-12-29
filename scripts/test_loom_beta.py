@@ -1,4 +1,4 @@
-"""Offline checks for the optional Linux Rust profile and the released SO lock."""
+"""Offline invariants for the two supported SO session bindings."""
 import base64
 import json
 import unittest
@@ -12,43 +12,79 @@ def load(relative_path):
     return json.loads((SKILL / relative_path).read_bytes())
 
 
+def expressions(value):
+    if isinstance(value, dict):
+        if "source" in value:
+            yield value["source"]
+        for child in value.values():
+            yield from expressions(child)
+    elif isinstance(value, list):
+        for child in value:
+            yield from expressions(child)
+
+
 class LoomProfilesTests(unittest.TestCase):
     def setUp(self):
-        self.released = load("assets/so-workflow/so-package-lock.json")
-        profile = self.released["rust_beta_profile"]
-        self.assertEqual(profile["selection"], "explicit")
-        self.beta = load(profile["lock"])
+        self.beta = load("assets/so-workflow/so-package-lock.json")
+        profiles = self.beta["runtime_implementation_selection"]
+        self.new = profiles["new_beta_so_workflow"]
+        self.legacy = profiles["legacy_sessions"]
+        self.workflow = load(self.new["template"])
 
-    def test_candidate_is_separate_from_released_installation(self):
-        self.assertEqual(self.released["channel"], "released")
-        self.assertEqual(self.released["package_id"], "Techne.Loom.Runtime.<rid>")
+    def test_exact_public_rust_packages(self):
+        self.assertEqual(self.beta["package_id"], "Techne.Loom.Runtime.Rust.<rid>")
         self.assertEqual(self.beta["channel"], "beta")
-        self.assertFalse(self.beta["published"])
+        self.assertTrue(self.beta["published"])
+        self.assertRegex(self.beta["resolved_version"], r"^\d+\.\d+\.\d+-beta$")
         source = self.beta["runtime_restore"]
-        self.assertTrue(source["offline"])
+        self.assertEqual(source["source"], "nuget")
         self.assertFalse(source["allow_fallback"])
-        self.assertEqual(source["rid"], "linux-x64")
-        self.assertEqual(source["package_id"], "Techne.Loom.Runtime.Rust.linux-x64")
-        self.assertEqual(source["package_id"], self.beta["package_id"])
-        self.assertEqual(source["version"], self.beta["resolved_version"])
-        self.assertEqual(source["candidate_file"], f"{source['package_id']}.{source['version']}.nupkg")
-        self.assertEqual(len(base64.b64decode(source["candidate_sha512"], validate=True)), 64)
-        self.assertEqual(len(bytes.fromhex(source["artifact_sha256"])), 32)
+        self.assertTrue(source["never_float_to_latest"])
+        packages = source["packages"]
+        self.assertEqual(set(packages), {
+            f"{os}-{arch}" for os in ("win", "linux", "linux-musl", "osx") for arch in ("arm64", "x64")
+        })
+        for rid, item in packages.items():
+            with self.subTest(rid=rid):
+                self.assertEqual(item["package_id"], f"Techne.Loom.Runtime.Rust.{rid}")
+                self.assertEqual(len(base64.b64decode(item["sha512"], validate=True)), 64)
+                self.assertGreater(item["size_bytes"], 0)
+
+    def test_legacy_binding_is_preserved_but_never_selected_for_new_runs(self):
+        released = load(self.legacy["released_lock"])
+        self.assertEqual(released["channel"], "released")
+        self.assertEqual(released["package_id"], "Techne.Loom.Runtime.<rid>")
+        self.assertFalse(self.legacy["new_session"])
+        self.assertNotEqual(self.new["template"], self.legacy["template"])
+        old = load(self.legacy["template"])
+        self.assertEqual(old["runtimeBinding"], "dotnet-so")
+        self.assertEqual(old["runtimeVersion"], self.legacy["runtime_version"])
+        self.assertNotEqual(old["contractBinding"]["path"], self.workflow["contractBinding"]["path"])
 
     def test_beta_template_uses_its_own_contract(self):
-        profiles = self.beta["runtime_implementation_selection"]
-        beta = profiles["new_beta_so_workflow"]
-        legacy = profiles["legacy_sessions"]
-        workflow = load(beta["template"])
-        self.assertNotEqual(beta["template"], legacy["template"])
-        self.assertEqual(load(legacy["template"])["runtimeBinding"], "dotnet-so")
+        workflow = self.workflow
         self.assertEqual(workflow["runtimeBinding"], "rust-so")
-        self.assertEqual(workflow["runtimeBinding"], beta["runtime_binding"])
+        self.assertEqual(workflow["runtimeBinding"], self.new["runtime_binding"])
         self.assertEqual(workflow["runtimeVersion"], self.beta["resolved_version"])
+        self.assertEqual(workflow["runId"], "template:" + SKILL.name)
+        self.assertEqual(workflow["ownerSkillSlug"], SKILL.name)
         self.assertEqual(workflow["expressionBinding"]["language"], "lua")
         contract = workflow["contractBinding"]["path"]
         self.assertEqual(contract, "assets/so-workflow/contract.lua.json")
         self.assertTrue(load(contract)["context_fields"]["fields"])
+
+    def test_all_branch_expressions_have_explicit_boolean_results(self):
+        sources = list(expressions(self.workflow["nodes"]))
+        self.assertTrue(sources)
+        for source in sources:
+            with self.subTest(source=source):
+                self.assertRegex(source, r"^return \(.+\) == (true|false)$")
+
+    def test_installed_skill_uses_node_bootstrap(self):
+        self.assertTrue((SKILL / "assets/bootstrap/restore_runtime.cjs").is_file())
+        self.assertFalse(list(SKILL.rglob("*.py")))
+        for name in ("SKILL.md", self.legacy["template"], self.new["template"]):
+            self.assertNotIn("restore_runtime.py", (SKILL / name).read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

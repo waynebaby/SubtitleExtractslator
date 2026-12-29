@@ -1,31 +1,60 @@
-# Rust beta for Subtitle Extractslator
+# Run Subtitle Extractslator with Loom Rust
 
-Use this profile only for new Linux x64 sessions that explicitly select the Rust beta. Read the [candidate lock](../assets/so-workflow/so-package-lock.rust-beta.json) before acquisition. Keep all downloads, runtime files, workflow copies and audits outside the installed skill. The [released lock](../assets/so-workflow/so-package-lock.json) continues to govern the released .NET path.
+## Restore a new beta session
 
-## Resolve the pinned candidate
-
-1. Use the verified offline feed from [Loom CI run 52446480559](https://github.com/waynebaby/Techne-Loom/actions/runs/52446480559). If preparing that feed, download [artifact 18113067615](https://github.com/waynebaby/Techne-Loom/actions/runs/52446480559/artifacts/18113067615) with an authorized GitHub account. Check the archive SHA-256 against `runtime_restore.artifact_sha256` before extracting anything.
-2. In a fresh external feed, keep only the locked `Techne.Loom.Runtime.Rust.linux-x64.0.5.16-beta.nupkg` and its `.sha512` sidecar. Verify the file size and Base64 SHA-512 against the lock, including when reusing a cache. Stop on a missing or expired artifact, an unsupported RID, or a failed check. This candidate has no public NuGet or .NET fallback.
-3. From the matching [Techne-Loom checkout](https://github.com/waynebaby/Techne-Loom/tree/9f5d7bc5c1b1103e9dc86d473dfd5fbe76d21805), run its resolver with the absolute feed directory. The resolver and packages are external dependencies.
+1. Install the skill from the `development` branch. From its root run `node assets/bootstrap/restore_runtime.cjs` with Node.js 20+ and HTTPS access to NuGet. Use a writable cache outside the skill. To choose a different location pass `--cache-root /absolute/cache`.
+2. Read the JSON fields `loom`, `cli`, `loom_version`, `cli_version` and `rid`. Use the returned absolute paths for the commands below. On Windows they end in `.exe`. Never pick a different executable from `PATH`.
+3. Check that `loom_version` is `0.5.16-beta` and the [main lock](../assets/so-workflow/so-package-lock.json) lists `Techne.Loom.Runtime.Rust.<rid>` for the detected host. The [Loom beta index](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md) covers `win-x64`, `win-arm64`, `osx-x64`, `osx-arm64`, `linux-x64`, `linux-arm64`, `linux-musl-x64` and `linux-musl-arm64`. Use the musl packages on musl Linux.
+4. The subtitle package `SubtitleExtractslator.Cli.<rid>` uses the installed [skill metadata](../SKILL.md) version and channel. Only request `--update` for an intentional subtitle CLI update. Specifying another CLI channel never selects another Loom host.
+5. Verify both guides. Read the version-matched documentation and Lua builder returned by Loom before using workflow commands. The [upstream guide](https://github.com/waynebaby/Techne-Loom/blob/development/docs/en/guides/rust-native-runtime-guide.md) explains `skill start`. See [acquisition checks](binary-missing.md) if a package or guide is missing.
 
 ```bash
-python3 scripts/ResolveLoomRuntime.py --version 0.5.16-beta --rid linux-x64 --implementation rust --feed "$FEED" --offline
+loom --guide
+SubtitleExtractslator.Cli --guide
 ```
 
-Run the returned absolute apphost with `--guide` first. Confirm version `0.5.16-beta`, implementation `rust`, and readable guide and builder paths beneath the returned documentation root. The Loom MCP command is `loom skill mcp stdio`. The separate subtitle MCP server failed to initialize in this Linux test, so use the subtitle CLI for these scenarios.
-
-## Subtitle CLI for this profile
-
-Use the exact NuGet package SubtitleExtractslator.Cli.linux-x64 0.2.6 and the tools/linux-x64/SubtitleExtractslator.Cli executable. Package SHA-512 in Base64 is IR0fBS4JsZYzoRxff40hdW1Hid3MDQ3LrELj3vntseIPIn29tC3SbJM9iLKwJpa1t5hw2cQjSOJqbsqZLRJriw==. The channel bootstrap can select a later version, so avoid that path for this exact candidate. Run the native executable with --guide before its business operations.
-
-When probing Chinese subtitle tracks, check reported language tags. This CLI can report no match for zh even if zho is present. Confirm the track before searching or translating. Check two-speaker lines after translation because group translation may join them.
+Use `loom skill mcp stdio` for Loom tools. For [subtitle MCP](mcp.md) use the separate `cli` executable with `--mode mcp`. Confirm initialization and tool discovery before dispatch. A failure in the subtitle server does not authorize changing the Loom host.
 
 ## Execution and handoff
 
-Use the exact apphost and its Lua builder to create an external copy of [the Lua template](../assets/so-workflow/subtitle-extractslator--so-template.lua.json). Set `contractBinding.assetRootPath` to the absolute skill root and retain `rust-so` and `0.5.16-beta`. Give the copy a fresh instance ID and a name matching `subtitle-extractslator--<purpose>.json`. Keep the same file and identifiers through every resume.
+Prepare a fresh output directory outside the skill. For a single SRT translation to Chinese with the subtitle CLI, write `context.json` there with the following content. Use the actual request's mode and language.
 
-Run new Rust workflow operations through the exact apphost (`loom skill compile`, `loom skill run`, and `loom skill resume`, according to its validated guide). Run a copied workflow outside the skill root and preserve its exact runtime binding/version on every resume. Existing `dotnet-so` sessions stay on the exact .NET apphost/version that created them. Subtitle CLI 0.2.6 commands remain direct primitive operations; they do not replace Loom workflow authority.
+```json
+{"request_kind":"single","mode":"cli","target_language":"zh"}
+```
 
-For every external result, resolve the live transition and wait identifiers, then read the current required inputs. The first normalization result includes run_id matching the active runId, input_extension including its dot and a Boolean mux_requested. The result key on an object output carries an evidence path, e.g. {"result":{"evidence":"/absolute/run/step.json"}}. The producer writes that JSON outside the skill. Final subtitle and summary results are absolute path strings. Verify file existence, cue IDs, timings, line counts and dialogue turns before delivery. Do not reuse test translations for user files.
+Replace the absolute paths and unique operation ID in this example. `start` selects the [Lua template](../assets/so-workflow/subtitle-extractslator--so-template.lua.json) and [Lua contract](../assets/so-workflow/contract.lua.json), binds the skill root and starts an external instance. The destination must be new and named `subtitle-extractslator--<purpose>.json`.
 
-Run `loom skill status` on the persisted file after any rejected submission. Correct the payload for the current wait. Stop at prompts for missing credentials or user choices. A blocked submission is not completion. A successful subtitle run does not certify the separate Loom skill-enhancement workflow.
+```bash
+loom skill start --skill-root /absolute/skill/subtitle-extractslator --workflow-file /absolute/out/subtitle-extractslator--new.json --context-file /absolute/out/context.json --operation-id start-001
+```
+
+1. Read the last `<so_property>` boundary frame. Match its `payload.run_id` to the persisted `runId` and inspect `required_inputs`. A resumable external wait (exit code 3) still needs work. Resolve the live `transitionId` and `waitId` from the corresponding unfinished wait in `activeWaitGroups`.
+2. Complete that action with the real input. Write the evidence outside the skill, then submit the live identifiers as `transition_id` and `wait_id`. For the first normalization wait, the result file has this shape. Replace every placeholder. Include the dot in `input_extension` and use a JSON Boolean for `mux_requested`.
+
+```json
+{
+  "transition_id": "transition.normalize_request",
+  "wait_id": "<current waitId>",
+  "payload": {
+    "result": {"evidence": "/absolute/out/normalized-request.json"},
+    "run_id": "<current runId>",
+    "input_extension": ".srt",
+    "mux_requested": false
+  }
+}
+```
+
+3. Check the matching transition before each resume. Follow the actual field types. For object evidence use a real JSON file. For the final subtitle and summary, `payload.result` is the absolute path string. Ask for any required user choice or missing credential. Never fabricate a result.
+
+```bash
+loom skill status --workflow-file /absolute/out/subtitle-extractslator--new.json
+loom skill resume --workflow-file /absolute/out/subtitle-extractslator--new.json --result-file /absolute/out/result.json --operation-id resume-001
+```
+
+4. Keep the same workflow file, run ID, `rust-so` binding, apphost and runtime version. Give each different submission a new operation ID. Reuse an ID only to replay the identical submission. After a rejection, check `loom skill status` and correct the current input before resuming. Never replace the waiting file with a new start.
+5. Confirm terminal success and verify both files. Check cue numbers, timestamps, dialogue turns and line breaks. When looking for Chinese tracks, also check `chi` and `zho` if `zh` alone misses the embedded track.
+
+## Existing sessions
+
+Preserve each session's original binary, binding, version and external files, including sessions started from a historical CI artifact. The [released .NET lock](../assets/so-workflow/so-package-lock.released.json) records `Techne.Loom.Runtime.<rid>` `0.5.13`. The [legacy template](../assets/so-workflow/subtitle-extractslator--so-template.json) may carry older metadata. Neither a released lock nor a new public package overrides the identity of an in-progress session.

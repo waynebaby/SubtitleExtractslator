@@ -2,16 +2,13 @@
 
 ## Rust beta checks
 
-Check the [Rust beta lock and acquisition procedure](rust-beta.md). If the Linux subtitle MCP server exits during initialization, use the pinned subtitle CLI directly. Keep the original Loom host and workflow file.
+Follow the [Rust beta setup](rust-beta.md). For a waiting workflow, check `loom skill status` on the original file. Keep the apphost, version and binding unchanged. The [subtitle MCP preflight](mcp.md) is independent of Loom.
 
 ## Skill does not run commands
 
-Check:
-
-1. Python 3 is available and the network can reach `api.nuget.org`.
-2. `SKILL.md` has the intended `metadata.channel` value.
-3. The host maps to a supported RID and the corresponding `SubtitleExtractslator.Cli.<rid>` package exists in that channel.
-4. Run `assets/bootstrap/restore_runtime.py --channel <metadata.channel>` and use its absolute executable path; do not look for DLLs in the skill folder.
+1. Check Node.js 20+, NuGet HTTPS access and a writable external cache. From the skill root run `node assets/bootstrap/restore_runtime.cjs`.
+2. Check `loom_version` against the lock and `cli_version` against the skill metadata. Verify the returned `rid`. See [binary recovery](binary-missing.md) for exact package and catalog integrity checks.
+3. Run the absolute `loom` and `cli` executables from the returned JSON, each with `--guide`. Do not search for executables in the installed skill.
 
 ## No subtitle tracks found
 

@@ -1,22 +1,12 @@
 # Skill Runtime Maintainer Notes
 
-Last updated: 2026-03-28
-
 ## Scope
 
 This file keeps maintainer-facing runtime details that should not be embedded into skill prompt contract files under `.github/skills/subtitle-extractslator/references/`.
 
 ## Detailed MCP Setup Notes
 
-Runtime acquisition rule:
-
-1. The skill package is binary-free and does not ship `assets/bin/`.
-2. Acquire `SubtitleExtractslator.Cli` from this repository's package index pages:
-
-- `https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.md`
-- `https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.md`
-
-1. Use an absolute DLL path outside the skill folder.
+From a binary-free installation, run `node assets/bootstrap/restore_runtime.cjs` with Node.js 20+. Use the absolute `cli` field in the JSON result for the subtitle MCP process. Confirm that the native executable's `--guide` is readable. Check the selected package in the [stable](../packages.released.md) or [beta](../packages.beta.md) CLI index. Verify server initialization and tool discovery before dispatch, as described in the [MCP reference](../.github/skills/subtitle-extractslator/references/mcp.md).
 
 Agent MCP config target guidance:
 
@@ -40,29 +30,15 @@ Windows snippet example:
 
 Cross-platform command path rule:
 
-1. Run the channel-aware runtime bootstrap first, then use its absolute NativeAOT executable path as the MCP command.
-2. Do not assume `.github/skills` or `.claude/skills` contains runtime binaries.
-3. Package pages are the canonical runtime source; the skill folder only carries contracts and SO artifacts.
+1. The bootstrap returns separate `cli` and `loom` executables. Configure Loom with the `loom` path and `["skill","mcp","stdio"]` arguments.
+2. Keep the verified package cache outside the skill folder. Never substitute an executable from another run.
 
 ## Detailed Governed Runtime Entry
 
-Canonical execution basis for the SO-enhanced skill:
-
-1. Released .NET workflow authority: `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`
-2. Supporting planning source: the per-run plan outside the skill folder, not a compile input.
-3. Runtime compile/run audit evidence should stay outside the skill folder.
-
-New Linux x64 sessions can explicitly select the [Rust beta profile](../.github/skills/subtitle-extractslator/references/rust-beta.md) for Loom SO 0.5.16-beta. It uses a separate offline CI package, Lua template and lock. Keep existing sessions on their original apphost and version.
-
-Official SO guide refresh for governed maintenance:
-
-1. Acquire the released `Techne.Loom.Runtime.<rid>` version `0.5.13` specified in `.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json` using the [Loom package index](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md).
-2. Run the extracted `loom --guide` (`loom.exe --guide` on Windows) and read its version-matched guide.
-
-Component primitive guide for direct CLI runtime diagnostics:
-
-1. Resolve the current channel's host RID executable with `assets/bootstrap/restore_runtime.py`.
-2. Run `<absolute-path>/SubtitleExtractslator.Cli --guide`.
+1. The [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.16-beta` for new beta workflows. Check `loom_version` and `rid` against the lock. Check `cli_version` against the skill metadata separately.
+2. Run `loom --guide` and `SubtitleExtractslator.Cli --guide` using the two absolute paths. Use the matching guide and [Lua template](../.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.lua.json).
+3. For new sessions follow [Rust setup and handoff](../.github/skills/subtitle-extractslator/references/rust-beta.md). Use `loom skill start` with the absolute skill root, new external workflow path, context file and operation ID. Keep plans and audit outputs external. A maintainer plan is outside the `compile` input contract.
+4. For resumes preserve the same workflow file, apphost, binding and version. The [historical lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.released.json) records released .NET 0.5.13. Never switch runtime implementations to bypass a failure.
 
 ## Bitmap Subtitle Branch Internals (CLI)
 

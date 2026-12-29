@@ -1,18 +1,18 @@
 # SubtitleExtractslator node-to-file map
 
-This map covers the isolated Rust candidate and preserved .NET workflow.
+This map covers the published Rust beta and preserved .NET workflow.
 
 Template inspected: `assets/so-workflow/subtitle-extractslator--so-template.lua.json`.
 Rust Lua template present: **yes**; Lua contract present: **yes**.
 Existing .NET JSON template retained: **yes**.
 Current package lock present: **yes**.
 
-This is an evidence map, not proof of Rust compatibility or execution. Template/contract agreement, exact candidate package identity, fresh guide, compile, runtime handoffs, and terminal run/resume remain separate checks.
+This is an evidence map, not proof of Rust compatibility or execution. Template/contract agreement, exact NuGet package identity, fresh guide, compile, runtime handoffs, and terminal run/resume remain separate checks.
 
 | Priority | Target file | Responsible node IDs / route | Requested review and validation evidence |
 |---|---|---|---|
 | 1 (required first) | `SKILL.md` (present) | `state.start`, `transition.normalize_request`, `state.ensure_cli_runtime`, `transition.ensure_cli_runtime`, `state.emit_single_summary`, `state.done` | Priority 1. Map governance, user inputs/outputs, exact runtime lock, authoritative workflow, run/resume entry, and target-skill change evidence. |
-| 2 | `assets/so-workflow/so-package-lock.rust-beta.json` (present) | `state.ensure_cli_runtime`, `transition.ensure_cli_runtime`, `state.read_localpaths`, `transition.read_localpaths` | Runtime package identity/version/channel/RID source; validate against selected package manifest and fresh guide. |
+| 2 | `assets/so-workflow/so-package-lock.json` (present) | `state.ensure_cli_runtime`, `transition.ensure_cli_runtime`, `state.read_localpaths`, `transition.read_localpaths` | Runtime package identity/version/channel/RID source; validate against selected package manifest and fresh guide. |
 | 3 | `assets/so-workflow/subtitle-extractslator--so-template.lua.json` (present) | `state.start`, `state.ask_execution_profile`, `state.ensure_cli_runtime`, `state.ffmpeg_preflight`, `state.ask_ffmpeg_path`, `state.probe_media`, `state.opensubtitles_search`, `state.ask_candidate_adoption`, `state.select_source_subtitle_track`, `state.source_subtitle_kind_check`, `state.ocr_bitmap_subtitle_frames`, `state.cli_extract_source`, `state.group_translation_input`, `state.update_translation_memory`, `state.mcp_translate`, `state.model_translate`, `state.merge_translation`, `state.mux_output`, `state.emit_single_summary`, `state.done`, `transition.ask_execution_profile`, `transition.ask_ffmpeg_path`, `transition.ask_candidate_adoption`, `transition.cli_extract_source`, `transition.model_translate`, `transition.merge_translation` | Rust workflow source; verify topology, ownership, output contracts, all waits and explicit approval seams; compile exact external copy before any official run. |
 | 4 | `assets/so-workflow/contract.lua.json` (present) | `state.start`, `state.ensure_cli_runtime`, `transition.ensure_cli_runtime`, `transition.probe_media`, `transition.cli_extract_source`, `transition.model_translate`, `transition.merge_translation`, `transition.emit_single_summary` | Rust/Lua contract and context-field type/owner catalog; compare every template read/projection and required resume payload. |
 | 5 | `assets/so-workflow/subtitle-extractslator--so-template.json` (present) | `state.start`, `state.ensure_cli_runtime`, `transition.ensure_cli_runtime`, `state.probe_media`, `state.cli_extract_source`, `state.merge_translation`, `state.done` | Retained .NET workflow; preserve its implementation binding and inspect only for migration comparison/legacy-reference reconciliation. |

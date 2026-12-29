@@ -3639,7 +3639,7 @@
       "$kind": "state",
       "id": "state.ensure_cli_runtime",
       "name": "CK63 - Restore Native CLI Runtime",
-      "description": "Before any subtitle operation, run assets/bootstrap/restore_runtime.py with the skill metadata channel. It checks the latest matching NuGet version, restores and SHA-512 verifies the host RID package only when the versioned cache is missing, and returns its absolute native executable path. Do not install the .NET runtime for this CLI.",
+      "description": "Run node assets/bootstrap/restore_runtime.cjs with the skill channel before using subtitles. Use the verified absolute cli path for the NativeAOT subtitle commands. Preserve the existing session's Loom host and workflow.",
       "workflowPhase": "03 Mode, MCP, and CLI runtime",
       "groups": [
         {
@@ -3657,7 +3657,7 @@
       "$kind": "command",
       "id": "transition.ensure_cli_runtime",
       "name": "Restore Native CLI Runtime",
-      "description": "Resolve and restore the latest channel-specific NativeAOT NuGet package for this host before starting subtitle work. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker.",
+      "description": "Restore the exact NativeAOT package version in SKILL.md metadata for this host via assets/bootstrap/restore_runtime.cjs before starting subtitle work. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker.",
       "workflowPhase": "03 Mode, MCP, and CLI runtime",
       "targetNodeId": "state.read_localpaths",
       "outputPath": "runtime_host",

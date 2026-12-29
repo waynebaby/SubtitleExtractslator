@@ -1,0 +1,53 @@
+name: Validate beta consumer
+
+on:
+  pull_request:
+    branches: [development]
+
+permissions:
+  contents: read
+
+jobs:
+  skill:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test version, restore and SO contracts
+        run: python3 -B -m unittest discover -s scripts -p 'test_*.py' -v
+      - name: Start two sessions with public Rust Loom
+        run: python3 -B scripts/verify_loom_skill.py
+
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 9.0.x
+      - name: Test .NET CLI and MCP
+        run: dotnet test SubtitleExtractslator.sln -c Release
+      - name: Install media and NativeAOT tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg clang lld zlib1g-dev
+      - name: Resolve candidate version
+        run: |
+          version="$(python3 scripts/ResolveSharedPackageVersion.py --release-set-file release-set.json --channel beta)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta$ ]]
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Pack Linux candidate
+        shell: pwsh
+        run: ./scripts/pack-rid-runtime.ps1 -Rid linux-x64 -PackageVersion $env:VERSION -OutputRoot artifacts
+      - name: Exercise packaged CLI and MCP
+        run: python3 -B scripts/verify_native_beta.py artifacts/nuget/linux-x64/*.nupkg "$VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: subtitle-native-beta-linux-x64
+          path: artifacts/nuget/linux-x64/*.nupkg
+          if-no-files-found: error
+          retention-days: 3

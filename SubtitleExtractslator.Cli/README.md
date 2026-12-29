@@ -10,28 +10,28 @@ Stable and beta package indexes:
 
 - Stable index: <https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.md>
 - Stable index (zh-CN): <https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.zh-CN.md>
-- Beta index: <https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.md>
-- Beta index (zh-CN): <https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.zh-CN.md>
+- Beta index: <https://github.com/waynebaby/SubtitleExtractslator/blob/development/packages.beta.md>
+- Beta index (zh-CN): <https://github.com/waynebaby/SubtitleExtractslator/blob/development/packages.beta.zh-CN.md>
 
-Published packages use the IDs `SubtitleExtractslator.Cli.<rid>` and contain one platform-native executable under `tools/<rid>/`. Stable and Beta release sets use one shared version across the supported RIDs. The skill's Python bootstrap resolves the latest package for the host RID and downloads it only when the versioned cache is missing.
+Each `SubtitleExtractslator.Cli.<rid>` package contains a native executable in `tools/<rid>/`. All eight RIDs in a release set share one CLI version. Run the bootstrap from the repository root with Node.js 20+ and NuGet HTTPS access.
 
 ```bash
-python3 .github/skills/subtitle-extractslator/assets/bootstrap/restore_runtime.py --channel stable
+node .github/skills/subtitle-extractslator/assets/bootstrap/restore_runtime.cjs
 ```
 
-The native CLI does not require the .NET runtime. Python 3 and HTTPS access to NuGet are required for bootstrap; FFmpeg remains a separate media-processing dependency.
+The JSON result includes `cli`, `cli_version`, `loom`, `loom_version` and `rid`. Use the absolute `cli` path for subtitle work. The default CLI version and channel come from [SKILL.md](../.github/skills/subtitle-extractslator/SKILL.md). Only request `--update` for an intentional CLI update. The independent [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.16-beta` for new beta sessions. See [Rust workflow setup](../.github/skills/subtitle-extractslator/references/rust-beta.md) for `loom --guide` and `loom skill start`.
 
-If the package feed is unavailable, use GitHub fallback links from the package indexes above.
+The bootstrap verifies NuGet archives using catalog SHA-512. If verification fails, follow [recovery guidance](../.github/skills/subtitle-extractslator/references/binary-missing.md). Running the native CLI requires no .NET runtime. Media processing requires FFmpeg.
 
 ## Guide-First Entry
 
-The bootstrap prints the absolute native executable path. Use that executable for guide mode and subsequent CLI/MCP commands:
+Run the subtitle executable's own guide before CLI or MCP work.
 
 ```bash
 <absolute-path>/SubtitleExtractslator.Cli --guide
 ```
 
-The guide prints channel information, command entry points, and fallback locations.
+Current builds also support `--version` for the package version and `--capabilities` for the JSON command and MCP tool list. Check MCP initialization and tool discovery separately. Earlier versions may lack these diagnostics.
 
 ## Typical Command Entry
 

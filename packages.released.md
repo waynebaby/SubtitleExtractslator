@@ -11,13 +11,13 @@ The stable runtime release set is published from `main`. The skill itself is ins
 
 ## Restore the Host Runtime
 
-The skill checks this channel's latest NuGet version on every run and downloads only the host RID package when its versioned cache is missing:
+The version above applies to the subtitle CLI. From a skill installation containing the [Node.js bootstrap](.github/skills/subtitle-extractslator/assets/bootstrap/restore_runtime.cjs), use Node.js 20+ with HTTPS access to NuGet.
 
 ```bash
-python3 assets/bootstrap/restore_runtime.py --channel stable
+node assets/bootstrap/restore_runtime.cjs --channel stable
 ```
 
-On Windows, use `py -3` if `python3` is not available. The bootstrap requires Python 3 and HTTPS access to NuGet. It verifies the package's SHA-512 sidecar and prints the absolute executable path.
+The matching channel restores the exact CLI version in `SKILL.md`. An explicit channel change or `--update` queries the requested CLI channel. Known versions use exact NuGet flat-container URLs with catalog SHA-512 verification. Read the absolute `loom` and `cli` paths plus `loom_version`, `cli_version` and `rid` from the returned JSON. Run each executable with `--guide`.
 
 ## Runtime Packages
 
@@ -42,16 +42,10 @@ Install the skill from the repository rather than a release archive:
 npx skills add waynebaby/SubtitleExtractslator --skill subtitle-extractslator
 ```
 
-## SO Execution
+## Workflow and existing sessions
 
-- Loom SO is separate from the subtitle runtime above: use the released `Techne.Loom.Runtime.<rid>` version `0.5.13` from the [Loom package index](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md), as pinned in `.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json`. New Linux x64 sessions can explicitly use the [Loom Rust 0.5.16-beta CI candidate](.github/skills/subtitle-extractslator/references/rust-beta.md) with its own offline lock.
-- Run `loom --guide` first; use `loom.exe` on Windows.
-- Official run: `loom skill run --workflow-file <runtime-workflow-copy>.json`
-- Official resume: `loom skill resume --workflow-file <runtime-workflow-copy>.json --result-file <external-result>.json`
-- Direct CLI and MCP are runtime primitives only, not official skill execution history.
+Loom and the subtitle CLI are versioned independently. New beta sessions in the development skill, even when the stable subtitle CLI is selected, use the [SO lock](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) for `Techne.Loom.Runtime.Rust.<rid>` `0.5.16-beta` from the [Loom beta index](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md). Run `loom --guide` first. Follow the [Rust handoff procedure](.github/skills/subtitle-extractslator/references/rust-beta.md) to create an external instance from `subtitle-extractslator--so-template.lua.json` with `loom skill start`.
 
-## GitHub Fallback
+Keep each active session's original executable, binding, version and instance. The [historical lock](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.released.json) records .NET `0.5.13`. On verification failure stop and use the [recovery guide](.github/skills/subtitle-extractslator/references/binary-missing.md). Never switch channels, hosts or versions automatically.
 
-Use the moving stable fallback release only when NuGet is unavailable. It contains the exact-version RID `.nupkg` files and matching `.nupkg.sha512` sidecars:
-
-<https://github.com/waynebaby/SubtitleExtractslator/releases/tag/nuget-stable-latest>
+[GitHub release assets](https://github.com/waynebaby/SubtitleExtractslator/releases/tag/nuget-stable-latest) are available for release inspection. The bootstrap restores from NuGet only.
