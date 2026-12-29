@@ -1,36 +1,27 @@
-# Subtitle Extractslator SO Enhancement Documentation
+# Subtitle Extractslator workflow guide
 
-## Overview
+## Runtime ownership
 
-This document explains how the subtitle-extractslator skill has been enhanced with SkillOrchestrator (SO) deterministic orchestration.
+For a new beta session, [Loom Rust](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md) owns the workflow and event history. The [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.16-beta` from NuGet for eight RIDs. The separate NativeAOT subtitle CLI and its MCP server perform the requested subtitle operations. The CLI version and channel come from [SKILL.md](../.github/skills/subtitle-extractslator/SKILL.md).
 
-## Enhancement Status
+The [historical lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.released.json) records .NET `0.5.13`. Existing sessions always use the apphost, version, workflow file and binding they started with. Never convert an active session or downgrade on failure.
 
-- **Status**: SO-Exclusive Governed Implementation
-- **Default SO channel**: released
-- **SO Runtime Version**: 0.5.13, pinned in [so-package-lock.json](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json)
-- **SO Runtime Package**: `Techne.Loom.Runtime.<rid>` for the host, separate from the subtitle CLI package
-- **SO Package Index**: [Techne Loom packages.released.md](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md)
-- **SO Guide**: Run the locked `loom --guide` and read the returned version-matched guide; see also the [upstream SO guide](https://github.com/waynebaby/Techne-Loom/blob/main/docs/en/guides/so-guide.md).
+## Starting a beta session
 
-New Linux x64 sessions can explicitly select the [Rust beta profile](../.github/skills/subtitle-extractslator/references/rust-beta.md) for Loom SO 0.5.16-beta. It uses a separate offline CI package, Lua template and lock. Keep existing sessions on their original apphost and version. The commands below describe the released workflow.
+From the installed skill root, run `node assets/bootstrap/restore_runtime.cjs` with Node.js 20+. Read the returned JSON and substitute the absolute `loom` and `cli` paths below. Confirm both guides, then follow the [version-matched Rust guide](https://github.com/waynebaby/Techne-Loom/blob/development/docs/en/guides/rust-native-runtime-guide.md). Keep outputs, audit files and per-run plans outside the skill folder.
 
-## What Changed
+```bash
+loom --guide
+SubtitleExtractslator.Cli --guide
+```
 
-### Before Enhancement
+For a single Chinese translation in CLI mode, write `{"request_kind":"single","mode":"cli","target_language":"zh"}` to an external `context.json` file. Replace the paths with real ones and use a fresh destination for each new operation.
 
-- Skill was prose-defined with reference contracts in `references/` folder
-- Runtime behavior was implicitly coordinated by agents using tool sequences
-- No explicit execution model or deterministic state tracking
-- Harder to diagnose execution flow or replay failures
+```bash
+loom skill start --skill-root /absolute/skill/subtitle-extractslator --workflow-file /absolute/out/subtitle-extractslator--new.json --context-file /absolute/out/context.json --operation-id start-001
+```
 
-### After Enhancement
-
-- Explicit **deterministic workflow JSON** (`assets/so-workflow/subtitle-extractslator--so-template.json`) defines all states, transitions, and decision points
-- **Per-run plan** outside the skill folder documents the orchestration intent
-- SO runtime **validates** the existing workflow JSON via `compile` before execution
-- SO runtime **executes** deterministically with explicit weave-out points for external actions
-- **Audit artifacts** (Mermaid visualizations, event logs) provide execution transparency
+`start` binds the [Lua contract](../.github/skills/subtitle-extractslator/assets/so-workflow/contract.lua.json) to the skill root, starts the external instance and supplies the live run ID. On a wait, submit evidence to that instance. Do not invoke another start or run.
 
 ## Key Files
 
@@ -44,223 +35,61 @@ New Linux x64 sessions can explicitly select the [Rust beta profile](../.github/
   - Guardrails and success criteria
 - **Maintenance**: Keep this outside the skill folder when adding new deterministic flows or changing external seam behavior; `compile` does not read it as a CLI input
 
-### 2. Workflow Template (`assets/so-workflow/subtitle-extractslator--so-template.json`)
+### 2. [Lua workflow template](../.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.lua.json)
 
-- **Purpose**: Deterministic workflow JSON execution model validated by SO `compile` (execution authority)
-- **Structure**:
-  - **Nodes**: 80+ state nodes representing decision points, subagent seams, ask prompts, memory operations
-  - **Transitions**: 150+ explicit transitions with branch conditions
-  - **Start/Current**: Initial node and execution position
-  - **Status**: `template` (not yet run) → `active` (running) → `completed` (done)
-  - **Context**: Metadata including skill version, SO version, package indices
-- **Key Node Types**:
-  - `state` (State): Owning workflow node that hosts the outgoing transition group for each decision point
-  - `condition`: Branch on deterministic evaluation
-  - `subagent` (SubagentCall): Delegate CLI-side runtime work and deterministic helper steps to an outer skill-runner agent, then resume with structured payload
-  - `tool` (ToolCall): Reserved for true SO built-in tool surfaces; the governed template should not depend on unresolved custom tool names here
-  - `ask` (AskUser): Request user input for unresolved decisions
-  - `wait` (WaitResume): Pause for external signal
-  - Current validated template mix: `modelThink`, `mcpCall`, `subagentCall`, `askUser`, `conditionBranch`, `waitResume`
+The template identifies the owner and `rust-so` runtime binding. Its state groups select transitions. Lua guards determine eligibility and outputs are projected to the declared context fields. Check the [node map](../.github/skills/subtitle-extractslator/assets/so-workflow/node-to-file-map.md) against the template and contract together.
 
-### 3. Audit Output (external to the skill folder)
+### 3. External audit output
 
-- **Mermaid Markdown** (`*.mermaid.md`): Visual flowchart of workflow
-- **HTML** (`*.html`): Interactive HTML visualization
-- **JSON Backup** (`workflow.backup.json`): Workflow state at each compilation
-- **Event Log** (`*.events.jsonl`): Append-only execution event stream
-
-## Deterministic Flow Breakdown
-
-### Phase 1: Normalization & Mode Detection
-
-```text
-start → normalize_request → validate_input → check_mode
-                                               ├→ [MCP] mcp_preflight
-                                               └→ [CLI] read_local_paths
-```
-
-- Parse input parameters
-- Determine media vs SRT
-- Route MCP or CLI based on configuration
-
-### Phase 2: Preflight Setup
-
-```text
-[MCP] → mcp_setup_check ─┬→ [NeedsSetup] ask_mcp_setup → apply_mcp_setup
-                         └→ [Ready] read_local_paths
-                           
-read_local_paths → check_ffmpeg ─┬→ [Missing] ask_ffmpeg
-                                 └→ [Found] route_request_kind
-```
-
-- Verify MCP readiness
-- Load FFmpeg path from persistent storage
-- Request user setup if needed
-
-### Phase 3: Request Routing
-
-```text
-route_request_kind ─┬→ [Single] single_check_input_kind
-                    └→ [Batch] batch_init
-```
-
-Determines single-run vs batch processing path.
-
-### Phase 4: Source Selection (Single Run)
-
-```text
-single_check_input_kind ─┬→ [Media] probe_media → target_track_check
-                         └→ [SRT] check_local_subtitle
-
-target_track_check ─┬→ [Exists] emit_existing_target → done
-                    └→ [Missing] check_local_subtitle
-
-check_local_subtitle → route_source_selection ─┬→ [Found] group_translation_input
-                                               └→ [NotFound] opensubtitles_search
-                                               
-opensubtitles_search → opensubtitles_candidate_check ─┬→ [Found] ask_candidate_adoption
-                                                      └→ [NotFound] local_extract_route
-```
-
-Deterministic priority: embedded → local file → OpenSubtitles → extract fallback
-
-### Phase 5: Translation Pipeline
-
-```text
-group_translation_input → update_translation_memory 
-                       → route_translation_engine ─┬→ [MCP] mcp_translate
-                                                    └→ [Model] model_translate
-                       → merge_translation 
-                       → mux_check ─┬→ [Yes] mux_output
-                                    └→ [No] emit_single_summary → done
-```
-
-- Parse SRT into groups (preserving timing)
-- Translate each group with rolling context memory
-- Merge translated groups back into SRT
-- Optional muxing into media file
-
-### Phase 6: Batch Processing
-
-```text
-batch_init → batch_build_queue → batch_dispatch_check ─┬→ [Pending] batch_route_worker
-                                                        └→ [Empty] emit_batch_summary → done
-
-batch_route_worker ─┬→ [Inline] batch_inline_worker
-                    └→ [Subagent] batch_subagent_worker
-                    
-[Worker] → batch_apply_deltas → batch_cooldown_check ─┬→ [CooldownNeeded] batch_wait_resume
-                                                       └→ [Continue] batch_dispatch_check
-```
-
-- Queue management
-- Per-item worker execution (inline or delegated)
-- Rate-limit handling with cooldown
-
-## External Seams (Weave-Out Points)
-
-When SO encounters a weave-out, it returns a `<so_property>` JSON payload with:
-
-- `status: blocked`
-- `current_step_kind`: Type of blocking step (AskUser, McpCall, WaitResume, SubagentCall)
-- `skill_hint`: Literal instruction for next action
-- `required_inputs`: Schema for structured response (if needed)
-
-### AskUser Points
-
-1. **MCP Setup**: `ask_mcp_setup` — Permission to configure MCP for this workspace
-2. **FFmpeg Path**: `ask_ffmpeg` — Directory containing ffmpeg and ffprobe
-3. **Candidate Selection**: `ask_candidate_adoption` — Confirm OpenSubtitles candidate
-
-### McpCall Points
-
-- `probe`: Check embedded subtitle tracks
-- `extract`: Extract subtitle from media
-- `opensubtitles_search`: Search OpenSubtitles
-- `opensubtitles_download` / `cli_download_candidate`: Download candidate
-- `subtitle_timing_check`: Validate timing accuracy
-- `mcp_translate`: Translate subtitle groups
-
-### WaitResume Points
-
-- `batch_wait_resume`: Pause for rate-limit cooldown or external signal
-
-### SubagentCall Points
-
-- `normalize_request`: Populate the initial routing payload instead of relying on implicit in-engine mutation
-- `ensure_cli_runtime`: Resolve the channel's latest host-RID NativeAOT NuGet package, verify its SHA-512, and bootstrap it before runtime operations
-- `read_localpaths`: Load remembered local runtime paths before probing or extraction
-- `batch_subagent_worker`: Delegate bounded batch work to worker subagent
-- Other CLI-side runtime helpers such as FFmpeg readiness, OpenSubtitles auth/search/download, local extraction, bitmap OCR reconstruction, translation grouping, rolling-memory updates, summary emission, merge, mux, and queue reconciliation
-
-## Compilation & Validation
-
-Acquire the exact host-RID runtime following the released package index's NuGet-first verification and explicit-approval fallback rules. Run `loom --guide` first; use `loom.exe` on Windows. Copy the checked-in template outside the skill folder before validating it:
+For maintainer validation, prepare a separate external copy with the correct owning skill root. `compile` validates this instance. For manual execution, `loom skill run` accepts an independently prepared fresh workflow. Never compile over an active run.
 
 ```bash
-loom skill compile --workflow-file <external-workflow-copy>.json --audit-output <external-audit-root>
+loom skill compile --workflow-file /absolute/out/subtitle-extractslator--check.json --audit-output /absolute/out/audit
 ```
 
-**Compilation outputs**:
+Review workflow analysis, backup, diagrams and events. Compilation alone cannot establish successful handoffs or final output.
 
-- Mermaid Markdown visualization
-- Interactive HTML diagram
-- Workflow JSON backup for comparison
-- Workflow analysis report for gate/seam review
+## How the workflow routes requests
 
-## Execution & Resume
+| Stage | Workflow behavior |
+| --- | --- |
+| Intake | `normalize_request` records the real input and run details. `ensure_cli_runtime` verifies the CLI, then `read_localpaths` retrieves local settings. Missing request kind, mode or target language leads to `ask_execution_profile`. |
+| Dispatch | `route_request_kind` chooses batch or single work. A single MCP request runs preflight and requests setup permission when needed. |
+| SRT input | `single_check_input_kind` sends an SRT directly to `group_translation_input`. |
+| Media input | Check FFmpeg, probe tracks and check for an existing target. Include local subtitle discovery in the probe handoff before any online search. Record real findings in the evidence. |
+| Online sources | Validate OpenSubtitles authentication, search, request adoption of a candidate and download in order. Where required, validate timing before accepting a match. Retain the selected candidate and advance its rank only as the current transition directs. |
+| Extraction | If a candidate is absent or declined, select the source subtitle track. Bitmap tracks need export, decoding and OCR. Text tracks use CLI or MCP extraction. |
+| Translation | Group cues, update rolling memory, then route to `mcp_translate` or `model_translate`. Merge, optionally mux and write the single-run summary. |
+| Batch | Initialize the queue and select a bounded worker. Apply each result, handle cooldown through `batch_wait_resume` and recheck the queue before emitting the batch summary. |
 
-### Single Run
+## Responding to an external wait
+
+Read the last `<so_property>` frame. For a resumable boundary, match `payload.run_id` against the persisted `runId` and read `payload.required_inputs`. Resolve the corresponding unfinished wait in `activeWaitGroups`. A waiting instance can return exit code 3. This means more work is required.
+
+| Kind | What the caller must do |
+| --- | --- |
+| `subagentCall` | Perform the declared work, such as CLI discovery, probe, search, extraction, merging or batch execution. Follow the [worker contract](../.github/skills/subtitle-extractslator/references/worker.md). |
+| `waitResume` with `hostStepKind` set to `askUser` | Collect the actual decision or missing input. The answer key varies, for example `mcp_setup_choice` or `ffmpeg_path`. |
+| `waitResume` for a batch | Wait for the appropriate cooldown or external signal. |
+| `mcpCall` | Dispatch the requested subtitle download, extraction or translation through the configured subtitle MCP server. |
+| `modelThink` | Produce the requested translation while preserving timestamps and cue boundaries. |
+
+Follow the [normalization result example](../.github/skills/subtitle-extractslator/references/rust-beta.md#execution-and-handoff). The `transition_id` and `wait_id` are specific to the active wait. The normalization payload requires a real evidence object, `run_id`, `input_extension` with a leading dot, and a Boolean `mux_requested`. Later results must satisfy their own field types. The final subtitle and summary results are absolute path strings.
 
 ```bash
-loom skill run --workflow-file <runtime-workflow-copy>.json --audit-output <external-audit-root>
+loom skill status --workflow-file /absolute/out/subtitle-extractslator--new.json
+loom skill resume --workflow-file /absolute/out/subtitle-extractslator--new.json --result-file /absolute/out/result.json --operation-id resume-001
 ```
 
-### Resume from Weave-Out
+For each new result use a distinct operation ID. Replays of the identical request retain their original ID. If rejected, inspect the persisted status, correct the current result and resume the same file. At success check `final_subtitle_path` and `run_summary_path` and compare cue IDs, timing and dialogue against the source.
 
-When SO blocks, create a resume result JSON:
+## CLI and MCP
 
-```json
-{
-  "transition_id": "transition.ask-mcp-setup",
-  "correlation_key": null,
-  "payload": {
-    "user_choice": "yes"
-  }
-}
-```
+Use the [CLI reference](../.github/skills/subtitle-extractslator/references/cli.md) for subtitle commands. Configure `loom skill mcp stdio` for Loom and `SubtitleExtractslator.Cli --mode mcp` for [subtitle tools](../.github/skills/subtitle-extractslator/references/mcp.md). Verify server initialization and tool discovery before dispatch. Direct subtitle calls only perform the requested step. The matching resume records the result.
 
-Then resume:
+## Guardrails
 
-```bash
-loom skill resume --workflow-file <runtime-workflow-copy>.json --result-file <resume-result>.json
-```
-
-## Integration with Existing Runtime
-
-### CLI Reference (`references/cli.md`)
-
-- Unchanged: All CLI commands documented in `references/cli.md` remain the same
-- Integration: SO delegates CLI-side runtime work through `SubagentCall` seams; the outer skill-runner agent executes the documented CLI command or equivalent deterministic local step, then resumes the workflow with the declared outputs
-- Example: `cli_download_candidate` seam runs `<runtime_executable_path> opensubtitles-download`, captures `downloaded_subtitle_path` / `timing_check_required`, and resumes the workflow
-
-### MCP Reference (`references/mcp.md`)
-
-- Unchanged: MCP tools and policy remain documented
-- Integration: SO calls MCP tools via `McpCall` weave-out when MCP mode is active
-- Example: `mcp_translate` node weaves out to MCP translate tool
-
-### Other References
-
-- `references/opensubtitles.md`: Deterministic search/download strategy preserved
-- `references/localpaths.md`: FFmpeg path persistence unchanged
-- `references/batching.md`: Batch queue contract unchanged
-- `references/supervisor.md`: Supervisor/worker coordination unchanged
-- `references/worker.md`: Per-item worker contract unchanged
-
-## Guardrails Preserved
-
-All existing guardrails are now explicit SO transition conditions:
+The workflow and caller jointly enforce these rules.
 
 1. ✅ Preserve timestamps and cue ordering
 2. ✅ Do not merge/split cues (unless explicitly requested)
@@ -278,49 +107,9 @@ All existing guardrails are now explicit SO transition conditions:
 
 ## Troubleshooting
 
-### Compile Fails
+- **Restore or guide failure** — Check the exact version, host RID, SHA-512 and cache location using [binary recovery](../.github/skills/subtitle-extractslator/references/binary-missing.md).
+- **Startup failure** — Confirm the absolute owning skill root, Lua contract, new external destination and context field types. Check that the workflow filename starts with `subtitle-extractslator--`.
+- **Unexpected wait** — Read the live frame and wait identifiers. A rejected submission leaves the current action unresolved.
+- **Missing evidence** — Use a writable external audit directory. Keep the plan, real input, results and generated files available for verification.
 
-**Error**: "Unable to locate repository root"
-
-**Solution**: Ensure SO runtime is run from git repository root:
-
-```bash
-cd e:\code\g\SubtitleExtractslator  # Must be repo root
-```
-
-### Workflow Won't Start
-
-**Check**:
-
-1. The external workflow copy passes compilation with the locked runtime.
-2. Initial context contains required parameters (inputFile, targetLanguage, etc.).
-
-### Execution Blocks Unexpectedly
-
-**Check**: Examine `current_step_kind` in SO return payload. If `AskUser` or `McpCall`, provide required response via `resume`.
-
-### Audit Artifacts Missing
-
-**Check**: Ensure `--audit-output` path is writable:
-
-```bash
-New-Item -ItemType Directory artifacts/so-audit -Force
-```
-
-## Future Enhancements
-
-1. **Context File Support**: Add `--context-file` support to pre-populate parameters
-2. **Parallel Translation Groups**: Investigate parallelization of non-serial translation groups
-3. **Advanced Scheduling**: Enhanced cooldown and retry strategies for rate-limiting
-4. **Cross-Platform Testing**: Validate on macOS and Linux with different SO runtimes
-5. **Memory Optimization**: Reduce workflow JSON size for very large batch queues
-
-## References
-
-- [Techne Loom SO Guide](https://github.com/waynebaby/Techne-Loom/blob/main/docs/en/guides/so-guide.md)
-- [Workflow Terminology](https://github.com/waynebaby/Techne-Loom/blob/main/docs/en/architecture/workflow-terminology.md)
-- [Skill Enhancement Guide](https://github.com/waynebaby/SubtitleExtractslator/blob/main/docs/skill-installation-and-build.md)
-
----
-
-**Default SO channel**: released (`0.5.13`; see the lock file)
+See [development and operations](development-and-operations.md) for commands and [installation and build](skill-installation-and-build.md) for package checks.
