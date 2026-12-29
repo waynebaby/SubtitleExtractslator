@@ -22,8 +22,6 @@ This repository is skill-first: the subtitle skill package is the primary delive
 
 Deterministic orchestration is encoded in the checked-in workflow JSON template, migrated and compile-validated with Loom 0.5.13. End-to-end runs still need real external results and inputs. The authoritative runtime lock is `assets/so-workflow/so-package-lock.json`. Runtime contracts remain in `references/` for SO-orchestrated implementation.
 
-The template still contains a legacy `runtimeVersion` of `0.3.328` and a legacy version in its instance ID. These are not the runtime lock; resolve the package from `so-package-lock.json`. Review and migrate that metadata through the governed workflow rather than editing the template as routine documentation maintenance.
-
 Normal governance and maintenance for this skill must stay on the direct Loom apphost path (`--guide`, `skill compile`, `skill run`, `skill resume`). Do not treat direct edits to `assets/so-workflow/subtitle-extractslator--so-template.json` as a routine operating path. Touch that JSON only as a minimal last-resort workaround when execution is completely blocked and the user explicitly authorizes it, then return immediately to `loom skill compile` and the governed SO path.
 
 ## Installation and Release Links
@@ -61,10 +59,10 @@ Official SO guide refresh for governed maintenance and validation:
 loom --guide
 ```
 
-For the separate SubtitleExtractslator CLI runtime, resolve the skill metadata channel's latest native runtime before CLI or MCP operations. The bootstrap prints the absolute executable path; use that path as `<cli_entry>`:
+For the separate SubtitleExtractslator CLI runtime, resolve the skill metadata channel's latest native runtime before CLI or MCP operations. Use `--channel beta` when `metadata.channel` is `beta`, or `--channel stable` when it is `stable`. The bootstrap prints the absolute executable path; use that path as `<cli_entry>`. For example:
 
 ```bash
-python3 assets/bootstrap/restore_runtime.py --channel stable
+python3 assets/bootstrap/restore_runtime.py --channel beta
 ```
 
 On Windows, use `py -3` if `python3` is not on PATH.
