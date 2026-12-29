@@ -3,7 +3,7 @@
 ## Runtime Package Source
 
 1. From the installed skill directory run `node assets/bootstrap/restore_runtime.cjs` with Node.js 20+. Read `cli` and `cli_version` from its JSON output. The command also returns `loom`, `loom_version` and `rid` for [workflow execution](rust-beta.md).
-2. The subtitle executable comes from `SubtitleExtractslator.Cli.<rid>` at the version and channel recorded in `SKILL.md`. The [Loom lock](../assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.16-beta` independently. Use `--update` only when intentionally checking for a newer subtitle CLI.
+2. The subtitle executable comes from `SubtitleExtractslator.Cli.<rid>` at the version and channel recorded in `SKILL.md`. The [Loom lock](../assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.17-beta` independently. Use `--update` only when intentionally checking for a newer subtitle CLI.
 3. Keep the verified cache outside the binary-free skill. No .NET installation is needed to run the native CLI. On a download or catalog SHA-512 failure, follow [recovery checks](binary-missing.md) and keep the current run's original host.
 
 ## Runtime Entry

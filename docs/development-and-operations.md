@@ -42,7 +42,7 @@ dotnet run --project SubtitleExtractslator.Cli -- --mode mcp
 
 ### New beta sessions
 
-The [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.16-beta` from the [Loom beta index](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md). The independently versioned NativeAOT subtitle executable performs individual operations.
+The [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.17-beta` from the [Loom beta index](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md). The independently versioned NativeAOT subtitle executable performs individual operations.
 
 1. From the installed skill root, run `node assets/bootstrap/restore_runtime.cjs` using Node.js 20+. Read the JSON paths `loom` and `cli`, the two versions and `rid`. Run each executable's `--guide`. Read the version-matched guide and check `loom --version` for `implementation` equal to `rust`.
 2. Use the exact executable paths in the examples. Prepare a fresh external directory and a context file, for example `{"request_kind":"single","mode":"cli","target_language":"zh"}` for a single Chinese translation. Select the real input during normalization.

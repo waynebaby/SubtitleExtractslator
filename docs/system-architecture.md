@@ -259,6 +259,6 @@ Design points:
 ## 11. SO Template Ownership
 
 1. The per-run plan is supporting maintainer context outside the skill folder, not a compile input.
-2. The [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.16-beta`. New beta sessions use `subtitle-extractslator--so-template.lua.json` and `contract.lua.json`. See [Rust setup and handoff](../.github/skills/subtitle-extractslator/references/rust-beta.md).
+2. The [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.17-beta`. New beta sessions use `subtitle-extractslator--so-template.lua.json` and `contract.lua.json`. See [Rust setup and handoff](../.github/skills/subtitle-extractslator/references/rust-beta.md).
 3. Existing sessions retain their original binding, version and apphost. The preserved .NET template and `so-package-lock.released.json` contain historical information.
 4. Keep plans, workflow instances, results and compile/run/resume audits outside the skill folder.

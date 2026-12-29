@@ -19,7 +19,7 @@ Each `SubtitleExtractslator.Cli.<rid>` package contains a native executable in `
 node .github/skills/subtitle-extractslator/assets/bootstrap/restore_runtime.cjs
 ```
 
-The JSON result includes `cli`, `cli_version`, `loom`, `loom_version` and `rid`. Use the absolute `cli` path for subtitle work. The default CLI version and channel come from [SKILL.md](../.github/skills/subtitle-extractslator/SKILL.md). Only request `--update` for an intentional CLI update. The independent [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.16-beta` for new beta sessions. See [Rust workflow setup](../.github/skills/subtitle-extractslator/references/rust-beta.md) for `loom --guide` and `loom skill start`.
+The JSON result includes `cli`, `cli_version`, `loom`, `loom_version` and `rid`. Use the absolute `cli` path for subtitle work. The default CLI version and channel come from [SKILL.md](../.github/skills/subtitle-extractslator/SKILL.md). Only request `--update` for an intentional CLI update. The independent [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.17-beta` for new beta sessions. See [Rust workflow setup](../.github/skills/subtitle-extractslator/references/rust-beta.md) for `loom --guide` and `loom skill start`.
 
 The bootstrap verifies NuGet archives using catalog SHA-512. If verification fails, follow [recovery guidance](../.github/skills/subtitle-extractslator/references/binary-missing.md). Running the native CLI requires no .NET runtime. Media processing requires FFmpeg.
 

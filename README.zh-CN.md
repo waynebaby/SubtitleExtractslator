@@ -43,7 +43,7 @@ node assets/bootstrap/restore_runtime.cjs
 
 只有在继续某个旧任务、对原工作流文件执行 `resume` 时，才沿用该任务原来的 Loom 主机。字幕工具自身保留 .NET NativeAOT 实现。
 
-新建 beta 会话时，[SO 主锁](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) 从 [Loom beta 包索引](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md) 选择 `Techne.Loom.Runtime.Rust.<rid>` `0.5.16-beta`。该版本与字幕 CLI 独立，支持 Windows、macOS、Linux（glibc 和 musl）的 x64 和 arm64，共八个 RID。
+新建 beta 会话时，[SO 主锁](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) 从 [Loom beta 包索引](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md) 选择 `Techne.Loom.Runtime.Rust.<rid>` `0.5.17-beta`。该版本与字幕 CLI 独立，支持 Windows、macOS、Linux（glibc 和 musl）的 x64 和 arm64，共八个 RID。
 
 先用返回的绝对路径分别运行 `--guide`，阅读与版本匹配的指南。以 CLI 模式将单个 SRT 翻译成中文为例，在技能目录外的输出目录中创建 `context.json`，内容为 `{"request_kind":"single","mode":"cli","target_language":"zh"}`。将命令中的程序和路径换成实际绝对路径，使用新的工作流文件名与操作 ID。
 

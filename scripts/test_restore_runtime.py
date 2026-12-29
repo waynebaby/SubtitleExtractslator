@@ -16,7 +16,7 @@ BOOTSTRAP = SKILL / "assets/bootstrap"
 NODE = shutil.which("node")
 API = "https://api.nuget.org/"
 FLAT = API + "v3-flatcontainer/"
-LOOM = "0.5.16-beta"
+LOOM = "0.5.17-beta"
 CLI = "0.2.7-beta"
 MOCK = """
 const fs = require('node:fs');
@@ -24,7 +24,8 @@ const fixtures = JSON.parse(fs.readFileSync('fixtures.json'));
 global.fetch = async (url, options) => {
   fs.appendFileSync('requests.log', url + '\\n');
   if (options.redirect !== 'error') throw Error('Redirects are not permitted');
-  const item = fixtures[url];
+  const fixture = fixtures[url];
+  const item = Array.isArray(fixture) ? fixture.shift() : fixture;
   if (!item) throw Error('Unexpected request: ' + url);
   if (typeof item === 'number') return new Response('', {status: item});
   const data = typeof item === 'string' ? Buffer.from(item, 'base64') : JSON.stringify(item);
@@ -166,6 +167,75 @@ class RuntimeResolutionTests(unittest.TestCase):
             self.assertEqual(path.read_text(), "native " + data[key + "_version"])
         return data
 
+    def check_release(self, candidate, *, failure=None, window=-1):
+        source = Path(__file__).resolve().parent / "verify_public_beta.cjs"
+        (self.root / "fixtures.json").write_text(json.dumps(self.fixtures), encoding="utf-8")
+        (self.root / f"{self.cli_id}.{CLI}.nupkg").write_bytes(candidate)
+        (self.root / "probe.cjs").write_text("""
+let now = 10000000;
+Date.now = () => now;
+require("node:timers/promises").setTimeout = async ms => { now += ms; };
+const { verifyRid } = require(process.argv[2]);
+verifyRid(process.argv[3], process.argv[4], '.', Date.now() + Number(process.argv[5]))
+  .catch(error => { console.error(error.message); process.exitCode = 1; });
+""", encoding="utf-8")
+        result = subprocess.run([NODE, "--require", self.root / "mock.cjs", "probe.cjs", source, self.rid, CLI, str(window)],
+                                cwd=self.root, text=True, capture_output=True, timeout=20)
+        if failure:
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(failure, result.stderr)
+        else:
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("Verified public package", result.stdout)
+
+    @unittest.skipUnless(shutil.which("unzip"), "the CI candidate reader uses unzip")
+    def test_publish_matches_executable_after_repository_signing(self):
+        raw = base64.b64decode(self.fixtures[self.cli[0]])
+        with zipfile.ZipFile(io.BytesIO(raw)) as signed:
+            binary, = [name for name in signed.namelist() if name.startswith("tools/")]
+            executable = signed.read(binary)
+        for changed in (False, True):
+            with self.subTest(changed=changed):
+                output = io.BytesIO()
+                with zipfile.ZipFile(output, "w") as unsigned:
+                    unsigned.writestr(binary, b"changed" if changed else executable)
+                self.check_release(output.getvalue(), failure="differs from candidate" if changed else None)
+
+    @unittest.skipUnless(shutil.which("unzip"), "the CI candidate reader uses unzip")
+    def test_slow_publication_keeps_verified_steps_and_retries_only_missing_urls(self):
+        raw = base64.b64decode(self.fixtures[self.cli[0]])
+        for endpoint in self.cli:
+            with self.subTest(endpoint=endpoint):
+                original = self.fixtures[endpoint]
+                # 128 intervals of 15 seconds simulate 32 minutes, without sleeping.
+                self.fixtures[endpoint] = [404] * 128 + [original]
+                log = self.root / "requests.log"
+                log.write_text("")
+                self.check_release(raw, window=3600000)
+                calls = log.read_text().splitlines()
+                for url in self.cli:
+                    self.assertEqual(calls.count(url), 129 if url == endpoint else 1)
+                self.fixtures[endpoint] = original
+
+    def test_publish_visibility_deadline_and_catalog_integrity(self):
+        raw = base64.b64decode(self.fixtures[self.cli[0]])
+        for endpoint in self.cli:
+            with self.subTest(endpoint=endpoint):
+                original = self.fixtures[endpoint]
+                self.fixtures[endpoint] = 404
+                self.check_release(raw, failure="HTTP 404")
+                self.fixtures[endpoint] = original
+        self.fixtures[self.cli[2]]["packageHash"] = encoded(bytes(64))
+        self.check_release(raw, failure="SHA-512 or size")
+
+    def test_public_checks_precede_release_metadata_writeback(self):
+        path = Path(__file__).resolve().parents[1] / ".github/workflows/release-nuget-beta.yml"
+        publish = path.read_text().split("  publish-beta:", 1)[1]
+        steps = ["dotnet nuget push", "node scripts/verify_public_beta.cjs", "softprops/action-gh-release",
+                 "scripts/update_package_index_version.py", "scripts/verify_loom_skill.py", "git push origin"]
+        offsets = [publish.index(step) for step in steps]
+        self.assertEqual(offsets, sorted(offsets))
+
     def test_direct_pair_then_cache_hit_without_index_or_sidecars(self):
         result = self.invoke()
         self.assertCountEqual(self.calls[:2], [self.loom[0], self.cli[0]])
@@ -243,6 +313,34 @@ class RuntimeResolutionTests(unittest.TestCase):
                 self.package(self.cli_id, CLI)
                 self.fixtures[self.cli[2]][field] = bad
                 self.invoke(failure="NuGet")
+
+    def test_late_metadata_does_not_trigger_another_package_download(self):
+        for i, endpoint in enumerate((*self.loom[1:], *self.cli[1:])):
+            with self.subTest(endpoint=endpoint):
+                original = self.fixtures[endpoint]
+                self.fixtures[endpoint] = [404, original]
+                self.invoke(cache=self.cache / f"lag-{i}")
+                self.assertEqual(self.calls.count(endpoint), 2)
+                self.assertEqual(self.calls.count(self.loom[0]), 1)
+                self.assertEqual(self.calls.count(self.cli[0]), 1)
+                self.assertNotIn(self.index, self.calls)
+                self.fixtures[endpoint] = original
+
+    def test_missing_registration_keeps_unverified_loom_out_of_cache(self):
+        self.fixtures[self.loom[1]] = 404
+        self.invoke(failure="verification pending")
+        self.assertEqual(self.calls.count(self.loom[0]), 1)
+        self.assertEqual(self.calls.count(self.loom[1]), 3)
+        self.assertNotIn(self.loom[2], self.calls)
+        self.assertFalse(list(self.cache.rglob("loom.exe" if self.rid.startswith("win-") else "loom")))
+
+    def test_metadata_errors_other_than_404_do_not_retry(self):
+        for code in (302, 403, 429):
+            with self.subTest(code=code):
+                self.fixtures[self.loom[2]] = code
+                self.invoke(failure=f"HTTP {code}")
+                self.assertEqual(self.calls.count(self.loom[2]), 1)
+                self.assertNotIn(self.index, self.calls)
 
     def test_loom_catalog_must_match_locked_hash_size_and_identity(self):
         for field, wrong in (("package_id", "Wrong"), ("sha512", encoded(bytes(64))), ("size_bytes", 1)):

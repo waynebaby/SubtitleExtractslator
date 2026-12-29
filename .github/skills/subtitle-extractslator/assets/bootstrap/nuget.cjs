@@ -2,6 +2,7 @@
 
 // NuGet.org provides the digest of the signed .nupkg in its V3 catalog.
 const { createHash } = require('node:crypto');
+const { setTimeout: wait } = require('node:timers/promises');
 const { inflateRawSync } = require('node:zlib');
 
 const ORIGIN = 'https://api.nuget.org';
@@ -17,7 +18,10 @@ async function download(url, limit) {
     redirect: 'error', signal: AbortSignal.timeout(90000),
     headers: { 'user-agent': 'SubtitleExtractslator-Runtime-Bootstrap/2' },
   });
-  check(response.status === 200, 'NuGet HTTP ' + response.status + ' ' + url);
+  if (response.status !== 200) {
+    await response.body?.cancel();
+    throw Object.assign(new Error('NuGet HTTP ' + response.status + ' ' + url), { status: response.status });
+  }
   check(Number(response.headers.get('content-length')) <= limit, 'NuGet response too large');
   const chunks = [];
   let total = 0;
@@ -33,12 +37,33 @@ async function metadata(url) {
   return JSON.parse((await download(url, 1024 * 1024)).toString('utf8').replace(/^\uFEFF/, ''));
 }
 
-async function catalog(key, version, pin) {
-  const leaf = await metadata(ORIGIN + '/v3/registration5-gz-semver2/' + key + '/' + version + '.json');
+// Keep the bytes while registration catches up. Only the release job waits
+// for the initial download. An installed skill never retries a missing host.
+async function untilVisible(read, deadline, forVerification) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await read();
+    } catch (error) {
+      if (error.status !== 404) throw error;
+      const delay = deadline ? Math.min(15000, deadline - Date.now()) :
+        (forVerification && attempt < 2 ? (attempt + 1) * 1000 : 0);
+      if (delay <= 0) {
+        if (forVerification) error.message += ' (package available, verification pending)';
+        throw error;
+      }
+      if (deadline && attempt % 4 === 0) console.error('Waiting for publication:', error.message);
+      await wait(delay);
+    }
+  }
+}
+
+async function catalog(key, version, pin, deadline) {
+  const registration = ORIGIN + '/v3/registration5-gz-semver2/' + key + '/' + version + '.json';
+  const leaf = await untilVisible(() => metadata(registration), deadline, true);
   const url = new URL(leaf.catalogEntry);
   check(leaf.listed === true && url.origin === ORIGIN && url.pathname.startsWith('/v3/catalog0/')
         && !url.username && !url.password && !url.search && !url.hash, 'Untrusted NuGet catalog URL or unlisted package');
-  const item = await metadata(url.href);
+  const item = await untilVisible(() => metadata(url.href), deadline, true);
   check(item.id?.toLowerCase() === key && item.version === version && item.listed === true,
         'NuGet catalog package ID/version mismatch');
   check(item.packageHashAlgorithm === 'SHA512' && /^[A-Za-z0-9+/]{86}==$/.test(item.packageHash)
@@ -51,12 +76,12 @@ async function catalog(key, version, pin) {
   return item;
 }
 
-async function verifiedPackage(id, version, pin, cached) {
+async function verifiedPackage(id, version, pin, cached, deadline) {
   const key = id.toLowerCase();
   const url = FLAT + key + '/' + version + '/' + key + '.' + version + '.nupkg';
   // For a known version start with the exact package URL, even if index.json is stale.
-  const bytes = cached ?? await download(url, PACKAGE_LIMIT);
-  const item = await catalog(key, version, pin);
+  const bytes = cached ?? await untilVisible(() => download(url, PACKAGE_LIMIT), deadline, false);
+  const item = await catalog(key, version, pin, deadline);
   const matches = data => data.length === item.packageSize &&
     createHash('sha512').update(data).digest('base64') === item.packageHash;
   if (matches(bytes)) return bytes;

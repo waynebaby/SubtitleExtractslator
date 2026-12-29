@@ -35,7 +35,7 @@ Cross-platform command path rule:
 
 ## Detailed Governed Runtime Entry
 
-1. The [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.16-beta` for new beta workflows. Check `loom_version` and `rid` against the lock. Check `cli_version` against the skill metadata separately.
+1. The [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.17-beta` for new beta workflows. Check `loom_version` and `rid` against the lock. Check `cli_version` against the skill metadata separately.
 2. Run `loom --guide` and `SubtitleExtractslator.Cli --guide` using the two absolute paths. Use the matching guide and [Lua template](../.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.lua.json).
 3. For new sessions follow [Rust setup and handoff](../.github/skills/subtitle-extractslator/references/rust-beta.md). Use `loom skill start` with the absolute skill root, new external workflow path, context file and operation ID. Keep plans and audit outputs external. A maintainer plan is outside the `compile` input contract.
 4. For resumes preserve the same workflow file, apphost, binding and version. The [historical lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.released.json) records released .NET 0.5.13. Never switch runtime implementations to bypass a failure.

@@ -191,6 +191,10 @@ jobs:
           ./scripts/prepare-rid-release-set.ps1
           -PackageVersion '${{ needs.release-beta.outputs.package_version }}'
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
       - name: NuGet trusted publishing login
         id: nuget-login
         uses: NuGet/login@v1
@@ -203,6 +207,9 @@ jobs:
           for package in artifacts/nuget/*.nupkg; do
             dotnet nuget push "$package" --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
           done
+
+      - name: Verify all eight public executables against the uploaded candidates
+        run: node scripts/verify_public_beta.cjs "${{ needs.release-beta.outputs.package_version }}" artifacts/nuget
 
       - name: Remove legacy ZIP and generic package aliases
         shell: bash
@@ -237,6 +244,9 @@ jobs:
           PACKAGE_VERSION: ${{ needs.release-beta.outputs.package_version }}
         run: |
           python scripts/update_package_index_version.py --channel beta --version $env:PACKAGE_VERSION
+          if ($LASTEXITCODE -ne 0) { throw "Could not update beta version metadata." }
+          python -B scripts/verify_loom_skill.py
+          if ($LASTEXITCODE -ne 0) { throw "Published subtitle CLI and Rust Loom did not verify together." }
           $skillPath = ".github/skills/subtitle-extractslator/SKILL.md"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

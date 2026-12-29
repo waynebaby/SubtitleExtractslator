@@ -2,7 +2,7 @@
 
 ## Select the correct server
 
-Follow [Rust setup](rust-beta.md) first. Use the absolute `loom` path with `skill mcp stdio` for Loom SO 0.5.16-beta. Use `cli` with `--mode mcp` for the separate subtitle server. Run `--guide` before configuration and verify MCP initialization and tool discovery before dispatching work.
+Follow [Rust setup](rust-beta.md) first. Use the absolute `loom` path with `skill mcp stdio` for Loom SO 0.5.17-beta. Use `cli` with `--mode mcp` for the separate subtitle server. Run `--guide` before configuration and verify MCP initialization and tool discovery before dispatching work.
 
 Historical issue on Linux x64: subtitle CLI 0.2.6 and 0.2.7-beta could exit during MCP initialization due to missing serialization metadata. For affected binaries, choose CLI mode before dispatch. A working Loom server alone does not verify subtitle MCP. Do not retry a dispatched operation through a different transport.
 

@@ -25,6 +25,44 @@ def verify_mcp(loom, workflow, version):
     assert json.loads(replies[3]["content"][0]["text"]) == "rust-so"
 
 
+def verify_resume(loom, state_file, state):
+    """Submit a real fixture, then replay the identical operation without a second write."""
+    sample = SKILL.parents[2] / "samples/demo.en.srt"
+    assert sample.is_file()
+    group, = state["activeWaitGroups"]
+    wait, = group["entries"]
+    assert not group.get("completed") and not wait.get("completed")
+    assert wait["transitionId"] == "transition.normalize_request" and wait["waitId"]
+    node = state["nodes"][wait["transitionId"]]
+    params = node["command"]["parameters"]
+    assert node["outputPath"] == "normalized_request" and params["resumeOutputKey"] == "result"
+    evidence = state_file.with_suffix(".normalized.json")
+    evidence.write_text(json.dumps(dict(input=str(sample), target_language="zh", run_id=state["runId"],
+                                       output=str(state_file.with_suffix(".zh.srt")), mux_requested=False)))
+    payload = dict(result=dict(evidence=str(evidence)), run_id=state["runId"],
+                   input_extension=sample.suffix, mux_requested=False)
+    assert set(params["requiredInputs"]) == set(payload)
+    result_file = state_file.with_suffix(".result.json")
+    result_file.write_text(json.dumps(dict(transition_id=wait["transitionId"], wait_id=wait["waitId"], payload=payload)))
+    command = [loom, "skill", "resume", "--workflow-file", state_file,
+               "--result-file", result_file, "--operation-id", "normalize-" + state["runId"]]
+    for replay in (False, True):
+        before = state_file.read_bytes()
+        result = subprocess.run(command, capture_output=True, text=True, timeout=20)
+        assert result.returncode == 3, (result.stdout, result.stderr)
+        after = state_file.read_bytes()
+        updated = json.loads(after)
+        assert updated["status"] == "waitingExternal"
+        for key in ("runId", "caseId", "instanceId", "runtimeVersion", "runtimeBinding"):
+            assert updated[key] == state[key], key
+        assert updated["context"]["normalized_request"] == payload["result"]
+        assert updated["context"]["mux_requested"] is False
+        assert updated["activeWaitGroups"][0]["entries"][0]["waitId"] != wait["waitId"]
+        if replay:
+            assert after == before, "replaying a normalization must leave the workflow unchanged"
+    verify_mcp(loom, state_file, state["runtimeVersion"])
+
+
 def verify(root):
     lock = json.loads((SKILL / "assets/so-workflow/so-package-lock.json").read_bytes())
     # Simulate an upgrade with both a cached managed apphost and an existing external file.
@@ -44,6 +82,8 @@ def verify(root):
     info = json.loads(subprocess.check_output([loom, "--version"], timeout=10))
     assert info["implementation"] == "rust" and info["version"] == lock["resolved_version"], info
     assert restored["loom_version"] == info["version"]
+    cli_version = subprocess.check_output([restored["cli"], "--version"], text=True, timeout=10).strip()
+    assert cli_version == restored["cli_version"], (cli_version, restored["cli_version"])
     for binary in (loom, restored["cli"]):
         subprocess.run([binary, "--guide"], check=True, timeout=15, stdout=subprocess.DEVNULL)
 
@@ -70,9 +110,10 @@ def verify(root):
         assert run_id not in run_ids
         run_ids.add(run_id)
         verify_mcp(loom, state_file, info["version"])
+        verify_resume(loom, state_file, state)
     assert previous.read_bytes() == previous_bytes
     assert old_host.read_text() == "#!/bin/sh\nexit 99\n"
-    print(f"Verified upgrade to public Rust Loom {info['version']} with CLI {restored['cli_version']}, two new SO runs and MCP")
+    print(f"Verified upgrade to public Rust Loom {info['version']} with CLI {restored['cli_version']}, two SO runs, resume, replay and MCP")
 
 
 if __name__ == "__main__":

@@ -50,6 +50,18 @@ class LoomProfilesTests(unittest.TestCase):
                 self.assertEqual(len(base64.b64decode(item["sha512"], validate=True)), 64)
                 self.assertGreater(item["size_bytes"], 0)
 
+    def test_upgrade_instructions_and_download_example_use_the_locked_version(self):
+        version = self.beta["resolved_version"]
+        for relative in ("SKILL.md", "references/rust-beta.md", "references/binary-missing.md",
+                         "references/cli.md", "references/mcp.md"):
+            with self.subTest(relative=relative):
+                self.assertIn(version, (SKILL / relative).read_text(encoding="utf-8"))
+        key = self.beta["runtime_restore"]["packages"]["linux-x64"]["package_id"].lower()
+        expected = f"https://api.nuget.org/v3-flatcontainer/{key}/{version}/{key}.{version}.nupkg"
+        self.assertIn(expected, (SKILL / "references/binary-missing.md").read_text(encoding="utf-8"))
+        self.assertRegex(self.beta["runtime_restore"]["publication"],
+                         r"^https://github\.com/waynebaby/Techne-Loom/actions/runs/[0-9]+$")
+
     def test_legacy_binding_is_preserved_but_never_selected_for_new_runs(self):
         released = load(self.legacy["released_lock"])
         self.assertEqual(released["channel"], "released")

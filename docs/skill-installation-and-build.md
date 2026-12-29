@@ -19,7 +19,7 @@ Keep the installed skill tree intact. New beta sessions need these assets under 
 - [Bootstrap and supporting modules](../.github/skills/subtitle-extractslator/assets/bootstrap/)
 - [Runtime references](../.github/skills/subtitle-extractslator/references/)
 - [Lua template](../.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.lua.json) and [contract](../.github/skills/subtitle-extractslator/assets/so-workflow/contract.lua.json)
-- [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) for the public NuGet package `Techne.Loom.Runtime.Rust.<rid>` `0.5.16-beta`
+- [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) for the public NuGet package `Techne.Loom.Runtime.Rust.<rid>` `0.5.17-beta`
 
 The [Loom beta index](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md) and [Rust setup and handoff](../.github/skills/subtitle-extractslator/references/rust-beta.md) describe the host. Preserve the [historical .NET lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.released.json) and legacy template. Continue existing sessions with their original apphost and files.
 

@@ -34,7 +34,7 @@ The JSON result contains the absolute `loom` and `cli` paths, `loom_version`, `c
 
 **Upgrading from a .NET Loom skill installation is supported.** Update the whole skill directory from `development`, restore its packages and use `loom skill start` with a fresh workflow file. The first new session and SO MCP use Rust Loom even if .NET Loom remains cached. Only `resume` on an existing workflow retains that run's original host. The bootstrap's `--update` flag checks for a newer subtitle CLI independently.
 
-New beta sessions use `Techne.Loom.Runtime.Rust.<rid>` `0.5.16-beta` from the [Loom beta index](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md). The [SO lock](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) supports x64 and arm64 on Windows, macOS and Linux (glibc or musl). It is independent of the subtitle CLI version.
+New beta sessions use `Techne.Loom.Runtime.Rust.<rid>` `0.5.17-beta` from the [Loom beta index](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md). The [SO lock](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) supports x64 and arm64 on Windows, macOS and Linux (glibc or musl). It is independent of the subtitle CLI version.
 
 Keep an existing session's original host, version, binding and external workflow file. The [historical .NET lock](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.released.json) records Loom 0.5.13. If verification fails, stop and follow [recovery steps](.github/skills/subtitle-extractslator/references/binary-missing.md).
 
