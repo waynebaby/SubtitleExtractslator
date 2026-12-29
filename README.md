@@ -4,7 +4,7 @@
 
 SubtitleExtractslator is a subtitle translation skill project.
 
-The primary deliverable in this repository is the skill package (prompts, policy, runtime assets, and usage contract). The .NET CLI and MCP server are runtime implementations that exist to execute this skill reliably in local scripts and agent environments.
+In the beta skill, Loom Rust runs the workflow. The separate SubtitleExtractslator NativeAOT executable handles subtitle operations through its CLI or MCP server.
 
 Runtime forms in this repository:
 
@@ -15,44 +15,30 @@ It is built for end-to-end subtitle processing: detect existing tracks, search c
 
 ## Downloads
 
-Install the skill source from the repository:
+Install the beta skill from `development`. Stable installation instructions are in the [stable package index](packages.released.md). The skill contains no binaries and does not require a release ZIP.
 
 ```bash
-npx skills add waynebaby/SubtitleExtractslator --skill subtitle-extractslator
+git clone --branch development https://github.com/waynebaby/SubtitleExtractslator.git
+npx skills add ./SubtitleExtractslator/.github/skills/subtitle-extractslator
 ```
 
-The CLI runtime is published as per-RID NativeAOT NuGet packages. Stable and Beta releases do not publish skill ZIPs. Before running CLI or MCP work, the skill bootstrap checks its channel's latest package and restores the current host RID when needed.
-
-Package indexes:
-
-- Stable index: [packages.released.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.md)
-- Stable index (zh-CN): [packages.released.zh-CN.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.zh-CN.md)
-- Beta index: [packages.beta.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.md)
-- Beta index (zh-CN): [packages.beta.zh-CN.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.zh-CN.md)
-
-Bootstrap example (run from the installed skill directory):
+From the installed skill directory, restore the native programs with Node.js 20+ and NuGet HTTPS access.
 
 ```bash
-python3 assets/bootstrap/restore_runtime.py --channel stable
+node assets/bootstrap/restore_runtime.cjs
 ```
 
-The bootstrap prints an absolute native executable path. Run guide mode with that path:
-
-```bash
-<absolute-path>/SubtitleExtractslator.Cli --guide
-```
-
-The native CLI does not require the .NET runtime. Python 3, NuGet HTTPS access, and FFmpeg for media operations are still required. Package indexes list all RID package IDs and exact-version fallback assets.
+The JSON result contains the absolute `loom` and `cli` paths, `loom_version`, `cli_version` and `rid`. The subtitle CLI uses `SubtitleExtractslator.Cli.<rid>` at the version in [SKILL.md](.github/skills/subtitle-extractslator/SKILL.md). Use `--update` only to request a newer subtitle CLI. NuGet packages are verified with catalog SHA-512 values. The CLI needs no .NET runtime. Media operations require FFmpeg.
 
 ## SkillOrchestrator (SO) Deterministic Orchestration
 
-This skill uses **SkillOrchestrator deterministic workflow** support with the released Loom runtime locked to `0.5.13` in [so-package-lock.json](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json). Acquire the exact host-RID `Techne.Loom.Runtime.<rid>` package using the [Loom released package index](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md); this is separate from the SubtitleExtractslator CLI package.
+New beta sessions use `Techne.Loom.Runtime.Rust.<rid>` `0.5.16-beta` from the [Loom beta index](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md). The [SO lock](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) supports x64 and arm64 on Windows, macOS and Linux (glibc or musl). It is independent of the subtitle CLI version.
 
-New Linux x64 sessions can explicitly select the [Rust beta profile](.github/skills/subtitle-extractslator/references/rust-beta.md) for Loom SO 0.5.16-beta. It uses a separate offline CI package, Lua template and lock. Keep existing sessions on their original apphost and version.
+Keep an existing session's original host, version, binding and external workflow file. The [historical .NET lock](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.released.json) records Loom 0.5.13. If verification fails, stop and follow [recovery steps](.github/skills/subtitle-extractslator/references/binary-missing.md).
 
 ### What's New
 
-- **Deterministic Workflow**: Released workflow defined in `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`
+- **Deterministic workflow** uses the [Lua template](.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.lua.json) and [Lua contract](.github/skills/subtitle-extractslator/assets/so-workflow/contract.lua.json).
 - **Skill Plan**: Per-run planning stays outside the skill folder; it is not a compile input.
 - **SO Compilation**: Workflow is validated before execution via `loom skill compile`
 - **Audit Artifacts**: Mermaid visualizations, HTML diagrams, and event logs for transparency
@@ -66,56 +52,37 @@ New Linux x64 sessions can explicitly select the [Rust beta profile](.github/ski
 
 ### Quick Start with SO
 
-Use the extracted `loom.exe` on Windows or `loom` on Unix. First run `loom --guide` and read the returned version-matched guide. Copy the checked-in template outside the skill folder before compiling and running it.
+Substitute the returned executable paths and actual absolute paths below. Read the version-matched guides first. For a single SRT translation to Chinese in CLI mode, write `{"request_kind":"single","mode":"cli","target_language":"zh"}` to `context.json` in an external output directory. Use a fresh destination and operation ID for each start.
 
-1. **Validate workflow**:
+```bash
+loom --guide
+SubtitleExtractslator.Cli --guide
+loom skill start --skill-root /absolute/skill/subtitle-extractslator --workflow-file /absolute/out/subtitle-extractslator--new.json --context-file /absolute/out/context.json --operation-id start-001
+```
 
-   ```bash
-   loom skill compile --workflow-file <external-workflow-copy>.json --audit-output <external-audit-root>
-   ```
+For each external wait, follow the [handoff guide](.github/skills/subtitle-extractslator/references/rust-beta.md#execution-and-handoff). Save real evidence and the active wait identifiers in the result file. Resume the same instance with a new operation ID for each different submission.
 
-2. **Execute deterministically**:
+```bash
+loom skill status --workflow-file /absolute/out/subtitle-extractslator--new.json
+loom skill resume --workflow-file /absolute/out/subtitle-extractslator--new.json --result-file /absolute/out/result.json --operation-id resume-001
+```
 
-   ```bash
-   loom skill run --workflow-file <runtime-workflow-copy>.json
-   ```
-
-3. **Resume from external action**:
-
-   ```bash
-   loom skill resume --workflow-file <runtime-workflow-copy>.json --result-file <external-result>.json
-   ```
+For MCP, use `loom skill mcp stdio` for workflow tools and `SubtitleExtractslator.Cli --mode mcp` for subtitle tools. Check [subtitle server readiness](.github/skills/subtitle-extractslator/references/mcp.md) before dispatch.
 
 ### Documentation
 
 - [SO Enhancement Guide](docs/so-enhancement-guide.md) — Comprehensive SO integration documentation
-- [SO Guide (Techne Loom)](https://github.com/waynebaby/Techne-Loom/blob/main/docs/en/guides/so-guide.md) — SO framework reference
+- [Loom Rust runtime guide](https://github.com/waynebaby/Techne-Loom/blob/development/docs/en/guides/rust-native-runtime-guide.md)
 - [Skill SKILL.md](.github/skills/subtitle-extractslator/SKILL.md) — Skill contract and guardrails
 
 <!-- release-links:start -->
 - Stable package index: [packages.released.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.md)
 - Stable package index (zh-CN): [packages.released.zh-CN.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.zh-CN.md)
-- Beta package index: [packages.beta.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.md)
-- Beta package index (zh-CN): [packages.beta.zh-CN.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.zh-CN.md)
-- Per-RID runtime fallback packages and SHA-512 sidecars are listed in the package index pages above.
+- Beta package index: [packages.beta.md](https://github.com/waynebaby/SubtitleExtractslator/blob/development/packages.beta.md)
+- Beta package index (zh-CN): [packages.beta.zh-CN.md](https://github.com/waynebaby/SubtitleExtractslator/blob/development/packages.beta.zh-CN.md)
 <!-- release-links:end -->
 
-## First: Guide-First Runtime Entry
-
-If your goal is to run this as a skill in your own agent, install the skill from the repository and use the bootstrap-resolved NativeAOT executable as the CLI/MCP command source.
-
-1. Install the source skill from the repository.
-2. Run `assets/bootstrap/restore_runtime.py --channel <metadata.channel>` before CLI/MCP or subtitle operations.
-3. Run `--guide` with the absolute executable path printed by the bootstrap.
-4. If NuGet is unavailable, use the matching RID/version `.nupkg` and `.sha512` assets from the selected channel's fallback release.
-
-Notes:
-
-- This repository keeps `.github/skills/subtitle-extractslator/` for skill routing and policy context.
-- The `.github/skills/subtitle-extractslator/` skill package is binary-free and does not ship `assets/bin/`.
-- The `SubtitleExtractslator.Cli/` project is the runtime source; per-RID NativeAOT NuGet packages provide CLI + MCP executables.
-- For the released .NET profile, `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json` is the execution basis; per-run planning is external and is not compile input.
-- Build and packaging details are in `docs/skill-installation-and-build.md`.
+See [installation and build instructions](docs/skill-installation-and-build.md) for package details.
 
 ### Usage Scenarios (Short Prompts)
 
@@ -589,4 +556,4 @@ MCP tool return contract:
 pwsh -NoProfile -File ./scripts/pack-rid-runtime.ps1 -Rid linux-arm64 -PackageVersion 0.1.0 -OutputRoot artifacts
 ```
 
-The release workflows build the supported RID matrix, validate the complete version set, and publish the resulting NuGet packages with SHA-512 sidecars. `linux-arm` is not currently included in the NativeAOT package set.
+The release workflows validate all supported RID packages at one subtitle CLI version. The bootstrap verifies public NuGet archives against the NuGet catalog. The 32-bit `linux-arm` platform is outside this NativeAOT release set.

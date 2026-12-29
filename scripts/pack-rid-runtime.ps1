@@ -36,6 +36,8 @@ New-Item -ItemType Directory -Path $packageDir -Force | Out-Null
     --runtime $Rid `
     --self-contained true `
     --output $publishDir `
+    "-p:Version=$PackageVersion" `
+    "-p:PackageVersion=$PackageVersion" `
     "-p:RuntimePackageRid=$Rid"
 if ($LASTEXITCODE -ne 0) {
     throw "NativeAOT publish failed for RID '$Rid' with exit code $LASTEXITCODE"
@@ -48,6 +50,7 @@ $publishDirWithSeparator = $publishDir.TrimEnd([System.IO.Path]::DirectorySepara
     --no-build `
     --no-restore `
     --output $packageDir `
+    "-p:Version=$PackageVersion" `
     "-p:PackageVersion=$PackageVersion" `
     "-p:RuntimePackageRid=$Rid" `
     "-p:RuntimePackagePublishDir=$publishDirWithSeparator"

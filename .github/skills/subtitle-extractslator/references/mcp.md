@@ -1,12 +1,10 @@
 # MCP Reference
 
-## Linux x64 Rust beta
+## Select the correct server
 
-The Loom 0.5.16-beta skill server passed tool discovery, status and fragment reads. The separate subtitle 0.2.6 Linux binary exited during MCP startup on a missing JSON serialization descriptor for the probe result. Choose CLI mode before dispatch for this combination. Do not retry a dispatched tool operation using a different transport.
+Follow [Rust setup](rust-beta.md) first. Use the absolute `loom` path with `skill mcp stdio` for Loom SO 0.5.16-beta. Use `cli` with `--mode mcp` for the separate subtitle server. Run `--guide` before configuration and verify MCP initialization and tool discovery before dispatching work.
 
-Use `loom skill mcp stdio` for Loom tools. Follow the [beta procedure](rust-beta.md) in CLI mode for subtitle operations. The MCP-first policy below applies only to a working subtitle server.
-
-This file is skill-facing runtime contract only.
+Historical issue on Linux x64: subtitle CLI 0.2.6 and 0.2.7-beta could exit during MCP initialization due to missing serialization metadata. For affected binaries, choose CLI mode before dispatch. A working Loom server alone does not verify subtitle MCP. Do not retry a dispatched operation through a different transport.
 
 ## MCP-First Policy
 
@@ -28,7 +26,7 @@ NO SCRIPTS IN MCP.
 
 1. Ask user whether to set up MCP in current workspace.
 2. If agreed, create or update the MCP config file for the active agent client.
-3. Run the runtime bootstrap first, then use the resolved native executable as `servers.subtitle-extractslator.command` and pass `--mode mcp` in `args`.
+3. Use the absolute `cli` field returned by `node assets/bootstrap/restore_runtime.cjs` as `servers.subtitle-extractslator.command` and pass `--mode mcp` in `args`.
 4. If config exists, merge/add server entry instead of overwriting unrelated servers.
 5. Always use the native executable restored from the RID-specific `SubtitleExtractslator.Cli.<rid>` NuGet package for the skill's selected channel.
 6. Keep skill-side local FFmpeg path memory in `references/localpaths.md`.

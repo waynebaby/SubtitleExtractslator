@@ -1,7 +1,7 @@
 ---
 name: subtitle-extractslator
 description: Probe media subtitle tracks, search OpenSubtitles candidates, extract fallback subtitles, and run grouped context-aware translation while preserving SRT timing and structure. Use when user asks to find subtitle language, reuse existing subtitle tracks, check OpenSubtitles, or produce translated subtitle files with stable rhythm and timeline.
-compatibility: Designed for agent environments (GitHub Copilot, Claude Code, OpenClaw, Codex) with Python 3 bootstrap access, native executable launch permissions, network access for NuGet version checks, and FFmpeg available.
+compatibility: Requires Node.js 20+ for bootstrap, NuGet HTTPS access for restore, permission to launch native executables and FFmpeg for media operations. Supports Windows, macOS and Linux (glibc or musl) on x64 and arm64.
 license: MIT
 metadata:
   author: waynebaby
@@ -20,69 +20,46 @@ This repository is skill-first: the subtitle skill package is the primary delive
 
 ## Select the Loom SO runtime
 
-Only the selected Loom apphost's `skill run` and `skill resume` commands on an external workflow copy advance official history.
+For a **new beta session**, use the [SO lock](assets/so-workflow/so-package-lock.json), [Lua template](assets/so-workflow/subtitle-extractslator--so-template.lua.json) and [Lua contract](assets/so-workflow/contract.lua.json). The lock pins `Techne.Loom.Runtime.Rust.<rid>` `0.5.16-beta` from public NuGet for eight RIDs. Loom governs execution. The NativeAOT subtitle CLI and its MCP server supply individual operations. Their package `SubtitleExtractslator.Cli.<rid>` uses this skill's `metadata.version` and `metadata.channel` independently.
 
-- **New Rust beta sessions on Linux x64** use the [candidate lock](assets/so-workflow/so-package-lock.rust-beta.json), [Lua template](assets/so-workflow/subtitle-extractslator--so-template.lua.json) and [Lua contract](assets/so-workflow/contract.lua.json). Follow the [Rust beta instructions](references/rust-beta.md) before starting. This profile uses the verified Loom CI artifact and the separate subtitle CLI 0.2.6 in CLI mode.
-- **Released installations** continue to use the [released lock](assets/so-workflow/so-package-lock.json) and .NET workflow below. The skill's own beta channel does not select a Loom runtime.
-- **Existing sessions** must keep their original workflow file, binding and exact apphost version. Never convert a live session or silently switch hosts after a failed check.
+For an **existing session**, preserve its exact apphost, binding, version, workflow file and run ID. The [released lock](assets/so-workflow/so-package-lock.released.json) records .NET `Techne.Loom.Runtime.<rid>` `0.5.13` for the [legacy template](assets/so-workflow/subtitle-extractslator--so-template.json). Retain each session's original host even if older. Never reinterpret a template ID as a runtime version, replace a live instance or switch hosts on failure.
 
-### Released .NET workflow
+### Restore and start
 
-The released SO package is `Techne.Loom.Runtime.<rid>` 0.5.13. End-to-end runs need real external results and inputs.
+From the installed skill root, run the [bootstrap](assets/bootstrap/restore_runtime.cjs) before starting a new session. It verifies NuGet packages against the catalog SHA-512. Keep the cache, workflow, inputs, results, plans and audits outside the skill folder.
 
-The template still contains a legacy `runtimeVersion` of `0.3.328` and a legacy version in its instance ID. These are not the runtime lock; resolve the package from `so-package-lock.json`. Review and migrate that metadata through the governed workflow rather than editing the template as routine documentation maintenance.
+```bash
+node assets/bootstrap/restore_runtime.cjs
+```
 
-Normal governance and maintenance for this skill must stay on the direct Loom apphost path (`--guide`, `skill compile`, `skill run`, `skill resume`). Do not treat direct edits to `assets/so-workflow/subtitle-extractslator--so-template.json` as a routine operating path. Touch that JSON only as a minimal last-resort workaround when execution is completely blocked and the user explicitly authorizes it, then return immediately to `loom skill compile` and the governed SO path.
+Read the single JSON object `{loom, cli, loom_version, cli_version, rid}`. Use its absolute `loom` and `cli` paths in place of the command names below, including the Windows `.exe` suffix. Run each executable's `--guide` separately. Read the version-matched Loom guide, then follow [Rust setup and handoff](references/rust-beta.md). A verification error stops startup.
+
+```bash
+loom --guide
+SubtitleExtractslator.Cli --guide
+loom skill start --skill-root /absolute/skill/subtitle-extractslator --workflow-file /absolute/out/subtitle-extractslator--new.json --context-file /absolute/out/context.json --operation-id start-001
+```
+
+Replace sample paths with real absolute paths. Use a fresh output filename and an operation ID unique to this start. For a single Chinese translation in CLI mode, the initial context can be `{"request_kind":"single","mode":"cli","target_language":"zh"}`. Supply the real input and evidence at the requested wait. `loom skill start` creates the external instance and invokes execution. Do not issue a second start or run for a waiting instance.
 
 ## Installation and Release Links
 
-Use this repository's package index pages as the canonical runtime source. This skill package is binary-free and intentionally does not ship `dll` or `bin` runtime assets.
+Install the beta skill from `development`. The source is binary-free.
 
 - Project URL: [waynebaby/SubtitleExtractslator](https://github.com/waynebaby/SubtitleExtractslator)
 - Stable package index: [packages.released.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.md)
 - Stable package index (zh-CN): [packages.released.zh-CN.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.zh-CN.md)
-- Beta package index: [packages.beta.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.md)
-- Beta package index (zh-CN): [packages.beta.zh-CN.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.zh-CN.md)
-- Released Loom runtime: select `Techne.Loom.Runtime.<rid>` for the host at the exact released version `0.5.13` in the [Loom released package index](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md). Follow its NuGet-first verification and approval requirements for GitHub fallback; do not float to the latest version.
-- Loom SO guides: [English](https://github.com/waynebaby/Techne-Loom/blob/main/docs/en/guides/so-guide.md) and [中文](https://github.com/waynebaby/Techne-Loom/blob/main/docs/zh-cn/guides/so-guide.md). Run the locked apphost's `--guide` first and read its version-matched guide.
-- Runtime fallback `.nupkg` links are maintained inside the package index pages above.
-- Runtime missing diagnosis and fallback guide: `references/binary-missing.md`
+- Beta package index: [packages.beta.md](https://github.com/waynebaby/SubtitleExtractslator/blob/development/packages.beta.md)
+- Beta package index (zh-CN): [packages.beta.zh-CN.md](https://github.com/waynebaby/SubtitleExtractslator/blob/development/packages.beta.zh-CN.md)
+- [Loom beta packages](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md) and [Rust runtime guide](https://github.com/waynebaby/Techne-Loom/blob/development/docs/en/guides/rust-native-runtime-guide.md)
+- [Missing binary or failed verification](references/binary-missing.md)
 
-Files for the released workflow:
-1. Per-run plan — runtime-owned under the execution output root; not shipped with this skill
-2. `assets/so-workflow/subtitle-extractslator--so-template.json` — Workflow JSON template (execution authority)
-3. `assets/so-workflow/so-package-lock.json` — Authoritative SO runtime version lock
-4. `assets/bootstrap/restore_runtime.py` — Host RID detection and channel-specific NativeAOT NuGet restore/cache bootstrap
-5. External audit artifacts — Compile validation and run/resume audit evidence must stay outside the skill folder
+### Maintainer validation
 
-Workflow modification confirmation loop for maintainers:
-1. Write the per-run plan under the execution output root first and keep governance changes plan-first; do not add a plan file to this skill.
-2. Validate the current `assets/so-workflow/subtitle-extractslator--so-template.json` with the locked `0.5.13` Loom apphost and an external audit root. Compile a copy outside the skill folder, never the checked-in file.
-3. Review Mermaid, HTML, workflow backup, and `workflow.analysis.json`.
-4. If governance, seam ownership, or route coverage is still unsatisfied, revise the plan and recompile again.
-5. Only when execution is completely blocked and the user explicitly permits a minimal workaround may you make the smallest necessary edit to `assets/so-workflow/subtitle-extractslator--so-template.json`; then immediately recompile and continue on the direct apphost path.
-6. Update this `SKILL.md` only after the compiled workflow is accepted.
-
-Official SO guide refresh for governed maintenance and validation:
-
-```bash
-loom --guide
-```
-
-For the separate SubtitleExtractslator CLI runtime, resolve the skill metadata channel's latest native runtime before CLI or MCP operations. The bootstrap prints the absolute executable path; use that path as `<cli_entry>`:
-
-```bash
-python3 assets/bootstrap/restore_runtime.py --channel stable
-```
-
-On Windows, use `py -3` if `python3` is not on PATH.
-
-Official skill execution entry:
-
-```bash
-loom skill run --workflow-file <runtime-workflow-copy>.json
-loom skill resume --workflow-file <runtime-workflow-copy>.json --result-file <external-result>.json
-```
+1. Write the plan outside the skill folder. Review the [node map](assets/so-workflow/node-to-file-map.md), Lua template and contract together.
+2. Use the locked guide and builder. Run `loom skill compile` against an external copy with the correct skill binding. Keep the audit root outside the installed skill.
+3. Inspect workflow analysis, diagrams and backup. Revise and revalidate any changed routes or external handoffs before accepting a template or updating this skill.
+4. Keep template changes on the governed path. A minimal direct workaround requires a complete blocker and explicit user permission, followed immediately by recompilation.
 
 Primary goals:
 1. Keep timeline and subtitle structure stable.
@@ -115,7 +92,7 @@ Read these reference files for operational details:
 4. `references/troubleshooting.md`:
 - failure patterns and diagnostics checklist
 5. `references/binary-missing.md`:
-- release download links for current version binaries
+- exact NuGet acquisition and integrity checks
 - binary missing diagnosis, validation checklist, and recovery flow
 6. `references/localpaths.md`:
 - local machine path memory (for example FFmpeg bin path)
@@ -132,26 +109,20 @@ Read these reference files for operational details:
 
 ## Workflow Contract
 
-Loom SO owns deterministic execution and official history. Select the template and lock together as described above. For the Rust beta, use the [candidate handoff rules](references/rust-beta.md#execution-and-handoff) and [node map](assets/so-workflow/node-to-file-map.md).
+Loom owns deterministic execution and official history. For new instances prefer `loom skill start` above. For maintainer validation, `loom skill compile` only checks an external workflow JSON copy. Explicit `loom skill run` starts an already prepared, fresh copy. Neither command consumes the maintainer plan.
 
-The per-run plan is maintainer-side context outside this skill. Public `loom skill compile` validates the existing workflow JSON template; it does not accept a plan file as a CLI input.
-
-Routine governed work is plan-first and apphost-validated. Direct edits to `assets/so-workflow/subtitle-extractslator--so-template.json` are exception-only and require a completely blocked path plus explicit user permission for a minimal workaround.
-
-**Compilation Authority**: Validate with:
 ```bash
-loom skill compile \
-  --workflow-file <external-workflow-copy>.json \
-  [--audit-output <external-audit-root>]
+loom skill compile --workflow-file /absolute/out/subtitle-extractslator--check.json --audit-output /absolute/out/audit
 ```
 
-**Execution**: Run via SO runtime against a runtime copy outside the skill folder:
+For a waiting run, read the [handoff rules](references/rust-beta.md#execution-and-handoff). Verify the live transition, wait ID, required fields and context/output policy before submitting real evidence. Keep the same file and apphost. Give each new submission its own operation ID.
+
 ```bash
-loom skill run --workflow-file <runtime-workflow-copy>.json [--audit-output <external-audit-root>]
-loom skill resume --workflow-file <current>.json --result-file <external-result>.json
+loom skill status --workflow-file /absolute/out/subtitle-extractslator--new.json
+loom skill resume --workflow-file /absolute/out/subtitle-extractslator--new.json --result-file /absolute/out/result.json --operation-id resume-001
 ```
 
-Before `loom skill resume` on any auth-related or other external seam, validate that the current waiting node, the resume result ID, and the active context/output-policy snapshot all point to the same seam completion. Do not reuse stale seam artifacts.
+Use `loom skill mcp stdio` for Loom tools and `SubtitleExtractslator.Cli --mode mcp` for subtitle tools. Direct subtitle calls do not advance SO history. Never repeat a dispatched operation through another transport.
 
 **High-level flow**:
 1. Normalize input (media/SRT, target language, output path).
@@ -191,9 +162,9 @@ Before `loom skill resume` on any auth-related or other external seam, validate 
 13. For embedded Chinese subtitle discovery, treat `zh` and `chi` as equivalent fallback preferences before declaring Chinese subtitles unavailable.
 14. Keep normal default output paths for non-subtitle artifacts. For media-file requests, additionally copy the final subtitle beside the source video and name that copied subtitle `<original_video_basename>.<lang>.srt`. Only change that copied subtitle destination or name when the user explicitly requests it.
 15. Keep MCP orchestration agent-driven and avoid script-driven tool loops.
-16. Keep `subtitle-extractslator/` binary-free; acquire runtime from this repository's `packages.*.md` absolute URLs.
+16. Keep `subtitle-extractslator/` binary-free. Restore verified packages to an external cache.
 17. Never use workflow nodes or steps equivalent to `run a multistep plan`; this pattern is prohibited because it weakens SO governance boundaries and can expose execution-leak paths.
-18. Do not directly edit `assets/so-workflow/subtitle-extractslator--so-template.json` as normal maintenance. Only when the governed path is completely blocked and the user explicitly allows it may a minimal workaround be applied, followed immediately by `loom skill compile` and continued SO-governed execution.
+18. Preserve both workflow templates. Follow the maintainer validation procedure for any change.
 19. When a named worker subagent is not registered, use the generic driver fallback in `references/worker.md`. Never substitute a similar role or run the batch inline without explicit user approval.
 
 ## Operational Notes
@@ -204,21 +175,3 @@ Before `loom skill resume` on any auth-related or other external seam, validate 
 4. For long-running folder jobs, use `references/batching.md`, `references/supervisor.md`, and `references/worker.md`.
 5. Platform-specific agent files are optional adapters; runtime behavior is defined by this skill and `references/` contracts.
 6. Local translation or bitmap-OCR HTTP endpoints must pass a real health check before use; startup logs such as `READY` are not sufficient evidence that the endpoint is actually listening and usable.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

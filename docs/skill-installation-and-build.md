@@ -14,16 +14,14 @@ Required file:
 
 - `.github/skills/subtitle-extractslator/SKILL.md`
 
-Optional resources used here:
+Keep the installed skill tree intact. New beta sessions need these assets under the skill root.
 
-- `.github/skills/subtitle-extractslator/references/commands.md`
-- `.github/skills/subtitle-extractslator/references/troubleshooting.md`
-- `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`
-- `.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json`
+- [Bootstrap and supporting modules](../.github/skills/subtitle-extractslator/assets/bootstrap/)
+- [Runtime references](../.github/skills/subtitle-extractslator/references/)
+- [Lua template](../.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.lua.json) and [contract](../.github/skills/subtitle-extractslator/assets/so-workflow/contract.lua.json)
+- [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) for the public NuGet package `Techne.Loom.Runtime.Rust.<rid>` `0.5.16-beta`
 
-SO uses the separately acquired released Loom `Techne.Loom.Runtime.<rid>` version `0.5.13`, not the subtitle CLI package. Follow the [Loom released package index](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md) and run the locked apphost's `--guide`. Per-run plans and audit outputs stay outside the skill folder.
-
-New Linux x64 sessions can explicitly select the [Rust beta profile](../.github/skills/subtitle-extractslator/references/rust-beta.md) for Loom SO 0.5.16-beta. It uses a separate offline CI package, Lua template and lock. Keep existing sessions on their original apphost and version. The separate subtitle CLI used for this profile is 0.2.6.
+The [Loom beta index](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md) and [Rust setup and handoff](../.github/skills/subtitle-extractslator/references/rust-beta.md) describe the host. Preserve the [historical .NET lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.released.json) and legacy template. Continue existing sessions with their original apphost and files.
 
 No README is placed inside the skill folder.
 
@@ -33,8 +31,8 @@ Binary-free rule:
 2. Do not publish a skill ZIP. Install the skill source from the repository:
    - Stable: `npx skills add waynebaby/SubtitleExtractslator --skill subtitle-extractslator`
    - Beta: install from the `development` branch of this repository.
-3. Before skill work, run `assets/bootstrap/restore_runtime.py --channel <metadata.channel>` with Python 3. It resolves and restores the host RID package from NuGet.
-4. If NuGet is unavailable, use the exact RID `.nupkg` and `.sha512` fallback assets from the selected channel release.
+3. From the installed skill root run `node assets/bootstrap/restore_runtime.cjs` with Node.js 20+ and NuGet HTTPS access. The default subtitle CLI version comes from `SKILL.md`. `--update` explicitly requests a newer CLI. Loom stays locked independently.
+4. The bootstrap verifies the exact NuGet archives against catalog SHA-512. Read `loom`, `cli`, `loom_version`, `cli_version` and `rid` from its JSON. Run both absolute executables with `--guide` before starting. On failure see [recovery steps](../.github/skills/subtitle-extractslator/references/binary-missing.md).
 
 The runtime package IDs follow `SubtitleExtractslator.Cli.<rid>` and are published at one shared version per channel release set. Supported RIDs are:
 
@@ -54,7 +52,7 @@ Both publish jobs request `id-token: write`. GitHub Release fallback assets rema
 Package indexes:
 
    - `https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.md`
-   - `https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.md`
+   - `https://github.com/waynebaby/SubtitleExtractslator/blob/development/packages.beta.md`
 
 ## Build Locally (Contributor Path)
 
@@ -97,5 +95,5 @@ pwsh -NoProfile -File ./scripts/pack-rid-runtime.ps1 -Rid linux-arm64 -PackageVe
 1. `SKILL.md` exists with valid YAML frontmatter.
 2. Skill folder name is kebab-case.
 3. No skill ZIP or `subtitle-extractslator/assets/bin/` is published.
-4. `assets/so-workflow/subtitle-extractslator--so-template.json` exists and is the released workflow.
-5. The bootstrap resolves the selected channel's package for the current RID before invoking the CLI.
+4. The main lock, Lua template and contract agree on the new runtime. The old .NET files remain available.
+5. Verify both package identities and read the matching guides. Use `loom skill start` with the absolute skill root and a new external instance. Verify real result handoffs and `loom skill resume` before stating compatibility.

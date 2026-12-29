@@ -4,7 +4,7 @@
 
 SubtitleExtractslator 是一个以 skill 为主体的字幕翻译项目。
 
-这个仓库的核心交付物是 skill 包（提示词、策略、运行资产与使用约定）。CLI 与 MCP 服务端是 skill 的运行时实现层，用于在本地脚本和 agent 环境中稳定执行该 skill。
+Beta 版由 Loom Rust 推进工作流，独立的 SubtitleExtractslator NativeAOT 程序通过 CLI 或 MCP 执行字幕操作。
 
 仓库中的运行形态：
 
@@ -15,61 +15,50 @@ SubtitleExtractslator 是一个以 skill 为主体的字幕翻译项目。
 
 ## 下载
 
-从 GitHub 仓库安装 skill 源码：
+从 `development` 分支安装 beta 版技能。稳定版安装方式见[稳定版包索引](packages.released.zh-CN.md)。技能目录只含源文件，无需下载 ZIP。
 
 ```bash
-npx skills add waynebaby/SubtitleExtractslator --skill subtitle-extractslator
+git clone --branch development https://github.com/waynebaby/SubtitleExtractslator.git
+npx skills add ./SubtitleExtractslator/.github/skills/subtitle-extractslator
 ```
 
-CLI 运行时以每 RID 独立的 NativeAOT NuGet 包发布。Stable 和 Beta Release 均不发布 skill ZIP。执行 CLI/MCP 或字幕操作前，skill bootstrap 会检查当前通道最新包，并按需恢复本机 RID 包。
-
-包索引：
-
-- 稳定通道: [packages.released.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.md)
-- 稳定通道中文: [packages.released.zh-CN.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.zh-CN.md)
-- Beta 通道: [packages.beta.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.md)
-- Beta 通道中文: [packages.beta.zh-CN.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.zh-CN.md)
-
-Bootstrap 示例（从已安装的 skill 目录运行）：
+在已安装的技能目录中运行以下命令。需要 Node.js 20+ 和访问 NuGet 的 HTTPS 网络。
 
 ```bash
-python3 assets/bootstrap/restore_runtime.py --channel stable
+node assets/bootstrap/restore_runtime.cjs
 ```
 
-Bootstrap 会输出绝对 native executable 路径；使用该路径运行 guide：
-
-```bash
-<absolute-path>/SubtitleExtractslator.Cli --guide
-```
-
-Native CLI 不需要 .NET Runtime。Bootstrap 需要 Python 3 和 NuGet HTTPS 访问；处理媒体时仍需 FFmpeg。包索引列出全部 RID 包 ID 和精确版本回退资产。
+引导程序返回的 JSON 包含两个可执行文件的绝对路径 `loom`、`cli` 及 `loom_version`、`cli_version` 和 `rid`。字幕包 `SubtitleExtractslator.Cli.<rid>` 使用 [SKILL.md](.github/skills/subtitle-extractslator/SKILL.md) 元数据指定的版本。需要主动查询更新时才添加 `--update`。软件包依据 NuGet 目录中的 SHA-512 校验。原生字幕程序无需安装 .NET 运行时，处理媒体仍需 FFmpeg。
 
 <!-- release-links:start -->
 - 稳定通道包索引：[packages.released.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.md)
 - 稳定通道中文包索引：[packages.released.zh-CN.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.zh-CN.md)
-- Beta 通道包索引：[packages.beta.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.md)
-- Beta 通道中文包索引：[packages.beta.zh-CN.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.zh-CN.md)
-- 各 RID 回退 `.nupkg` 和 SHA-512 sidecar 由上述包索引页维护。
+- Beta 通道包索引：[packages.beta.md](https://github.com/waynebaby/SubtitleExtractslator/blob/development/packages.beta.md)
+- Beta 通道中文包索引：[packages.beta.zh-CN.md](https://github.com/waynebaby/SubtitleExtractslator/blob/development/packages.beta.zh-CN.md)
 <!-- release-links:end -->
 
-## 先走 Guide-First 入口
+## 使用 Loom Rust 启动工作流
 
-如果你要在 agent 中运行此 skill，请从仓库安装 skill，并以 bootstrap 恢复出的 NativeAOT 可执行文件作为 CLI/MCP 命令入口。
+新建 beta 会话时，[SO 主锁](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) 从 [Loom beta 包索引](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md) 选择 `Techne.Loom.Runtime.Rust.<rid>` `0.5.16-beta`。该版本与字幕 CLI 独立，支持 Windows、macOS、Linux（glibc 和 musl）的 x64 和 arm64，共八个 RID。
 
-1. 从仓库安装 skill 源码。
-2. 在 CLI/MCP 或字幕操作前运行 `assets/bootstrap/restore_runtime.py --channel <metadata.channel>`。
-3. 使用 bootstrap 输出的绝对可执行文件路径运行 `--guide`。
-4. NuGet 不可用时，使用所选通道回退 Release 中对应 RID/版本的 `.nupkg` 和 `.sha512` 资产。
+先用返回的绝对路径分别运行 `--guide`，阅读与版本匹配的指南。以 CLI 模式将单个 SRT 翻译成中文为例，在技能目录外的输出目录中创建 `context.json`，内容为 `{"request_kind":"single","mode":"cli","target_language":"zh"}`。将命令中的程序和路径换成实际绝对路径，使用新的工作流文件名与操作 ID。
 
-说明：
+```bash
+loom --guide
+SubtitleExtractslator.Cli --guide
+loom skill start --skill-root /absolute/skill/subtitle-extractslator --workflow-file /absolute/out/subtitle-extractslator--new.json --context-file /absolute/out/context.json --operation-id start-001
+```
 
-- 仓库继续保留 `.github/skills/subtitle-extractslator/` 作为 skill 路由与策略层。
-- `.github/skills/subtitle-extractslator/` skill 包本身不携带 `assets/bin/`，保持 binary-free。
-- `SubtitleExtractslator.Cli/` 是运行时源码；每 RID NativeAOT NuGet 包提供 CLI + MCP 可执行文件。
-- 正式版 .NET 流程使用 `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`；每次运行的计划保存在 skill 目录外，不是 compile 的输入。
-- Loom SO 使用正式版 `0.5.13`，由 [so-package-lock.json](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) 锁定；按照 [Loom 正式版包索引](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md) 获取对应 RID 的 `Techne.Loom.Runtime.<rid>`。这与字幕 CLI 的运行时包不同。先运行 `loom --guide`，再使用 `loom skill compile`、`loom skill run` 和 `loom skill resume`（Windows 使用 `loom.exe`）；运行和审计文件放在 skill 目录外。
-- 新建 Linux x64 会话时，可显式选择 [Loom SO 0.5.16-beta 的 Rust 验证流程](.github/skills/subtitle-extractslator/references/rust-beta.md)，使用单独的 CI 离线包、Lua 模板和锁文件。已有会话继续使用原有的运行时和版本。
-- 构建与打包细节见 `docs/skill-installation-and-build.md`。
+遇到外部等待时，按[交接步骤](.github/skills/subtitle-extractslator/references/rust-beta.md#execution-and-handoff)提供真实证据和当前等待标识。每份新结果使用独立的操作 ID，始终恢复同一个工作流文件。
+
+```bash
+loom skill status --workflow-file /absolute/out/subtitle-extractslator--new.json
+loom skill resume --workflow-file /absolute/out/subtitle-extractslator--new.json --result-file /absolute/out/result.json --operation-id resume-001
+```
+
+- 工作流 MCP 使用 `loom skill mcp stdio`，字幕 MCP 使用 `SubtitleExtractslator.Cli --mode mcp`，派发任务前请[检查字幕服务器](.github/skills/subtitle-extractslator/references/mcp.md)。
+- 已有会话保留原主机、版本、绑定及外部工作流文件。[历史锁](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.released.json) 记录了 .NET 版 Loom 0.5.13。校验失败时按[恢复指南](.github/skills/subtitle-extractslator/references/binary-missing.md)处理，不自动切换平台或降级。
+- 维护时请参阅[安装与构建说明](docs/skill-installation-and-build.md)。
 
 ### 使用场景示例（短提示模板）
 
@@ -553,4 +542,4 @@ MCP 工具返回约定：
 pwsh -NoProfile -File ./scripts/pack-rid-runtime.ps1 -Rid linux-arm64 -PackageVersion 0.1.0 -OutputRoot artifacts
 ```
 
-Release workflow 会构建受支持 RID 矩阵、校验版本集完整性，并发布附带 SHA-512 sidecar 的 NuGet 包。`linux-arm` 当前不在 NativeAOT 包支持范围内。
+发布流程会核对所有受支持 RID 的字幕 CLI 版本。引导程序根据 NuGet 目录校验公开包。当前 NativeAOT 包不包含 32 位 `linux-arm`。

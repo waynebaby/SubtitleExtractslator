@@ -1,20 +1,16 @@
-# SO Guide (Local Pointer)
+# SO guide for Subtitle Extractslator
 
-This historical local lookup path is a pointer, not a version-matched runtime guide. Run the locked Loom apphost's `loom --guide` and read the returned guide.
+This historical lookup path points to the current instructions. For a new beta session, the [SO lock](../../../../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) selects the public `Techne.Loom.Runtime.Rust.<rid>` package at `0.5.16-beta` for all eight supported RIDs. The subtitle CLI has its own version.
 
-New Linux x64 sessions can explicitly select the [Rust beta profile](../../../../.github/skills/subtitle-extractslator/references/rust-beta.md) for Loom SO 0.5.16-beta. It uses a separate offline CI package, Lua template and lock. Keep existing sessions on their original apphost and version.
+From the skill root, run `node assets/bootstrap/restore_runtime.cjs` with Node.js 20+. Use the returned absolute `loom` path below. First read the guide returned by `--guide`. Prepare the external output directory and context file as described in [Rust setup and handoff](../../../../.github/skills/subtitle-extractslator/references/rust-beta.md).
 
-Released references:
-- packages index: https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md
-- guide (en): https://github.com/waynebaby/Techne-Loom/blob/main/docs/en/guides/so-guide.md
-- guide (zh-CN): https://github.com/waynebaby/Techne-Loom/blob/main/docs/zh-cn/guides/so-guide.md
+```bash
+loom --guide
+loom skill start --skill-root /absolute/skill/subtitle-extractslator --workflow-file /absolute/out/subtitle-extractslator--new.json --context-file /absolute/out/context.json --operation-id start-001
+```
 
-Current runtime lock:
-- package: Techne.Loom.Runtime.<rid>
-- channel: released
-- resolved version: 0.5.13
-- lock file: .github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json
+Use `loom skill resume` on the same external file. Keep existing sessions on their original host, binding and version. The [historical lock](../../../../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.released.json) records .NET 0.5.13.
 
-Execution authority reminder:
-- Official skill runs are only `loom skill run` and `loom skill resume` (`loom.exe` on Windows).
-- Direct CLI and direct MCP are runtime primitives only, not official skill execution history.
+- [Loom beta packages](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md)
+- [Upstream Rust guide](https://github.com/waynebaby/Techne-Loom/blob/development/docs/en/guides/rust-native-runtime-guide.md)
+- [中文](../../../zh-cn/reference/products/so-guide.md)

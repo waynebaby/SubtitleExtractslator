@@ -2,13 +2,13 @@
 
 ## 1. Scope
 
-SubtitleExtractslator is a skill-first repository with a runtime implementation in .NET.
+Loom Rust runs the beta skill workflow. A separate .NET NativeAOT executable handles subtitle CLI and MCP operations.
 
 - Skill package: `subtitle-extractslator/`
 - Runtime implementation: `SubtitleExtractslator.Cli/`
 - Tests: `SubtitleExtractslator.Tests/`
 
-The skill package is binary-free. Runtime acquisition is external and starts from this repository's package index pages.
+The skill package is binary-free. The [bootstrap](../.github/skills/subtitle-extractslator/assets/bootstrap/restore_runtime.cjs) restores the two executables outside the skill using independent versions.
 
 The current solution (`SubtitleExtractslator.sln`) contains two projects:
 
@@ -216,9 +216,7 @@ Guard strategy:
 
 ## 8. Runtime dependency bootstrap
 
-The portable CLI host targets `net9.0`.
-
-If the `dotnet` host is missing, execution-only scenarios should install the smallest matching `.NET 9 Runtime` first. Do not require the full SDK unless build or package-authoring commands are actually needed.
+The contributor build targets the .NET SDK specified by the project. Installed NativeAOT executables need no .NET runtime. Run `node assets/bootstrap/restore_runtime.cjs` from the skill root with Node.js 20+ and NuGet access. Check both guides using the absolute executable paths in `loom` and `cli`. See [installation and build](./skill-installation-and-build.md).
 
 `FfmpegBootstrap` resolves FFmpeg binaries in this order:
 
@@ -251,9 +249,9 @@ Design points:
 3. Each queued item re-enters the same single-item subtitle pipeline used by direct translate execution; queue orchestration only wraps selection, progress, cooldown, and resume.
 4. One-file failure is recorded and should not terminate the whole queue.
 5. Completion target is queue exhaustion (or only hard blockers remain) rather than per-batch manual continuation.
-6. Optional subagents are execution adapters only; they must not introduce a separate subtitle business path from the shared single-item flow.
+6. If platform supports subagents, use the supervisor/worker contract for bounded batches. Hosts without subagent support use the same contract in a single-agent loop.
 
-Contract source:
+### Contract sources
 
 1. runtime-facing contract files live under `.github/skills/subtitle-extractslator/references/`
 2. maintainers should keep architecture docs and skill contract docs aligned when this design changes
@@ -261,6 +259,6 @@ Contract source:
 ## 11. SO Template Ownership
 
 1. The per-run plan is supporting maintainer context outside the skill folder, not a compile input.
-2. `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json` is the released .NET deterministic execution authority after SO enhancement.
-   For the [Rust beta](../.github/skills/subtitle-extractslator/references/rust-beta.md), use the separately locked Lua template and contract.
-3. Compile and run/resume audit evidence should be emitted to an external audit root outside the skill folder.
+2. The [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.16-beta`. New beta sessions use `subtitle-extractslator--so-template.lua.json` and `contract.lua.json`. See [Rust setup and handoff](../.github/skills/subtitle-extractslator/references/rust-beta.md).
+3. Existing sessions retain their original binding, version and apphost. The preserved .NET template and `so-package-lock.released.json` contain historical information.
+4. Keep plans, workflow instances, results and compile/run/resume audits outside the skill folder.

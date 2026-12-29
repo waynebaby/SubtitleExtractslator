@@ -1,91 +1,282 @@
+"""Exercise the installed Node bootstrap with in-memory NuGet fixtures, never public I/O."""
 import base64
 import hashlib
 import io
 import json
-import sys
+import shutil
+import subprocess
 import tempfile
-from pathlib import Path
 import unittest
 import zipfile
-from unittest.mock import patch
+from pathlib import Path
 
-sys.path.insert(
-    0,
-    str(Path(__file__).resolve().parents[1] / ".github" / "skills" / "subtitle-extractslator" / "assets" / "bootstrap"),
-)
-import restore_runtime
+
+SKILL = Path(__file__).resolve().parents[1] / ".github/skills/subtitle-extractslator"
+BOOTSTRAP = SKILL / "assets/bootstrap"
+NODE = shutil.which("node")
+API = "https://api.nuget.org/"
+FLAT = API + "v3-flatcontainer/"
+LOOM = "0.5.16-beta"
+CLI = "0.2.7-beta"
+MOCK = """
+const fs = require('node:fs');
+const fixtures = JSON.parse(fs.readFileSync('fixtures.json'));
+global.fetch = async (url, options) => {
+  fs.appendFileSync('requests.log', url + '\\n');
+  if (options.redirect !== 'error') throw Error('Redirects are not permitted');
+  const item = fixtures[url];
+  if (!item) throw Error('Unexpected request: ' + url);
+  if (typeof item === 'number') return new Response('', {status: item});
+  const data = typeof item === 'string' ? Buffer.from(item, 'base64') : JSON.stringify(item);
+  return new Response(data, {status: 200});
+};
+"""
+
+
+def node_eval(expression):
+    command = "const { detectRid, latest } = require('./restore_runtime.cjs'); console.log(JSON.stringify(" + expression + "))"
+    return json.loads(subprocess.check_output([NODE, "-e", command], cwd=BOOTSTRAP, text=True))
+
+
+def encoded(data):
+    return base64.b64encode(data).decode("ascii")
+
+
+class SelectionTests(unittest.TestCase):
+    def test_all_host_rids_and_windows_arm64_under_x64_emulation(self):
+        hosts = [
+            ("win32", "AMD64", {}, None), ("win32", "AMD64", {"PROCESSOR_ARCHITEW6432": "ARM64"}, None),
+            ("linux", "x86_64", {}, "glibc"), ("linux", "aarch64", {}, "glibc"),
+            ("linux", "x64", {}, "musl"), ("linux", "arm64", {}, "musl"),
+            ("darwin", "x86_64", {}, None), ("darwin", "arm64", {}, None),
+        ]
+        self.assertEqual(node_eval(json.dumps(hosts) + ".map(args => detectRid(...args))"),
+                         ["win-x64", "win-arm64", "linux-x64", "linux-arm64",
+                          "linux-musl-x64", "linux-musl-arm64", "osx-x64", "osx-arm64"])
+
+    def test_rejects_unsupported_rids(self):
+        for os_name, arch in (("linux", "armv7l"), ("win32", "x86"), ("darwin", "ppc"), ("freebsd", "x64")):
+            with self.subTest(os_name=os_name, arch=arch):
+                value = f"detectRid('{os_name}', '{arch}', {{}})"
+                self.assertTrue(node_eval("(() => {try {" + value + ";return false} catch {return true}})()"))
+
+    def test_exact_numeric_order_and_channel_filter(self):
+        versions = ["1.2.9-beta", "1.2.10-beta", "1.2.11-rc", "1.2.11-alpha", "1.3.1", "1.3.0"]
+        self.assertEqual(node_eval(f"latest({json.dumps(versions)}, 'beta')"), "1.2.10-beta")
+        self.assertEqual(node_eval(f"latest({json.dumps(versions)}, 'stable')"), "1.3.1")
 
 
 class RuntimeResolutionTests(unittest.TestCase):
-    def test_detects_windows_arm64_under_x64_emulation(self):
-        rid = restore_runtime.detect_rid(
-            "Windows",
-            "AMD64",
-            {"PROCESSOR_ARCHITECTURE": "AMD64", "PROCESSOR_ARCHITEW6432": "ARM64"},
-        )
-        self.assertEqual("win-arm64", rid)
+    @classmethod
+    def setUpClass(cls):
+        cls.rid = node_eval("detectRid()")
+        cls.loom_id = "Techne.Loom.Runtime.Rust." + cls.rid
+        cls.cli_id = "SubtitleExtractslator.Cli." + cls.rid
+        cls.index = FLAT + cls.cli_id.lower() + "/index.json"
 
-    def test_detects_linux_musl_arm64(self):
-        self.assertEqual("linux-musl-arm64", restore_runtime.detect_rid("Linux", "aarch64", {}, "musl"))
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix="subtitle pair ")
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        self.skill = self.root / "skill"
+        self.cache = self.root / "cache"
+        self.script = self.skill / "assets/bootstrap/restore_runtime.cjs"
+        self.lock = self.skill / "assets/so-workflow/so-package-lock.json"
+        shutil.copytree(BOOTSTRAP, self.script.parent)
+        self.lock.parent.mkdir()
+        self.write_metadata("beta", CLI)
+        (self.root / "mock.cjs").write_text(MOCK, encoding="utf-8")
+        self.fixtures = {}
+        self.loom = self.package(self.loom_id, LOOM)
+        self.cli = self.package(self.cli_id, CLI)
 
-    def test_detects_macos_x64(self):
-        self.assertEqual("osx-x64", restore_runtime.detect_rid("Darwin", "x86_64", {}))
+    def write_metadata(self, channel, version):
+        source = f"---\nname: subtitle-extractslator\nmetadata:\n  version: {version}\n  channel: {channel}\n---\n"
+        (self.skill / "SKILL.md").write_text(source, encoding="utf-8")
 
-    def test_rejects_32_bit_linux_arm(self):
-        with self.assertRaises(RuntimeError):
-            restore_runtime.detect_rid("Linux", "armv7l", {}, "glibc")
+    def package(self, name, version, *, defect=None):
+        key = name.lower()
+        target = f"{key}/{version}"
+        package = FLAT + target + f"/{key}.{version}.nupkg"
+        leaf = API + "v3/registration5-gz-semver2/" + target + ".json"
+        catalog = API + "v3/catalog0/data/" + target + ".json"
+        loom = name == self.loom_id
+        executable = ("loom" if loom else "SubtitleExtractslator.Cli") + (".exe" if self.rid.startswith("win-") else "")
+        prefix = "tools/" + ("wrong" if defect == "rid" else self.rid) + "/"
+        output = io.BytesIO()
+        with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
+            if defect != "signature":
+                archive.writestr(".signature.p7s", b"fixture")
+            identity = "Wrong.Package" if defect == "id" else name
+            value = "0.0.0" if defect == "version" else version
+            archive.writestr(name + ".nuspec", f"<package><metadata><id>{identity}</id><version>{value}</version></metadata></package>")
+            archive.writestr(prefix + executable, "native " + version)
+            if loom:
+                runtime = dict(implementation="dotnet" if defect == "implementation" else "rust", package_id=name,
+                               version=version, rid=self.rid, entrypoint=executable, guide_path="loom-guide.md")
+                archive.writestr(prefix + "runtime.json", json.dumps(runtime))
+                if defect != "guide":
+                    archive.writestr(prefix + "docs/en/loom-guide.md", "user guide")
+            if defect in ("../outside", "C:/drive", r"..\escape", "CON.txt"):
+                archive.writestr(prefix + defect, "unsafe")
+            if defect == "symlink":
+                link = zipfile.ZipInfo(prefix + "redirect")
+                link.create_system = 3
+                link.external_attr = 0o120777 << 16
+                archive.writestr(link, "outside")
+        raw = output.getvalue()
+        digest = encoded(hashlib.sha512(raw).digest())
+        self.fixtures[package] = encoded(raw)
+        self.fixtures[leaf] = dict(listed=True, catalogEntry=catalog)
+        self.fixtures[catalog] = dict(id=name, version=version, listed=True, packageHashAlgorithm="SHA512",
+                                      packageHash=digest, packageSize=len(raw))
+        if loom:
+            pin = dict(package_id=name, sha512=digest, size_bytes=len(raw))
+            lock = dict(package_id="Techne.Loom.Runtime.Rust.<rid>", channel="beta", resolved_version=version,
+                        runtime_restore=dict(source="nuget", packages={self.rid: pin}))
+            self.lock.write_text(json.dumps(lock), encoding="utf-8")
+        return package, leaf, catalog
 
-    def test_selects_latest_stable_and_beta_versions(self):
-        versions = ["1.2.0", "1.3.0-beta", "1.3.0", "1.3.1-alpha.1", "1.2.10-beta"]
-        self.assertEqual("1.3.0", restore_runtime.select_latest_version(versions, "stable"))
-        self.assertEqual("1.3.0-beta", restore_runtime.select_latest_version(versions, "beta"))
+    def invoke(self, *args, failure=None, cache=None):
+        (self.root / "fixtures.json").write_text(json.dumps(self.fixtures), encoding="utf-8")
+        log = self.root / "requests.log"
+        log.write_text("", encoding="utf-8")
+        result = subprocess.run([NODE, "--require", self.root / "mock.cjs", self.script,
+                                 "--cache-root", cache or self.cache, *args], cwd=self.root,
+                                capture_output=True, text=True, timeout=20)
+        self.calls = log.read_text(encoding="utf-8").splitlines()
+        self.warnings = result.stderr
+        self.assertFalse(list(self.cache.rglob("*.lock")))
+        self.assertFalse(list(self.cache.rglob("*.stage-*")))
+        if failure:
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            self.assertIn(failure, result.stderr)
+            self.assertEqual(result.stdout, "")
+            return None
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = json.loads(result.stdout)
+        self.assertEqual(set(data), {"loom", "cli", "loom_version", "cli_version", "rid"})
+        self.assertEqual((data["rid"], data["loom_version"]), (self.rid, LOOM))
+        for key in ("loom", "cli"):
+            path = Path(data[key])
+            self.assertTrue(path.is_absolute() and path.is_file() and path.is_relative_to(self.cache))
+            self.assertEqual(path.read_text(), "native " + data[key + "_version"])
+        return data
 
-    def test_beta_version_selection_uses_numeric_order_and_rejects_other_suffixes(self):
-        versions = ["1.2.9-beta", "1.2.10-beta", "1.2.11-alpha", "1.2.12-rc.1"]
-        self.assertEqual("1.2.10-beta", restore_runtime.select_latest_version(versions, "beta"))
+    def test_direct_pair_then_cache_hit_without_index_or_sidecars(self):
+        result = self.invoke()
+        self.assertCountEqual(self.calls[:2], [self.loom[0], self.cli[0]])
+        self.assertCountEqual(self.calls, [*self.loom, *self.cli])
+        self.assertEqual(result, self.invoke("--channel", "beta"))
+        self.assertCountEqual(self.calls, [*self.loom[1:], *self.cli[1:]])
 
-    def test_reuses_a_valid_versioned_cache(self):
-        with tempfile.TemporaryDirectory() as temp_dir:
-            runtime_dir = Path(temp_dir)
-            executable = runtime_dir / "SubtitleExtractslator.Cli"
-            executable.write_bytes(b"native binary")
-            (runtime_dir / ".runtime-version").write_text("1.2.3\nchecksum\n", encoding="utf-8")
-            self.assertEqual(
-                executable,
-                restore_runtime._cached_executable(runtime_dir, executable.name, "1.2.3"),
-            )
+    def test_update_restores_known_pair_before_index_then_upgrades_or_reuses(self):
+        upgrade = self.package(self.cli_id, "0.2.10-beta")
+        self.fixtures[self.index] = dict(versions=["0.2.9-beta", "0.2.10-beta", "0.2.11", "1.0.0-alpha"])
+        result = self.invoke("--update")
+        cut = self.calls.index(self.index)
+        self.assertCountEqual(self.calls[:cut], [*self.loom, *self.cli])
+        self.assertEqual(self.calls[cut + 1:], list(upgrade))
+        self.assertEqual(result["cli_version"], "0.2.10-beta")
+        self.assertEqual(result, self.invoke("--update"))
+        self.assertFalse(any(url.endswith(".nupkg") for url in self.calls))
+        self.assertEqual(self.invoke()["cli_version"], CLI)
 
-    def test_downloads_verifies_extracts_and_reuses_runtime(self):
-        package_stream = io.BytesIO()
-        with zipfile.ZipFile(package_stream, "w") as package:
-            package.writestr("tools/win-x64/SubtitleExtractslator.Cli.exe", b"native executable")
-        package_bytes = package_stream.getvalue()
-        package_id = "subtitleextractslator.cli.win-x64"
-        package_base = f"{restore_runtime.NUGET_FLAT_CONTAINER}/{package_id}"
-        package_url = f"{package_base}/1.2.3/{package_id}.1.2.3.nupkg"
-        checksum = base64.b64encode(hashlib.sha512(package_bytes).digest())
-        responses = {
-            f"{package_base}/index.json": json.dumps({"versions": ["1.2.3"]}).encode(),
-            f"{package_url}.sha512": checksum,
-            package_url: package_bytes,
-        }
-        cache_root = Path(tempfile.mkdtemp())
-        try:
-            with patch.object(restore_runtime, "_request_bytes", side_effect=lambda url: responses[url]) as request:
-                executable = restore_runtime.resolve_runtime("stable", "win-x64", cache_root)
-                self.assertEqual(b"native executable", executable.read_bytes())
-                self.assertEqual(3, request.call_count)
+    def test_lagging_or_equal_index_never_replaces_a_verified_direct_pin(self):
+        for version in ("0.1.99-beta", "0.2.6-beta", CLI):
+            with self.subTest(version=version):
+                self.fixtures[self.index] = dict(versions=[version, "0.3.0"])
+                self.assertEqual(self.invoke("--update")["cli_version"], CLI)
+                self.assertEqual(self.calls[-1], self.index)
+                self.assertEqual("index is behind" in self.warnings, version != CLI)
 
-            with patch.object(
-                restore_runtime,
-                "_request_bytes",
-                side_effect=lambda url: responses[url],
-            ) as request:
-                self.assertEqual(executable, restore_runtime.resolve_runtime("stable", "win-x64", cache_root))
-                self.assertEqual([f"{package_base}/index.json"], [call.args[0] for call in request.call_args_list])
-        finally:
-            import shutil
-            shutil.rmtree(cache_root)
+    def test_failed_discovery_or_missing_update_is_not_reported_as_success(self):
+        self.fixtures[self.index] = 404
+        self.invoke("--update", failure="HTTP 404")
+        self.fixtures[self.index] = dict(versions=["1.0.0", "1.1.0-rc"])
+        self.invoke("--update", failure="no beta version")
+        self.fixtures[self.index] = dict(versions=["0.2.9-beta"])
+        self.fixtures[self.package(self.cli_id, "0.2.9-beta")[0]] = 404
+        self.invoke("--update", failure="HTTP 404")
+        self.assertEqual(self.invoke()["cli_version"], CLI)
+
+    def test_stable_and_beta_caches_do_not_cross_channels(self):
+        stable = self.package(self.cli_id, "0.2.6")
+        self.fixtures[self.index] = dict(versions=["0.2.6", CLI, "0.2.8-alpha"])
+        beta = self.invoke()
+        release = self.invoke("--channel", "stable")
+        self.assertIn(stable[0], self.calls)
+        self.assertNotEqual(release["cli"], beta["cli"])
+        self.assertEqual(release["loom"], beta["loom"])
+        self.assertEqual(release["cli_version"], "0.2.6")
+        self.write_metadata("stable", "0.2.6")
+        self.assertEqual(self.invoke(), release)
+        self.assertNotIn(self.index, self.calls)
+        self.assertEqual(self.invoke("--channel", "stable"), release)
+        self.assertNotIn(self.index, self.calls)
+
+    def test_repairs_corrupt_executable_missing_guide_extra_file_and_bad_archive(self):
+        result = self.invoke()
+        loom, cli = Path(result["loom"]), Path(result["cli"])
+        guide = loom.parent / "docs/en/loom-guide.md"
+        guide.unlink()
+        cli.write_bytes(b"x" * cli.stat().st_size)
+        self.assertEqual(result, self.invoke())
+        self.assertEqual(guide.read_text(), "user guide")
+        self.assertFalse(any(url.endswith(".nupkg") for url in self.calls))
+        extra = loom.parent / "unexpected.dll"
+        extra.write_text("unexpected")
+        (cli.parent.parent / "package.nupkg").write_bytes(b"corrupt")
+        self.assertEqual(result, self.invoke())
+        self.assertFalse(extra.exists())
+        self.assertIn(self.cli[0], self.calls)
+        self.assertNotIn(self.loom[0], self.calls)
+
+    def test_rejects_bad_catalog_digest_identity_algorithm_and_size(self):
+        for field, bad in (("id", "Other"), ("version", "0.2.6"), ("packageHashAlgorithm", "SHA256"),
+                           ("packageHash", encoded(bytes(64))), ("packageHash", "invalid"),
+                           ("packageSize", 1), ("listed", False)):
+            with self.subTest(field=field, value=bad):
+                self.package(self.cli_id, CLI)
+                self.fixtures[self.cli[2]][field] = bad
+                self.invoke(failure="NuGet")
+
+    def test_loom_catalog_must_match_locked_hash_size_and_identity(self):
+        for field, wrong in (("package_id", "Wrong"), ("sha512", encoded(bytes(64))), ("size_bytes", 1)):
+            with self.subTest(field=field):
+                self.package(self.loom_id, LOOM)
+                lock = json.loads(self.lock.read_text())
+                lock["runtime_restore"]["packages"][self.rid][field] = wrong
+                self.lock.write_text(json.dumps(lock))
+                self.invoke(failure="lock")
+
+    def test_rejects_unsigned_wrong_manifest_version_rid_runtime_or_missing_guide(self):
+        for defect in ("signature", "id", "version", "rid", "implementation", "guide"):
+            with self.subTest(defect=defect):
+                self.package(self.loom_id, LOOM, defect=defect)
+                self.invoke(failure="Runtime restore failed")
+                self.assertFalse(list(self.cache.rglob("runtime.json")))
+
+    def test_rejects_unsafe_archive_entries_and_in_skill_cache(self):
+        self.invoke(cache=self.skill / "cache", failure="outside the installed skill")
+        self.assertFalse((self.skill / "cache").exists())
+        for defect in ("../outside", "C:/drive", r"..\escape", "CON.txt", "symlink"):
+            with self.subTest(defect=defect):
+                self.package(self.cli_id, CLI, defect=defect)
+                self.invoke(failure="ZIP")
+                self.assertFalse(list(self.root.rglob("outside")))
+
+    def test_missing_or_redirected_packages_never_fall_back_to_other_sources(self):
+        for url, status in ((self.cli[0], 404), (self.cli[1], 404), (self.cli[2], 404), (self.cli[0], 302)):
+            with self.subTest(url=url, status=status):
+                self.package(self.cli_id, CLI)
+                self.fixtures[url] = status
+                self.invoke(failure=f"HTTP {status}")
+                self.assertLessEqual(set(self.calls), set(self.loom + self.cli))
+        self.package(self.cli_id, CLI)
+        self.fixtures[self.cli[1]]["catalogEntry"] = "https://api.nuget.org.invalid/v3/catalog0/data/x"
+        self.invoke(failure="Untrusted NuGet")
+        self.assertNotIn(self.cli[2], self.calls)
 
 
 if __name__ == "__main__":

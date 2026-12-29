@@ -2,9 +2,7 @@
 
 Date: 2026-06-16
 
-Historical note: the versions, commands, and observations below describe the 0.2.77-era investigation, not the current runtime. The current lock is released Loom `0.5.13`; see [SKILL.md](../.github/skills/subtitle-extractslator/SKILL.md) and its lock file for current instructions.
-
-For current [Rust beta instructions](../.github/skills/subtitle-extractslator/references/rust-beta.md), use the separate candidate lock and its version-matched guide.
+**Historical investigation.** The versions, commands and observations below describe the 0.2.77 era. For new beta sessions use [SKILL.md](../.github/skills/subtitle-extractslator/SKILL.md), its [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) for `Techne.Loom.Runtime.Rust.<rid>` `0.5.16-beta` and the current [Rust setup and handoff](../.github/skills/subtitle-extractslator/references/rust-beta.md). Do not apply the old authoring workarounds to live workflows.
 
 ## Why this note exists
 

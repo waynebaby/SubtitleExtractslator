@@ -38,78 +38,40 @@ dotnet run --project SubtitleExtractslator.Cli -- --mode mcp
 dotnet run --project SubtitleExtractslator.Cli -- --mode mcp
 ```
 
-## 2. CLI NativeAOT runtime package
+## 2. Running and validating SO
 
-Build one RID-specific NativeAOT NuGet package:
+### New beta sessions
 
-```powershell
-./scripts/pack-rid-runtime.ps1 -Rid win-x64 -PackageVersion 0.1.0 -OutputRoot artifacts
-```
+The [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.16-beta` from the [Loom beta index](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md). The independently versioned NativeAOT subtitle executable performs individual operations.
 
-```bash
-pwsh ./scripts/pack-rid-runtime.ps1 -Rid linux-arm64 -PackageVersion 0.1.0 -OutputRoot artifacts
-```
-
-## 3. SO Workflow Compilation and Validation
-
-**Note**: SO uses the released Loom `Techne.Loom.Runtime.<rid>` version `0.5.13`, pinned in `.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json`. Acquire the exact host-RID package using the [Loom released package index](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md). This is separate from the subtitle CLI runtime.
-
-New Linux x64 sessions can explicitly select the [Rust beta profile](../.github/skills/subtitle-extractslator/references/rust-beta.md) for Loom SO 0.5.16-beta. It uses a separate offline CI package, Lua template and lock. Keep existing sessions on their original apphost and version.
-
-Run the extracted `loom --guide` (`loom.exe --guide` on Windows) first and read its version-matched guide. In the examples below, `<loom>` is the absolute apphost path and `<external-workflow-copy>.json` is a copy of the checked-in template outside the skill folder.
-
-### Compile Workflow
-
-Validate the existing workflow template and generate audit artifacts (Mermaid, HTML, workflow JSON backup, analysis):
+1. From the installed skill root, run `node assets/bootstrap/restore_runtime.cjs` using Node.js 20+. Read the JSON paths `loom` and `cli`, the two versions and `rid`. Run each executable's `--guide`. Read the version-matched guide and check `loom --version` for `implementation` equal to `rust`.
+2. Use the exact executable paths in the examples. Prepare a fresh external directory and a context file, for example `{"request_kind":"single","mode":"cli","target_language":"zh"}` for a single Chinese translation. Select the real input during normalization.
 
 ```bash
-<loom> skill compile --workflow-file <external-workflow-copy>.json --audit-output <external-audit-root>
+loom --guide
+loom skill start --skill-root /absolute/skill/subtitle-extractslator --workflow-file /absolute/out/subtitle-extractslator--new.json --context-file /absolute/out/context.json --operation-id start-001
 ```
 
-**Output**:
-
-- `*.mermaid.md` — Mermaid flowchart visualization
-- `*.html` — Interactive HTML diagram
-- `workflow.json` — Workflow JSON backup snapshot
-- `workflow.analysis.json` — Machine-readable workflow analysis report
-
-### Inspect Workflow Structure
-
-Inspect workflow metadata:
+3. Follow [the handoff contract](../.github/skills/subtitle-extractslator/references/rust-beta.md#execution-and-handoff). Keep the persisted workflow, binding, run ID and host version unchanged. Provide a new operation ID for each new result.
 
 ```bash
-<loom> skill inspect-workflow --workflow-file <external-workflow-copy>.json
+loom skill status --workflow-file /absolute/out/subtitle-extractslator--new.json
+loom skill resume --workflow-file /absolute/out/subtitle-extractslator--new.json --result-file /absolute/out/result.json --operation-id resume-001
 ```
 
-### Execution
+### Maintenance and inspection
 
-Run workflow deterministically:
+Use the locked builder and [Lua template](../.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.lua.json) with its `contract.lua.json` binding. Validate a separate external copy with the owning skill root resolved. Never compile over a waiting instance.
 
 ```bash
-<loom> skill run --workflow-file <runtime-workflow-copy>.json --audit-output <external-audit-root>
+loom skill compile --workflow-file /absolute/out/subtitle-extractslator--check.json --audit-output /absolute/out/audit
+loom skill inspect-workflow --workflow-file /absolute/out/subtitle-extractslator--check.json
+loom skill inspect-events --workflow-file /absolute/out/subtitle-extractslator--new.json
 ```
 
-Resume from weave-out:
+Inspect the analysis, diagrams, workflow snapshot and events. `loom skill run` is available for an explicitly prepared fresh instance. A successful `compile` alone provides no execution history. On failure consult the [recovery guide](../.github/skills/subtitle-extractslator/references/binary-missing.md) and [SO guide](so-enhancement-guide.md). Do not substitute a different host on error.
 
-```bash
-<loom> skill resume --workflow-file <runtime-workflow-copy>.json --result-file <external-result>.json
-```
-
-### Event Inspection
-
-View execution event log:
-
-```bash
-<loom> skill inspect-events --workflow-file <runtime-workflow-copy>.json
-```
-
-### Troubleshooting
-
-If the SO runtime is missing, follow the released package index's NuGet-first acquisition and verification instructions for the locked version and host RID. GitHub fallback requires explicit human approval.
-
-For detailed SO diagnostics, see [SO Enhancement Guide](so-enhancement-guide.md).
-
-## 4. CLI NativeAOT runtime package
+## 3. CLI NativeAOT runtime package
 
 Build one RID-specific package. Release workflows call this helper from a native platform runner for each supported RID:
 
@@ -130,25 +92,15 @@ Skill packaging rule:
 
 1. `subtitle-extractslator/` is source-only and binary-free.
 2. Final skill package must not contain `subtitle-extractslator/assets/bin/`.
-3. Runtime acquisition starts from this repository's `packages.released.md` or `packages.beta.md` absolute URLs.
+3. The [beta](../packages.beta.md) and [stable](../packages.released.md) indexes describe the subtitle CLI package set. Restore through NuGet and verify the catalog SHA-512.
 
-CI release workflow:
+The [beta workflow](../.github/workflows/release-nuget-beta.yml) and [stable workflow](../.github/workflows/release-nuget-stable.yml) test and package the supported RIDs, publish one CLI version per set, then refresh the selected channel's package pages and skill metadata. A CLI release does not change the Loom lock.
 
-- `.github/workflows/release-skill.yml`
-
-Release workflow covers:
-
-1. restore/build/test
-2. version bump selection
-3. package-index-link updates in README files
-4. source-only skill packaging
-5. release asset publication
-
-## 3. Runtime configuration matrix
+## 4. Runtime configuration matrix
 
 The following variables are read by the runtime implementation.
 
-## 3.1 Logging and workflow controls
+### Logging and workflow controls
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -160,7 +112,7 @@ The following variables are read by the runtime implementation.
 | `SUBTITLEEXTRACTSLATOR_TEMPDIR` | OS temp + `SubtitleExtractslator` | Overrides temp root for snapshots/intermediate files. |
 | `SUBTITLEEXTRACTSLATOR_DUMP_PROMPT` | off | Enables extra prompt dump behavior for diagnostics/testing paths. |
 
-## 3.2 LLM provider configuration
+### LLM provider configuration
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -178,7 +130,7 @@ The following variables are read by the runtime implementation.
 | `LLM_REASONING` | unset | Reasoning mode (`off/low/medium/high/on`) where supported. |
 | `LLM_RETRY_COUNT` | `3` | Translation retry count (`1..20`) if not overridden by command arg. |
 
-## 3.3 Bitmap OCR branch configuration
+### Bitmap OCR branch configuration
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -192,7 +144,7 @@ Notes:
 1. OCR ignores global `LLM_REASONING` and applies internal fallback (`off -> low -> unset`).
 2. In MCP mode, bitmap OCR uses MCP sampling instead of HTTP endpoint calls.
 
-## 3.4 OpenSubtitles and FFmpeg
+### OpenSubtitles and FFmpeg
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -204,7 +156,7 @@ Runtime detection notes:
 1. On Windows, known FFmpeg lookup includes WinGet links under user profile directories.
 2. On Linux/macOS, known FFmpeg lookup uses common system bin directories.
 
-## 4. Runtime paths and persisted data
+## 5. Runtime paths and persisted data
 
 Important paths:
 
@@ -225,7 +177,7 @@ Important paths:
    - required files: `queue.txt`, `completed.txt`, `failed.txt`, `in-progress.txt`, `run-notes.md`
    - keep queue state centralized under temp root (do not place in media target folders)
 
-## 5. Test and verification strategy
+## 6. Test and verification strategy
 
 Current test entry point:
 
@@ -243,7 +195,7 @@ Optional real-LLM mode:
 
 - Set `SUBTITLEEXTRACTSLATOR_TEST_USE_REAL_LLM=1`
 
-## 6. Common maintenance tasks
+## 7. Common maintenance tasks
 
 1. Update command surface:
    - keep `AppOptions.HelpText`, CLI handlers, and skill reference docs aligned.
@@ -256,7 +208,7 @@ Optional real-LLM mode:
 5. Package updates:
    - stage CLI runtime outside the skill folder and verify the final skill package remains binary-free.
 
-## 7. Related documents
+## 8. Related documents
 
 1. [System Architecture](./system-architecture.md)
 2. [Implementation Map](./implementation-map.md)

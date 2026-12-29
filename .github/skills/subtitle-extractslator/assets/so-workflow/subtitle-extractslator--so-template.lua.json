@@ -1114,7 +1114,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -1143,7 +1143,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"normalized_request\", nil) ~= nil",
+        "source": "return (ctx:has(\"normalized_request\") and ctx:get(\"normalized_request\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -1159,7 +1159,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -1182,7 +1182,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"localpaths_memory\", nil) ~= nil",
+        "source": "return (ctx:has(\"localpaths_memory\") and ctx:get(\"localpaths_memory\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -1197,13 +1197,13 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return not (ctx:has(\"request_kind\") and ctx:get(\"request_kind\") ~= \"\")",
+        "source": "return ((not ctx:has(\"request_kind\") or ctx:get(\"request_kind\") == \"\")) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -1217,13 +1217,13 @@
       "priority": 95,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return (ctx:has(\"request_kind\") and ctx:get(\"request_kind\") ~= \"\") and not (ctx:has(\"mode\") and ctx:get(\"mode\") ~= \"\")",
+        "source": "return ((ctx:has(\"request_kind\") and ctx:get(\"request_kind\") ~= \"\") and (not ctx:has(\"mode\") or ctx:get(\"mode\") == \"\")) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -1237,13 +1237,13 @@
       "priority": 90,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return (ctx:has(\"request_kind\") and ctx:get(\"request_kind\") ~= \"\") and (ctx:has(\"mode\") and ctx:get(\"mode\") ~= \"\") and not (ctx:has(\"target_language\") and ctx:get(\"target_language\") ~= \"\")",
+        "source": "return ((ctx:has(\"request_kind\") and ctx:get(\"request_kind\") ~= \"\") and (ctx:has(\"mode\") and ctx:get(\"mode\") ~= \"\") and (not ctx:has(\"target_language\") or ctx:get(\"target_language\") == \"\")) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -1257,13 +1257,13 @@
       "priority": 80,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return (ctx:has(\"request_kind\") and ctx:get(\"request_kind\") ~= \"\") and (ctx:has(\"mode\") and ctx:get(\"mode\") ~= \"\") and (ctx:has(\"target_language\") and ctx:get(\"target_language\") ~= \"\")",
+        "source": "return ((ctx:has(\"request_kind\") and ctx:get(\"request_kind\") ~= \"\") and (ctx:has(\"mode\") and ctx:get(\"mode\") ~= \"\") and (ctx:has(\"target_language\") and ctx:get(\"target_language\") ~= \"\")) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -1278,7 +1278,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume",
@@ -1308,7 +1308,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"execution_profile\", nil) ~= nil",
+        "source": "return (ctx:has(\"execution_profile\") and ctx:get(\"execution_profile\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -1323,13 +1323,13 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"request_kind\", nil) == \"batch\"",
+        "source": "return (ctx:has(\"request_kind\") and ctx:get(\"request_kind\") == \"batch\") == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -1343,13 +1343,13 @@
       "priority": 90,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"request_kind\", nil) ~= \"batch\"",
+        "source": "return (not ctx:has(\"request_kind\") or ctx:get(\"request_kind\") ~= \"batch\") == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -1364,7 +1364,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -1389,7 +1389,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"batch_workspace\", nil) ~= nil",
+        "source": "return (ctx:has(\"batch_workspace\") and ctx:get(\"batch_workspace\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -1405,7 +1405,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -1428,7 +1428,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"queue_state\", nil) ~= nil",
+        "source": "return (ctx:has(\"queue_state\") and ctx:get(\"queue_state\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -1443,13 +1443,13 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"queue_empty\", false) == true",
+        "source": "return (ctx:has(\"queue_empty\") and ctx:get(\"queue_empty\") == true) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -1463,13 +1463,13 @@
       "priority": 90,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"queue_empty\", false) ~= true",
+        "source": "return (not ctx:has(\"queue_empty\") or ctx:get(\"queue_empty\") ~= true) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -1483,13 +1483,13 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"subagent_supported\", false) == true",
+        "source": "return (ctx:has(\"subagent_supported\") and ctx:get(\"subagent_supported\") == true) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -1503,13 +1503,13 @@
       "priority": 90,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"subagent_supported\", false) ~= true",
+        "source": "return (not ctx:has(\"subagent_supported\") or ctx:get(\"subagent_supported\") ~= true) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -1524,7 +1524,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -1547,7 +1547,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"worker_batch_result\", nil) ~= nil",
+        "source": "return (ctx:has(\"worker_batch_result\") and ctx:get(\"worker_batch_result\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -1563,7 +1563,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -1586,7 +1586,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"worker_batch_result\", nil) ~= nil",
+        "source": "return (ctx:has(\"worker_batch_result\") and ctx:get(\"worker_batch_result\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -1602,7 +1602,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -1629,7 +1629,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"batch_state_update\", nil) ~= nil",
+        "source": "return (ctx:has(\"batch_state_update\") and ctx:get(\"batch_state_update\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -1644,13 +1644,13 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"cooldown_required\", false) == true",
+        "source": "return (ctx:has(\"cooldown_required\") and ctx:get(\"cooldown_required\") == true) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -1664,13 +1664,13 @@
       "priority": 90,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"cooldown_required\", false) ~= true",
+        "source": "return (not ctx:has(\"cooldown_required\") or ctx:get(\"cooldown_required\") ~= true) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -1685,7 +1685,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume",
@@ -1708,7 +1708,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"resume_signal\", nil) ~= nil",
+        "source": "return (ctx:has(\"resume_signal\") and ctx:get(\"resume_signal\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -1724,7 +1724,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -1756,7 +1756,7 @@
       ],
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"run_summary_path\", nil) ~= nil",
+        "source": "return (ctx:has(\"run_summary_path\") and ctx:get(\"run_summary_path\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -1771,13 +1771,13 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"mode\", nil) == \"mcp\"",
+        "source": "return (ctx:has(\"mode\") and ctx:get(\"mode\") == \"mcp\") == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -1791,13 +1791,13 @@
       "priority": 90,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"mode\", nil) ~= \"mcp\"",
+        "source": "return (not ctx:has(\"mode\") or ctx:get(\"mode\") ~= \"mcp\") == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -1812,7 +1812,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -1837,7 +1837,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"mcp_preflight\", nil) ~= nil",
+        "source": "return (ctx:has(\"mcp_preflight\") and ctx:get(\"mcp_preflight\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -1852,13 +1852,13 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"mcp_configured\", false) == true",
+        "source": "return (ctx:has(\"mcp_configured\") and ctx:get(\"mcp_configured\") == true) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -1872,13 +1872,13 @@
       "priority": 90,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"mcp_configured\", false) ~= true",
+        "source": "return (not ctx:has(\"mcp_configured\") or ctx:get(\"mcp_configured\") ~= true) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -1893,7 +1893,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume",
@@ -1917,7 +1917,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"mcp_setup_permission\", nil) ~= nil",
+        "source": "return (ctx:has(\"mcp_setup_permission\") and ctx:get(\"mcp_setup_permission\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -1933,7 +1933,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -1956,7 +1956,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"mcp_setup_result\", nil) ~= nil",
+        "source": "return (ctx:has(\"mcp_setup_result\") and ctx:get(\"mcp_setup_result\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -1971,13 +1971,13 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"input_extension\", nil) == \".srt\"",
+        "source": "return (ctx:has(\"input_extension\") and ctx:get(\"input_extension\") == \".srt\") == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -1991,13 +1991,13 @@
       "priority": 90,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"input_extension\", nil) ~= \".srt\"",
+        "source": "return (not ctx:has(\"input_extension\") or ctx:get(\"input_extension\") ~= \".srt\") == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -2012,7 +2012,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -2037,7 +2037,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"ffmpeg_preflight\", nil) ~= nil",
+        "source": "return (ctx:has(\"ffmpeg_preflight\") and ctx:get(\"ffmpeg_preflight\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -2052,13 +2052,13 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"ffmpeg_ready\", false) == true",
+        "source": "return (ctx:has(\"ffmpeg_ready\") and ctx:get(\"ffmpeg_ready\") == true) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -2072,13 +2072,13 @@
       "priority": 90,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"ffmpeg_ready\", false) ~= true",
+        "source": "return (not ctx:has(\"ffmpeg_ready\") or ctx:get(\"ffmpeg_ready\") ~= true) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -2093,7 +2093,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume",
@@ -2117,7 +2117,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"ffmpeg_path_input\", nil) ~= nil",
+        "source": "return (ctx:has(\"ffmpeg_path_input\") and ctx:get(\"ffmpeg_path_input\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -2133,7 +2133,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -2156,7 +2156,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"ffmpeg_path_state\", nil) ~= nil",
+        "source": "return (ctx:has(\"ffmpeg_path_state\") and ctx:get(\"ffmpeg_path_state\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -2172,7 +2172,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -2197,7 +2197,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"probe_result\", nil) ~= nil",
+        "source": "return (ctx:has(\"probe_result\") and ctx:get(\"probe_result\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -2212,13 +2212,13 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"has_target_subtitle\", false) == true",
+        "source": "return (ctx:has(\"has_target_subtitle\") and ctx:get(\"has_target_subtitle\") == true) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -2232,13 +2232,13 @@
       "priority": 90,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"has_target_subtitle\", false) ~= true",
+        "source": "return (not ctx:has(\"has_target_subtitle\") or ctx:get(\"has_target_subtitle\") ~= true) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -2253,7 +2253,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -2278,7 +2278,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"opensubtitles_auth_state\", nil) ~= nil",
+        "source": "return (ctx:has(\"opensubtitles_auth_state\") and ctx:get(\"opensubtitles_auth_state\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -2293,13 +2293,13 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"opensubtitles_auth_ready\", false) == true",
+        "source": "return (ctx:has(\"opensubtitles_auth_ready\") and ctx:get(\"opensubtitles_auth_ready\") == true) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -2313,13 +2313,13 @@
       "priority": 90,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"opensubtitles_auth_ready\", false) ~= true",
+        "source": "return (not ctx:has(\"opensubtitles_auth_ready\") or ctx:get(\"opensubtitles_auth_ready\") ~= true) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -2334,7 +2334,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume",
@@ -2358,7 +2358,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"opensubtitles_auth_resume\", nil) ~= nil",
+        "source": "return (ctx:has(\"opensubtitles_auth_resume\") and ctx:get(\"opensubtitles_auth_resume\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -2374,7 +2374,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -2399,7 +2399,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"opensubtitles_search_result\", nil) ~= nil",
+        "source": "return (ctx:has(\"opensubtitles_search_result\") and ctx:get(\"opensubtitles_search_result\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -2414,13 +2414,13 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"opensubtitles_candidate_count\", 0) > 0",
+        "source": "return (ctx:has(\"opensubtitles_candidate_count\") and ctx:get(\"opensubtitles_candidate_count\") > 0) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -2434,13 +2434,13 @@
       "priority": 90,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"opensubtitles_candidate_count\", 0) == 0",
+        "source": "return (not ctx:has(\"opensubtitles_candidate_count\") or ctx:get(\"opensubtitles_candidate_count\") == 0) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -2455,7 +2455,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume",
@@ -2481,7 +2481,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"candidate_adoption\", nil) ~= nil",
+        "source": "return (ctx:has(\"candidate_adoption\") and ctx:get(\"candidate_adoption\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -2496,13 +2496,13 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"use_opensubtitles_candidate\", false) == true",
+        "source": "return (ctx:has(\"use_opensubtitles_candidate\") and ctx:get(\"use_opensubtitles_candidate\") == true) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -2516,13 +2516,13 @@
       "priority": 90,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"use_opensubtitles_candidate\", false) ~= true",
+        "source": "return (not ctx:has(\"use_opensubtitles_candidate\") or ctx:get(\"use_opensubtitles_candidate\") ~= true) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -2537,7 +2537,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -2562,7 +2562,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"selected_source_track\", nil) ~= nil",
+        "source": "return (ctx:has(\"selected_source_track\") and ctx:get(\"selected_source_track\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -2577,13 +2577,13 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"selected_source_is_bitmap\", false) == true",
+        "source": "return (ctx:has(\"selected_source_is_bitmap\") and ctx:get(\"selected_source_is_bitmap\") == true) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -2597,13 +2597,13 @@
       "priority": 90,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"selected_source_is_bitmap\", false) ~= true",
+        "source": "return (not ctx:has(\"selected_source_is_bitmap\") or ctx:get(\"selected_source_is_bitmap\") ~= true) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -2618,7 +2618,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -2641,7 +2641,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"bitmap_sup_artifact\", nil) ~= nil",
+        "source": "return (ctx:has(\"bitmap_sup_artifact\") and ctx:get(\"bitmap_sup_artifact\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -2657,7 +2657,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -2680,7 +2680,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"bitmap_frame_artifacts\", nil) ~= nil",
+        "source": "return (ctx:has(\"bitmap_frame_artifacts\") and ctx:get(\"bitmap_frame_artifacts\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -2696,7 +2696,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -2719,7 +2719,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"source_subtitle\", nil) ~= nil",
+        "source": "return (ctx:has(\"source_subtitle\") and ctx:get(\"source_subtitle\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -2734,13 +2734,13 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"mode\", nil) == \"mcp\"",
+        "source": "return (ctx:has(\"mode\") and ctx:get(\"mode\") == \"mcp\") == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -2754,13 +2754,13 @@
       "priority": 90,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"mode\", nil) ~= \"mcp\"",
+        "source": "return (not ctx:has(\"mode\") or ctx:get(\"mode\") ~= \"mcp\") == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -2775,7 +2775,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "mcpCall",
@@ -2802,7 +2802,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"downloaded_subtitle\", nil) ~= nil",
+        "source": "return (ctx:has(\"downloaded_subtitle\") and ctx:get(\"downloaded_subtitle\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -2818,7 +2818,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -2845,7 +2845,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"downloaded_subtitle\", nil) ~= nil",
+        "source": "return (ctx:has(\"downloaded_subtitle\") and ctx:get(\"downloaded_subtitle\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -2860,13 +2860,13 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"timing_check_required\", false) == true",
+        "source": "return (ctx:has(\"timing_check_required\") and ctx:get(\"timing_check_required\") == true) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -2880,13 +2880,13 @@
       "priority": 90,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"timing_check_required\", false) ~= true",
+        "source": "return (not ctx:has(\"timing_check_required\") or ctx:get(\"timing_check_required\") ~= true) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -2901,7 +2901,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -2926,7 +2926,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"timing_result\", nil) ~= nil",
+        "source": "return (ctx:has(\"timing_result\") and ctx:get(\"timing_result\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -2941,13 +2941,13 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"timing_ok\", false) == true",
+        "source": "return (ctx:has(\"timing_ok\") and ctx:get(\"timing_ok\") == true) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -2961,13 +2961,13 @@
       "priority": 90,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"timing_ok\", false) ~= true",
+        "source": "return (not ctx:has(\"timing_ok\") or ctx:get(\"timing_ok\") ~= true) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -2982,7 +2982,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -3005,7 +3005,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"candidate_rank_state\", nil) ~= nil",
+        "source": "return (ctx:has(\"candidate_rank_state\") and ctx:get(\"candidate_rank_state\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -3020,13 +3020,13 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"downloaded_is_target_language\", false) == true",
+        "source": "return (ctx:has(\"downloaded_is_target_language\") and ctx:get(\"downloaded_is_target_language\") == true) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -3040,13 +3040,13 @@
       "priority": 90,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"downloaded_is_target_language\", false) ~= true",
+        "source": "return (not ctx:has(\"downloaded_is_target_language\") or ctx:get(\"downloaded_is_target_language\") ~= true) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -3061,7 +3061,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -3084,7 +3084,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"single_result\", nil) ~= nil",
+        "source": "return (ctx:has(\"single_result\") and ctx:get(\"single_result\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -3099,13 +3099,13 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"mode\", nil) == \"mcp\"",
+        "source": "return (ctx:has(\"mode\") and ctx:get(\"mode\") == \"mcp\") == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -3119,13 +3119,13 @@
       "priority": 90,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"mode\", nil) ~= \"mcp\"",
+        "source": "return (not ctx:has(\"mode\") or ctx:get(\"mode\") ~= \"mcp\") == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -3140,7 +3140,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "mcpCall",
@@ -3163,7 +3163,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"source_subtitle\", nil) ~= nil",
+        "source": "return (ctx:has(\"source_subtitle\") and ctx:get(\"source_subtitle\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -3179,7 +3179,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -3202,7 +3202,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"source_subtitle\", nil) ~= nil",
+        "source": "return (ctx:has(\"source_subtitle\") and ctx:get(\"source_subtitle\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -3218,7 +3218,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -3241,7 +3241,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"translation_groups\", nil) ~= nil",
+        "source": "return (ctx:has(\"translation_groups\") and ctx:get(\"translation_groups\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -3257,7 +3257,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -3280,7 +3280,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"translation_memory\", nil) ~= nil",
+        "source": "return (ctx:has(\"translation_memory\") and ctx:get(\"translation_memory\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -3295,13 +3295,13 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"mode\", nil) == \"mcp\"",
+        "source": "return (ctx:has(\"mode\") and ctx:get(\"mode\") == \"mcp\") == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -3315,13 +3315,13 @@
       "priority": 90,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"mode\", nil) ~= \"mcp\"",
+        "source": "return (not ctx:has(\"mode\") or ctx:get(\"mode\") ~= \"mcp\") == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -3336,7 +3336,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "mcpCall",
@@ -3359,7 +3359,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"translated_groups\", nil) ~= nil",
+        "source": "return (ctx:has(\"translated_groups\") and ctx:get(\"translated_groups\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -3375,7 +3375,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "modelThink",
@@ -3398,7 +3398,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"translated_groups\", nil) ~= nil",
+        "source": "return (ctx:has(\"translated_groups\") and ctx:get(\"translated_groups\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -3414,7 +3414,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -3443,7 +3443,7 @@
       ],
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"final_subtitle_path\", nil) ~= nil",
+        "source": "return (ctx:has(\"final_subtitle_path\") and ctx:get(\"final_subtitle_path\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -3458,13 +3458,13 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"mux_requested\", false) == true",
+        "source": "return (ctx:has(\"mux_requested\") and ctx:get(\"mux_requested\") == true) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -3478,13 +3478,13 @@
       "priority": 90,
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"mux_requested\", false) ~= true",
+        "source": "return (not ctx:has(\"mux_requested\") or ctx:get(\"mux_requested\") ~= true) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch",
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       }
     },
@@ -3499,7 +3499,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -3522,7 +3522,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"mux_result\", nil) ~= nil",
+        "source": "return (ctx:has(\"mux_result\") and ctx:get(\"mux_result\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -3538,7 +3538,7 @@
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -3570,7 +3570,7 @@
       ],
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"run_summary_path\", nil) ~= nil",
+        "source": "return (ctx:has(\"run_summary_path\") and ctx:get(\"run_summary_path\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -3579,7 +3579,7 @@
       "$kind": "state",
       "id": "state.ensure_cli_runtime",
       "name": "CK63 - Restore Native CLI Runtime",
-      "description": "Before any subtitle operation, run assets/bootstrap/restore_runtime.py with the skill metadata channel. It checks the latest matching NuGet version, restores and SHA-512 verifies the host RID package only when the versioned cache is missing, and returns its absolute native executable path. Do not install the .NET runtime for this CLI.",
+      "description": "Run node assets/bootstrap/restore_runtime.cjs with the skill channel before using subtitles. Use the verified absolute cli path for the NativeAOT subtitle commands. Preserve the existing session's Loom host and workflow.",
       "workflowPhase": "03 Mode, MCP, and CLI runtime",
       "groups": [
         {
@@ -3597,14 +3597,14 @@
       "$kind": "command",
       "id": "transition.ensure_cli_runtime",
       "name": "Restore Native CLI Runtime",
-      "description": "Resolve and restore the latest channel-specific NativeAOT NuGet package for this host before starting subtitle work. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker.",
+      "description": "Restore the exact NativeAOT package version in SKILL.md metadata for this host via assets/bootstrap/restore_runtime.cjs before starting subtitle work. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker.",
       "workflowPhase": "03 Mode, MCP, and CLI runtime",
       "targetNodeId": "state.read_localpaths",
       "outputPath": "runtime_host",
       "priority": 100,
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -3627,7 +3627,7 @@
       "currentRetryCount": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k, fallback) if ctx:has(k) then return ctx:get(k) end return fallback end\nreturn get(\"runtime_host\", nil) ~= nil",
+        "source": "return (ctx:has(\"runtime_host\") and ctx:get(\"runtime_host\") ~= nil) == true",
         "resultType": "bool"
       },
       "maxRetries": 1
@@ -3676,7 +3676,7 @@
         "description": "A structurally valid final subtitle file exists for the requested target language.",
         "passExpression": {
           "kind": "predicate",
-          "source": "return ctx:has(\"final_subtitle_path\") and ctx:get(\"final_subtitle_path\") ~= nil",
+          "source": "return (ctx:has(\"final_subtitle_path\") and ctx:get(\"final_subtitle_path\") ~= nil) == true",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -3711,7 +3711,7 @@
         "description": "A run summary with source selection, outcome, and output paths exists when the run ends.",
         "passExpression": {
           "kind": "predicate",
-          "source": "return ctx:has(\"run_summary_path\") and ctx:get(\"run_summary_path\") ~= nil",
+          "source": "return (ctx:has(\"run_summary_path\") and ctx:get(\"run_summary_path\") ~= nil) == true",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [

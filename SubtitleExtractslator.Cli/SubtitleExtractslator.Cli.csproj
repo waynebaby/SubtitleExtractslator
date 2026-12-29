@@ -51,4 +51,20 @@
           PackagePath="tools/$(RuntimePackageRid)/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <!-- NativeAOT must identify the published package without assembly reflection or a sidecar. -->
+  <Target Name="GenerateRuntimeVersion" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <_RuntimeVersionFile>$(IntermediateOutputPath)RuntimeContract.Version.g.cs</_RuntimeVersionFile>
+    </PropertyGroup>
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(Version)', '^[0-9A-Za-z.+-]+$'))"
+           Text="Invalid runtime version '$(Version)'." />
+    <WriteLinesToFile File="$(_RuntimeVersionFile)"
+                      Lines="namespace SubtitleExtractslator.Cli { internal static partial class RuntimeContract { public const string Version = &quot;$(Version)&quot;%3B } }"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(_RuntimeVersionFile)" />
+      <FileWrites Include="$(_RuntimeVersionFile)" />
+    </ItemGroup>
+  </Target>
+
 </Project>

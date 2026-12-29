@@ -17,7 +17,7 @@ This document maps concrete source files to runtime behavior and ownership bound
 
 - `SubtitleExtractslator.Cli/Program.cs`
   - Parses mode and arguments.
-  - Configures runtime logging flags.
+  - Configures runtime logging flags. `RuntimeContract.cs` provides `--version` and `--capabilities` and configures MCP with source-generated serialization metadata.
   - Starts MCP host in MCP mode.
   - Runs CLI command dispatch in CLI mode.
   - Captures unhandled exceptions to snapshot logs.
@@ -147,8 +147,7 @@ The file `SubtitleExtractslator.Cli/RuntimeInfrastructure.cs` contains multiple 
 
 - `scripts/pack-rid-runtime.ps1`: publishes NativeAOT for one RID and packs its native executable into a RID-specific NuGet package.
 - `scripts/prepare-rid-release-set.ps1`: validates RID package IDs, shared release version, executable payloads, and produces SHA-512 sidecars.
-- `scripts/ResolveSharedPackageVersion.py` + `release-set.json`: selects the next patch above the highest stable/Beta RID package version and legacy high-water; Beta appends only `-beta`.
-- `scripts/update_package_index_version.py`: refreshes the exact stable or Beta package version block after publication.
+- Release-set version selection uses the highest published stable or beta CLI patch and the legacy high-water mark. Beta appends only `-beta`. Publishing updates the channel's two package index version blocks and skill metadata. These changes leave Loom's own lock untouched.
 - `.github/workflows/release-nuget-stable.yml`, `.github/workflows/release-nuget-beta.yml`: build and publish the NativeAOT RID package release sets through NuGet OIDC Trusted Publishing, with separate `release-main`/`release-development` environments.
 
 ## 9. Main extension points for maintainers
@@ -179,7 +178,8 @@ Common modification entry points:
 ## 10. SO workflow artifacts
 
 - Per-run plan outside the skill folder: Supporting context for governed workflow updates and workflow authoring review.
-- `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`: Released .NET deterministic execution authority, authored as workflow JSON and validated by `loom skill compile` using the locked Loom runtime.
-- `../.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.lua.json` and `contract.lua.json` implement the [Rust beta](../.github/skills/subtitle-extractslator/references/rust-beta.md).
+- [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json), `subtitle-extractslator--so-template.lua.json` and `contract.lua.json` select `Techne.Loom.Runtime.Rust.<rid>` `0.5.16-beta` for a fresh `loom skill start`. See [Rust setup and handoff](../.github/skills/subtitle-extractslator/references/rust-beta.md).
+- [Bootstrap](../.github/skills/subtitle-extractslator/assets/bootstrap/restore_runtime.cjs) restores the locked Loom and independently versioned NativeAOT subtitle CLI from NuGet.
+- `so-package-lock.released.json` and `subtitle-extractslator--so-template.json` preserve historical .NET details. Resume existing instances using their original runtime and external files.
 - External audit output root
   - Stores compile and run/resume audit evidence including Mermaid Markdown, HTML, workflow backups, and event logs.
