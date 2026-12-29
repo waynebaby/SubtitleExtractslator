@@ -5,7 +5,7 @@ compatibility: Requires Node.js 20+ for bootstrap, NuGet HTTPS access for restor
 license: MIT
 metadata:
   author: waynebaby
-  version: 0.2.8-beta
+  version: 0.2.9-beta
   channel: beta
   mcp-server: subtitle-extractslator
   category: subtitle-translation
