@@ -20,6 +20,8 @@ This repository is skill-first: the subtitle skill package is the primary delive
 
 ## Select the Loom SO runtime
 
+**Upgrade an installed skill directly from .NET Loom to Rust Loom.** Update the complete skill from `development`, including its bootstrap, lock, Lua template and contract. Follow [Restore and start](#restore-and-start) with a fresh workflow file. The first new session uses Rust even when a .NET package is cached. The old host belongs only to its own unfinished runs. The bootstrap's `--update` flag checks for a newer subtitle CLI and cannot upgrade the installed skill itself.
+
 Use Rust Loom throughout beta skill enhancement, Lua authoring, compilation, execution, resume and SO MCP. Check the restored `loom --version` JSON for `implementation: "rust"` and the locked version. Launch `skill mcp stdio` from that same absolute executable. A missing Rust package blocks a new session. Never switch to .NET Loom. The .NET NativeAOT subtitle utility handles media operations and its own MCP tools separately.
 
 For a **new beta session**, use the [SO lock](assets/so-workflow/so-package-lock.json), [Lua template](assets/so-workflow/subtitle-extractslator--so-template.lua.json) and [Lua contract](assets/so-workflow/contract.lua.json). The lock pins `Techne.Loom.Runtime.Rust.<rid>` `0.5.16-beta` from public NuGet for eight RIDs. Loom governs execution. The NativeAOT subtitle CLI and its MCP server supply individual operations. Their package `SubtitleExtractslator.Cli.<rid>` uses this skill's `metadata.version` and `metadata.channel` independently.

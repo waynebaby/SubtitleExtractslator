@@ -2,6 +2,8 @@
 
 ## Restore a new beta session
 
+This procedure applies to upgrades as well as first installs. Update the whole skill from `development` before restoring packages. A prior .NET installation or cached apphost does not affect new sessions. Select a new workflow file, then verify `runtimeBinding` is `rust-so` and `runtimeVersion` matches the current lock. Use the original binding only when resuming the original file.
+
 1. Install the skill from the `development` branch. From its root run `node assets/bootstrap/restore_runtime.cjs` with Node.js 20+ and HTTPS access to NuGet. Use a writable cache outside the skill. To choose a different location pass `--cache-root /absolute/cache`.
 2. Read the JSON fields `loom`, `cli`, `loom_version`, `cli_version` and `rid`. Use the returned absolute paths for the commands below. On Windows they end in `.exe`. Never pick a different executable from `PATH`.
 3. Check that `loom_version` is `0.5.16-beta` and the [main lock](../assets/so-workflow/so-package-lock.json) lists `Techne.Loom.Runtime.Rust.<rid>` for the detected host. The [Loom beta index](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md) covers `win-x64`, `win-arm64`, `osx-x64`, `osx-arm64`, `linux-x64`, `linux-arm64`, `linux-musl-x64` and `linux-musl-arm64`. Use the musl packages on musl Linux.
