@@ -7,6 +7,24 @@ from pathlib import Path
 SKILL = Path(__file__).resolve().parents[1] / ".github/skills/subtitle-extractslator"
 
 
+def verify_mcp(loom, workflow, version):
+    requests = [
+        dict(id=1, method="initialize", params=dict(protocolVersion="2025-06-18", capabilities={},
+             clientInfo=dict(name="subtitle-beta", version="1"))),
+        dict(method="notifications/initialized"),
+        dict(id=2, method="tools/list"),
+        dict(id=3, method="tools/call", params=dict(name="so_inspect_workflow_fragment",
+             arguments=dict(operation_id="inspect-binding", workflow_file=str(workflow), json_pointer="/runtimeBinding"))),
+    ]
+    data = "".join(json.dumps(dict(jsonrpc="2.0", **r)) + "\n" for r in requests)
+    lines = subprocess.check_output([loom, "skill", "mcp", "stdio"], input=data, text=True, timeout=20)
+    replies = {r["id"]: r["result"] for r in map(json.loads, lines.splitlines())}
+    assert replies[1]["serverInfo"]["version"] == version
+    tools = {tool["name"] for tool in replies[2]["tools"]}
+    assert {"so_compile_workflow", "so_run_workflow", "so_resume_workflow"} <= tools
+    assert json.loads(replies[3]["content"][0]["text"]) == "rust-so"
+
+
 def verify(root):
     lock = json.loads((SKILL / "assets/so-workflow/so-package-lock.json").read_bytes())
     restored = json.loads(subprocess.check_output([
@@ -41,6 +59,7 @@ def verify(root):
         assert run_id and not run_id.startswith("template:") and run_id == frame["payload"]["run_id"]
         assert run_id not in run_ids
         run_ids.add(run_id)
+        verify_mcp(loom, state_file, info["version"])
     print(f"Verified public Rust Loom {info['version']}, CLI {restored['cli_version']} and two isolated SO runs")
 
 

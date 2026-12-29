@@ -164,6 +164,10 @@ async function restore({ channel, update = false, cacheRoot = defaultCache() } =
   const loomId = 'Techne.Loom.Runtime.Rust.' + rid;
   const loomVersion = lock.resolved_version;
   const pin = lock.runtime_restore?.packages?.[rid];
+  const selection = lock.runtime_implementation_selection;
+  check(selection?.beta_new_cli_and_mcp === 'rust-only' && selection.rust_absence_fallback === 'disabled' &&
+        selection.new_beta_so_workflow?.runtime_binding === 'rust-so' && lock.runtime_restore?.allow_fallback === false,
+        'The Loom lock must require Rust for both CLI and MCP with no fallback');
   check(lock.package_id === 'Techne.Loom.Runtime.Rust.<rid>' && lock.channel === 'beta' &&
         channelOf(loomVersion) === 'beta' && lock.runtime_restore?.source === 'nuget' && pin?.package_id === loomId,
         'Missing or invalid public Rust Loom lock for ' + rid);

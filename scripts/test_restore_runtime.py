@@ -133,7 +133,10 @@ class RuntimeResolutionTests(unittest.TestCase):
         if loom:
             pin = dict(package_id=name, sha512=digest, size_bytes=len(raw))
             lock = dict(package_id="Techne.Loom.Runtime.Rust.<rid>", channel="beta", resolved_version=version,
-                        runtime_restore=dict(source="nuget", packages={self.rid: pin}))
+                        runtime_implementation_selection=dict(
+                            beta_new_cli_and_mcp="rust-only", rust_absence_fallback="disabled",
+                            new_beta_so_workflow=dict(runtime_binding="rust-so")),
+                        runtime_restore=dict(source="nuget", allow_fallback=False, packages={self.rid: pin}))
             self.lock.write_text(json.dumps(lock), encoding="utf-8")
         return package, leaf, catalog
 
@@ -256,6 +259,28 @@ class RuntimeResolutionTests(unittest.TestCase):
                 self.package(self.loom_id, LOOM, defect=defect)
                 self.invoke(failure="Runtime restore failed")
                 self.assertFalse(list(self.cache.rglob("runtime.json")))
+
+    def test_no_loom_downgrade_even_when_policy_in_lock_drifts(self):
+        for key, value in (("beta_new_cli_and_mcp", "dotnet"),
+                           ("rust_absence_fallback", "dotnet"),
+                           ("new_beta_so_workflow", {"runtime_binding": "dotnet-so"}),
+                           ("allow_fallback", True)):
+            with self.subTest(key=key):
+                self.package(self.loom_id, LOOM)
+                lock = json.loads(self.lock.read_text())
+                group = "runtime_restore" if key == "allow_fallback" else "runtime_implementation_selection"
+                lock[group][key] = value
+                self.lock.write_text(json.dumps(lock))
+                self.invoke(failure="must require Rust")
+                self.assertEqual(self.calls, [])
+
+    def test_missing_rust_never_requests_managed_loom(self):
+        for url in self.loom:
+            with self.subTest(url=url):
+                self.package(self.loom_id, LOOM)
+                self.fixtures[url] = 404
+                self.invoke(failure="HTTP 404")
+                self.assertLessEqual(set(self.calls), set(self.loom + self.cli))
 
     def test_rejects_unsafe_archive_entries_and_in_skill_cache(self):
         self.invoke(cache=self.skill / "cache", failure="outside the installed skill")
