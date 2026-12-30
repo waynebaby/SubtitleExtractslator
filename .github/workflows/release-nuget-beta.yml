@@ -33,6 +33,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Block release until Rust compatibility is complete
+        run: |
+          echo "Rust migration is not yet complete; refusing to publish an incomplete runtime." >&2
+          exit 1
+
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
         with:
