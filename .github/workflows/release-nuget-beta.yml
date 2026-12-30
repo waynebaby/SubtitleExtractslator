@@ -13,6 +13,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release-nuget-beta
+  cancel-in-progress: false
+
 env:
   DOTNET_VERSION: 9.0.x
 
@@ -258,3 +262,8 @@ jobs:
           } elseif ($LASTEXITCODE -ne 0) {
             throw "Could not inspect staged Beta release metadata."
           }
+
+      - name: Sync beta source tag
+        env:
+          PACKAGE_VERSION: ${{ needs.release-beta.outputs.package_version }}
+        run: python3 scripts/sync_beta_source_tag.py --version "$PACKAGE_VERSION"
