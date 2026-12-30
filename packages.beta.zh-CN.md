@@ -1,6 +1,6 @@
 # SubtitleExtractslator Beta NativeAOT 包索引
 
-预发布运行时集来自 `development` 分支。从 `nuget-beta-latest` 安装最近成功发布的 Skill，或从 `development` 获取尚未发布的变更；Beta Release 不发布 skill ZIP。
+预发布运行时集来自 `development` 分支。下次成功发布后，`nuget-beta-latest` 将指向对应的 Skill 源码；在此之前请从 `development` 安装。Beta Release 不发布 skill ZIP。
 
 ## 版本规则
 

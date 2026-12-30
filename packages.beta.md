@@ -1,6 +1,6 @@
 # SubtitleExtractslator Beta NativeAOT Packages
 
-The prerelease runtime set is published from `development`. Install the skill source from `nuget-beta-latest` for the latest successful release, or from `development` for unreleased changes; Beta releases do not publish skill ZIPs.
+The prerelease runtime set is published from `development`. After the next successful release, `nuget-beta-latest` will select its matching skill source. Until then, install from `development`; Beta releases do not publish skill ZIPs.
 
 ## Version
 
