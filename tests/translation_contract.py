@@ -45,16 +45,23 @@ class Endpoint(BaseHTTPRequestHandler):
             data = self.rfile.read(int(self.headers["Content-Length"]))
         payload = json.loads(data)
         self.server.requests.append((self.headers, payload))
-        if hasattr(self.server, "parallel"):
-            # Keep the first unit waiting until the second one has received its response.
+        self.server.paths.append(self.path)
+        if hasattr(self.server, "rendezvous"):
+            # Require overlapping requests even if the second one arrives first.
+            try:
+                self.server.rendezvous.wait(timeout=8)
+            except threading.BrokenBarrierError:
+                self.reply(504, {})
+                return
             if "[1]\tHello there." in payload["messages"][1]["content"]:
-                if not self.server.parallel.wait(timeout=8):
+                if not self.server.second_done.wait(timeout=8):
                     self.reply(504, {})
                     return
+                self.server.premature_output = self.server.destination.exists()
                 self.reply(200, {"output": "[1] 你好"})
             else:
-                self.reply(200, {"output": "[1] 好吗？"})
-                self.server.parallel.set()
+                self.reply(self.server.second_status, {"output": "[1] 好吗？"})
+                self.server.second_done.set()
         else:
             self.reply(*self.server.replies.pop(0))
 
@@ -68,6 +75,7 @@ class TranslationContract(unittest.TestCase):
         self.server.replies = []
         self.server.probes = []
         self.server.requests = []
+        self.server.paths = []
         worker = threading.Thread(target=self.server.serve_forever, args=(0.05,))
         worker.start()
         self.addCleanup(self.server.server_close)
@@ -131,6 +139,48 @@ class TranslationContract(unittest.TestCase):
         history, = Path(self.temp.name, "translatehistory").glob("llm-io.*.md")
         self.assertNotIn("test-only", history.read_text(encoding="utf-8"))
 
+    def check_route(self, path, health, key, **env):
+        reply = {"content": [{"type": "text", "text": REPLY}]} if env.get("LLM_API_TYPE") == "claude" else {"output": REPLY}
+        self.server.replies.append((200, reply))
+        self.run_cli(path, LLM_API_KEY=key, **env)
+        self.assertEqual(self.server.paths, [path])
+        (probe, probe_headers), = self.server.probes
+        self.assertEqual(probe, health)
+        (headers, payload), = self.server.requests
+        for h in (probe_headers, headers):
+            self.assertEqual(h["Host"], f"127.0.0.1:{self.server.server_port}")
+        self.assertEqual(headers.get_content_type(), "application/json")
+        return headers, payload
+
+    def test_prefixed_openai_port_and_bearer_precedence(self):
+        headers, payload = self.check_route("/tenant/foo/v1/chat/completions", "/tenant/foo/v1/models",
+                                            "first", OPENAI_API_KEY="second", ANTHROPIC_API_KEY="third",
+                                            LLM_MODEL="test-model", LLM_SYSTEM_PROMPT="System")
+        self.assertEqual(headers["Authorization"], "Bearer first")
+        self.assertEqual(self.server.probes[0][1]["Authorization"], "Bearer first")
+        self.assertNotIn("x-api-key", headers)
+        self.assertEqual(payload["model"], "test-model")
+        self.assertEqual(payload["messages"][0], {"role": "system", "content": "System"})
+
+    def test_versioned_url_preserves_query_for_health(self):
+        headers, _ = self.check_route("/v1/chat/completions?api-version=2025-02-01",
+                                      "/v1/models?api-version=2025-02-01", "dummy")
+        self.assertEqual(headers["Authorization"], "Bearer dummy")
+
+    def test_claude_encoded_query_is_not_a_path_suffix(self):
+        headers, payload = self.check_route("/gateway/v1/messages?route=alpha%2Fbeta&v=2",
+                                            "/gateway/v1/models?route=alpha%2Fbeta&v=2",
+                                            "test-only", LLM_API_TYPE="claude")
+        self.assertEqual(headers["x-api-key"], "test-only")
+        self.assertNotIn("Authorization", headers)
+        self.assertEqual(payload["messages"][0]["role"], "user")
+
+    def test_local_chat_with_trailing_slash_and_query_keeps_wire_format(self):
+        headers, payload = self.check_route("/api/v1/chat/?stream=false", "/models?stream=false",
+                                            "ignored", LLM_AUTH_TYPE="none")
+        self.assertNotIn("Authorization", headers)
+        self.assertEqual(set(payload), {"model", "input", "system_prompt"})
+
     def test_claude_headers_and_blocks(self):
         self.server.replies.append((200, {"content": [
             {"type": "thinking", "text": "[1] no"},
@@ -139,6 +189,8 @@ class TranslationContract(unittest.TestCase):
         self.run_cli("/v1/messages", LLM_API_TYPE="claude", ANTHROPIC_API_KEY="test",
                      LLM_ANTHROPIC_VERSION="test-version", LLM_MAX_TOKENS="57")
         headers, body = self.server.requests[0]
+        self.assertEqual(self.server.paths, ["/v1/messages"])
+        self.assertNotIn("Authorization", headers)
         self.assertEqual(headers["x-api-key"], "test")
         self.assertEqual(headers["anthropic-version"], "test-version")
         self.assertEqual(body["max_tokens"], 57)
@@ -150,6 +202,8 @@ class TranslationContract(unittest.TestCase):
         self.run_cli("/api/v1/chat", flags=["--llm-retry-count", "3"],
                      LLM_AUTH_TYPE="none", LLM_API_KEY="unused", LLM_REASONING="off")
         self.assertEqual(len(self.server.requests), 3)
+        self.assertEqual(self.server.paths, ["/api/v1/chat"] * 3)
+        self.assertTrue(all("Authorization" not in h for h, _ in self.server.requests))
         self.assertEqual(self.server.probes[0][0], "/models")
         headers, body = self.server.requests[0]
         self.assertNotIn("Authorization", headers)
@@ -176,6 +230,9 @@ class TranslationContract(unittest.TestCase):
         self.assertEqual(identity_headers["X-IDENTITY-HEADER"], "local-test-only")
         headers, _ = self.server.requests[0]
         self.assertEqual(headers["Authorization"], "Bearer local-test-token")
+        self.assertNotIn("api-key", headers)
+        self.assertNotIn("X-IDENTITY-HEADER", headers)
+        self.assertEqual(self.server.paths, ["/v1/chat/completions"])
 
     def test_invalid_azure_certificate_fails_before_translation(self):
         fixture = Path(self.temp.name, "invalid.pfx")
@@ -194,12 +251,24 @@ class TranslationContract(unittest.TestCase):
         self.run_cli(LLM_RETRY_COUNT="2")
         self.assertEqual(len(self.server.requests), 2)
 
-    def test_parallel_completion_keeps_source_order(self):
-        self.server.parallel = threading.Event()
-        result = self.run_cli(flags=["--body-size", "1", "--cues-per-group", "1"],
+    def parallel_translation(self, second_status, expected):
+        self.server.rendezvous = threading.Barrier(2)
+        self.server.second_done = threading.Event()
+        self.server.second_status = second_status
+        self.server.destination = self.out
+        result = self.run_cli(expected=expected, flags=["--body-size", "1", "--cues-per-group", "1"],
                               SUBTITLEEXTRACTSLATOR_TRANSLATION_PARALLELISM="2")
-        self.assertEqual([g["GroupIndex"] for g in result["Groups"]], [1, 2])
         self.assertEqual(len(self.server.requests), 2)
+        self.assertFalse(self.server.premature_output)
+        return result
+
+    def test_parallel_completion_keeps_source_order(self):
+        result = self.parallel_translation(second_status=200, expected=0)
+        self.assertEqual([g["GroupIndex"] for g in result["Groups"]], [1, 2])
+
+    def test_parallel_failure_does_not_commit_partial_output(self):
+        error = self.parallel_translation(second_status=503, expected=1)
+        self.assertIn("LLM translation failed after 1 attempts.", error)
 
     def test_context_and_order_across_unit_boundaries(self):
         self.server.replies.extend([(200, {"output": "[1] 你好"}), (200, {"output": "[1] 好吗？"})])

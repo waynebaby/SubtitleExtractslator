@@ -20,7 +20,8 @@ use anyhow::{ensure, Result};
 use serde_json::{json, Value};
 
 use crate::log;
-pub use health::ocr_health;
+pub(crate) use health::check as endpoint_health;
+pub(crate) use provider::OcrAuth;
 #[cfg(test)]
 use srt::parse;
 use srt::save;
@@ -273,7 +274,7 @@ pub fn translate(
          "translate only accepts subtitle input (*.srt). Use other tools for probe/search/extract first.");
     if !crate::is_mcp() {
         let cfg = provider::Settings::load(retry)?;
-        health::check(&cfg.endpoint, &cfg.model, false)?;
+        health::check(&cfg.endpoint, &cfg.model, None)?;
     }
     translate_task(input, output, lang, cues, body, retry, "translate")
 }

@@ -5,7 +5,7 @@ use super::{
 };
 use crate::log;
 use anyhow::{anyhow, bail, ensure, Result};
-use reqwest::blocking::{Client, RequestBuilder};
+use reqwest::blocking::{Client, ClientBuilder, RequestBuilder};
 use serde_json::{json, Value};
 use std::{env, io::Read, sync::Mutex, thread, time::Duration};
 
@@ -21,6 +21,76 @@ pub(super) fn key() -> Option<String> {
         .iter()
         .find_map(|k| env::var(k).ok())
         .filter(|k| !k.trim().is_empty())
+}
+
+pub(super) fn display_url(endpoint: &str) -> String {
+    let Ok(mut url) = reqwest::Url::parse(endpoint) else {
+        return String::new();
+    };
+    url.set_query(None);
+    url.set_fragment(None);
+    let _ = url.set_password(None);
+    let _ = url.set_username("");
+    url.to_string()
+}
+
+// Bitmap OCR uses OpenAI-compatible requests only. A secondary OCR URL must
+// never inherit credentials from translation or an unrelated Anthropic setup.
+pub(crate) enum OcrAuth {
+    Anonymous,
+    Bearer(String),
+    AzureKey(String),
+    AzureIdentity(Box<Azure>),
+}
+
+impl OcrAuth {
+    pub(crate) fn for_endpoint(primary: Option<&str>) -> Result<Self> {
+        let Some(endpoint) = primary else {
+            return Ok(Self::Anonymous);
+        };
+        let auth = setting("LLM_AUTH_TYPE");
+        match auth.as_str() {
+            "none" => return Ok(Self::Anonymous),
+            "azure-rbac" => return Ok(Self::AzureIdentity(Box::new(Azure::new()?))),
+            "" | "key" => {}
+            _ => bail!("Unsupported LLM_AUTH_TYPE. Supported values: none, key, azure-rbac."),
+        }
+        let key = env::var("LLM_API_KEY")
+            .or_else(|_| env::var("OPENAI_API_KEY"))
+            .ok()
+            .filter(|key| !key.trim().is_empty());
+        let Some(key) = key else {
+            ensure!(
+                auth != "key",
+                "LLM_AUTH_TYPE=key for bitmap OCR requires LLM_API_KEY or OPENAI_API_KEY."
+            );
+            return Ok(Self::Anonymous);
+        };
+        let azure = reqwest::Url::parse(endpoint)?
+            .host_str()
+            .is_some_and(|host| host == "openai.azure.com" || host.ends_with(".openai.azure.com"));
+        Ok(if azure {
+            Self::AzureKey(key)
+        } else {
+            Self::Bearer(key)
+        })
+    }
+
+    pub(crate) fn configure(&self, client: ClientBuilder) -> ClientBuilder {
+        match self {
+            Self::Anonymous => client,
+            _ => client.redirect(reqwest::redirect::Policy::none()),
+        }
+    }
+
+    pub(crate) fn apply(&self, request: RequestBuilder) -> Result<RequestBuilder> {
+        Ok(match self {
+            Self::Anonymous => request,
+            Self::Bearer(key) => request.bearer_auth(key),
+            Self::AzureKey(key) => request.header("api-key", key),
+            Self::AzureIdentity(identity) => request.bearer_auth(identity.token()?.secret()),
+        })
+    }
 }
 
 pub(super) struct Settings {
@@ -99,7 +169,13 @@ impl Settings {
             return json!({"model":self.model,"system":self.system,"max_tokens":self.max_tokens,
                 "messages":[{"role":"user","content":input}]});
         }
-        let mut payload = if self.endpoint.to_lowercase().ends_with("/api/v1/chat") {
+        let local_chat = reqwest::Url::parse(self.endpoint.trim()).is_ok_and(|url| {
+            url.path()
+                .trim_end_matches('/')
+                .to_ascii_lowercase()
+                .ends_with("/api/v1/chat")
+        });
+        let mut payload = if local_chat {
             json!({"model":self.model,"system_prompt":self.system,"input":input})
         } else {
             json!({"model":self.model,"messages":[{"role":"system","content":self.system},
@@ -522,19 +598,9 @@ impl Record<'_> {
             .prefix(&tag)
             .suffix(".md")
             .tempfile_in(dir)?;
-        let mut safe_url = reqwest::Url::parse(&cfg.endpoint).ok();
-        if let Some(url) = &mut safe_url {
-            url.set_query(None);
-            url.set_fragment(None);
-            let _ = url.set_password(None);
-            let _ = url.set_username("");
-        }
         let mut sections = vec![
             ("attempt", format!("{}/{}", self.attempt, cfg.attempts)),
-            (
-                "endpoint",
-                safe_url.map(|v| v.to_string()).unwrap_or_default(),
-            ),
+            ("endpoint", display_url(&cfg.endpoint)),
             ("model", cfg.model.clone()),
             ("apiType", cfg.api.clone()),
             ("targetLanguage", self.provider.lang.to_string()),
@@ -607,6 +673,30 @@ mod tests {
             max_tokens: 2048,
             reasoning: String::new(),
             attempts: 1,
+        }
+    }
+
+    #[test]
+    fn azure_key_uses_api_key_header_without_bearer() {
+        let mut cfg = settings();
+        cfg.endpoint =
+            "https://fixture.openai.azure.com/openai/deployments/test/chat/completions".into();
+        cfg.auth = "key".into();
+        cfg.key = Some("dummy-only".into());
+        let http = Http {
+            client: Client::new(),
+            azure: None,
+        };
+        let translation = http
+            .authorize(http.client.post(&cfg.endpoint), &cfg)
+            .unwrap();
+        let ocr = OcrAuth::AzureKey("dummy-only".into())
+            .apply(http.client.post(&cfg.endpoint))
+            .unwrap();
+        for request in [translation, ocr] {
+            let request = request.build().unwrap();
+            assert_eq!(request.headers()["api-key"], "dummy-only");
+            assert!(!request.headers().contains_key("Authorization"));
         }
     }
 

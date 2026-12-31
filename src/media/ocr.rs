@@ -18,6 +18,7 @@ pub(super) struct Settings {
     endpoint: String,
     model: String,
     client: Client,
+    auth: translation::OcrAuth,
     attempts: usize,
     workers: usize,
 }
@@ -40,7 +41,13 @@ fn positive(raw: Option<String>, default: usize, max: usize) -> usize {
 
 impl Settings {
     pub fn new(retry: Option<i32>) -> Result<Self> {
-        let endpoint = env_value("LLM_ENDPOINT")
+        let primary = env_value("LLM_ENDPOINT");
+        let auth = if is_mcp() {
+            translation::OcrAuth::Anonymous
+        } else {
+            translation::OcrAuth::for_endpoint(primary.as_deref())?
+        };
+        let endpoint = primary
             .or_else(|| setting("ENDPOINT"))
             .unwrap_or_else(|| "http://localhost:1234/v1/chat/completions".into());
         let model = env_value("LLM_MODEL")
@@ -52,15 +59,17 @@ impl Settings {
             .unwrap_or(4)
             .clamp(1, 32) as usize;
         if !is_mcp() {
-            translation::ocr_health(&endpoint, &model)?;
+            translation::endpoint_health(&endpoint, &model, Some(&auth))?;
         }
         Ok(Self {
             endpoint,
             model,
             workers,
-            client: Client::builder()
+            client: auth
+                .configure(Client::builder())
                 .timeout(Duration::from_secs(timeout as u64))
                 .build()?,
+            auth,
             attempts: retry
                 .filter(|n| *n > 0)
                 .map(|n| n.min(20) as usize)
@@ -140,9 +149,14 @@ impl Settings {
         if let Some(mode) = reasoning {
             payload["reasoning"] = json!(mode)
         }
-        let response = self.client.post(&self.endpoint).json(&payload).send()?;
+        let request = self.client.post(&self.endpoint).json(&payload);
+        let response = self
+            .auth
+            .apply(request)?
+            .send()
+            .map_err(|e| e.without_url())?;
         let status = response.status();
-        let bytes = response.bytes()?;
+        let bytes = response.bytes().map_err(|e| e.without_url())?;
         if !status.is_success() {
             let body = String::from_utf8_lossy(&bytes);
             let lower = body.to_ascii_lowercase();

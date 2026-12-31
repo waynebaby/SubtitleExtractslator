@@ -8,7 +8,7 @@ Baseline source: development 76f99ea. The reference CLI 0.2.9-beta reports Pasca
 | subtitle-timing-check | Media plus SRT only. Use maximum end and strictly less than 600 seconds. Empty cues always fail. Report three-decimal rounded times. | SubtitleOperations 44–93 |
 | extract | Byte copy for SRT, otherwise prefer exact, then English, then first. FFmpeg text extraction uses subtitle order. Video mux uses mov_text for MP4/M4V/MOV and SRT otherwise. | SubtitleOperations 416–539 |
 | PGS | Export SUP. Assemble objects across segments, convert palettes, render full transparent PNGs. Preserve display times and minimum gaps. Persist manifest and timeline before OCR. Skip empty results. | PgsSupDecoder, SubtitleOperations 611–686 |
-| VobSub | Validate packet size sum. Decode SD and HD, maintain alpha/colormap state. Deduplicate PNGs for OCR only. Emit one cue per packet and prevent overlaps. Refuse partial output. | VobSubDecoder, SubtitleOperations 687–912 |
+| VobSub | Validate packet size sum. Decode SD and HD, maintain alpha/colormap state. Deduplicate PNGs for OCR only. Emit one cue per complete subpicture and prevent overlaps. Verify split units against decoded FFprobe frames. Refuse partial output. | VobSubDecoder, SubtitleOperations 687–912 |
 | OCR | CLI checks endpoint health first. PGS tries reasoning off, low, omitted. DVD validates numbered batches with retries. MCP uses text data URI for PGS and image blocks for DVD. | SubtitleOperations 913–1636 |
 | FFmpeg | Explicit FFMPEG_BIN_DIR must contain both tools. Fall back to system locations (WinGet, Homebrew, Linux standard directories) then PATH. No shell or stdin. | RuntimeInfrastructure 20–172 |
 
@@ -28,8 +28,41 @@ A separate UTF-8 read in timing checks bypassed the BOM detection used for trans
 
 Run `cargo test --locked media::` with ffmpeg and ffprobe installed. The mux smoke test generates a one-second silent video with the lavfi color source and MPEG-4 encoder. It adds an English SubRip stream to MKV, then adds a French track to MP4. It checks language metadata, stream ordering, mov_text conversion, and French text after re-extraction. FFmpeg builds without these codecs or the lavfi input device cannot run this fixture.
 
-Run `cargo build --locked` and `python3 -B tests/media_contract.py` on a POSIX system. Set SUBTITLE_TEST_CLI to the full path of the reference NativeAOT binary or a packaged Rust apphost to compare the same assertions. The script creates disposable FFmpeg stand-ins, generated DVD and PGS packets, a local HTTP endpoint and an MCP sampling client. It never connects to a model provider. The reference package for this comparison is SubtitleExtractslator.Cli.linux-x64 0.2.9-beta.
+Run `cargo build --locked` and `python3 -B tests/media_contract.py` on a POSIX system. Set `SUBTITLE_TEST_CLI` to a packaged Rust apphost to exercise that executable. The suite uses disposable FFmpeg stand-ins for fault injection, real FFmpeg for timestamp checks, generated DVD and PGS packets, a local HTTP endpoint and an MCP sampling client. It never connects to a model provider. Historical CLI 0.2.9-beta predates the fragmentation, raw SUP and authorization corrections.
 
-The Rust decoder rejects frames larger than 67,108,864 pixels before allocating an RGBA buffer. The cap protects against corrupt width and height metadata and accommodates 8K video. Codec checks use synthetic streams. No live OCR output quality or commercial disc formats were verified. The platform-specific path checks still need a run on native Windows and macOS.
+The Rust decoder rejects frames larger than 67,108,864 pixels before allocating an RGBA buffer. The cap protects against corrupt width and height metadata and accommodates 8K video. Codec checks use synthetic streams and public test fixtures. Live OCR accuracy and full commercial disc workflows remain unverified. The platform-specific path checks still need a run on native Windows and macOS.
 
 With CLI progress logging disabled, failure on an invalid MKV still prints a single FFmpeg bootstrap diagnostic in the reference and quotes the media argument in the process error. The initial Rust implementation emitted only the command trace via the progress logger and joined raw arguments. Three diagnostics cases exercise explicit directory selection, multiple subprocesses within one operation, and an error path containing spaces.
+
+## Fragmented VobSub packets
+
+Run extraction on FFmpeg FATE's `sub/vobsub.idx` with its matching `vobsub.sub`. The reference algorithm and initial Rust port assumed a complete DVD subpicture unit in each demuxed packet. The Rust candidate rejected packet 5 of 46 before OCR. Three units occupy two packets each. For instance, packet 5 declares a 3,232-byte unit but supplies only 2,019 bytes. The next 1,213 bytes complete that unit. Its second timestamp also precedes the first by 9 ms. Sorting probe rows before slicing the unsorted dump further separates sizes from the corresponding bytes. FFprobe reports 43 decoded subtitle frames. The source files stay outside this repository.
+
+Exercise a two-part unit with a backward timestamp, a three-part unit adjacent to a complete one, truncated tail and inconsistent boundaries, a missing or mismatched frame timestamp, and complete out-of-order packets with different lengths and content. Keep the stream's decode order until after subpicture assembly and palette application. Recheck all chronological cue indices and text bindings at output.
+
+The Rust extractor joins fragments only if their byte lengths total the exact declared subpicture size. For these streams it verifies the decoded FFprobe frame count and each frame PTS against its constituent packets, then uses the decoder’s display times. It rejects inconsistent joins before calling OCR. Ordinary single-packet units retain packet timing. In the manifest, `PacketCount` counts demuxed packets and `DecodedImageCount` counts complete subpictures.
+
+## Raw PGS timestamps
+
+Probe a raw SUP and compare the display PTS against `subtitle.sup` exported by the reference stream-copy command. FFmpeg normally rebases timestamps. The Subtitle Edit multi-image sample starts at 679.846 s, but the copied stream starts the display at 0.084 s. The 3.559 s test display also became 0 s, and negative decoder lead-in moved a zero display by 67 ms. Check delayed, fractional and multiple displays with genuine FFmpeg. Preserve the original PTS for raw SUP inputs only. Multiplexed video retains the existing export path and PGS duration policy.
+
+## Repeating the sample sweep
+
+Use the [sample verifier](../scripts/verify_media_samples.py) with trusted local fixtures. Put a matching `.sub` beside each `.idx`. The script runs the Rust apphost, FFmpeg and FFprobe, then sends OCR and translation requests to a loopback HTTP server with a dummy key. It never downloads subtitles. Use this Bash command from the repository root.
+
+```bash
+python3 -B scripts/verify_media_samples.py --cli target/release/subtitle-extractslator \
+  samples/*.srt /path/to/fixtures/*.{srt,idx,sup}
+```
+
+The Linux x64 sweep used the five repository SRTs and the following upstream test files. No third-party subtitle content is included here.
+
+| Upstream test suite | Files |
+|---|---|
+| [FFmpeg FATE](https://fate-suite.ffmpeg.org/sub/) | `vobsub.idx`, `vobsub.sub`, `pgs_sub.sup` |
+| [subtitles-rs](https://github.com/emk/subtitles-rs/tree/5d02b526f1a7f49cdd4190e32c024247da107d42/fixtures) | `tiny.srt` and the `example`, `tiny`, `tiny-split` IDX/SUB pairs |
+| [srt](https://github.com/cdown/srt/tree/ff96458d16e8e9f28315687fbed2bb23b013c6b0/srt_tools/tests/files) | `ascii.srt` |
+| [Subtitle Edit](https://github.com/SubtitleEdit/subtitleedit/tree/1fc7120ba5c6478b70947afb970fccc6180ed76a/tests) | `seconv/Fixtures/test.srt`, `seconv/Fixtures/test2.srt`, `libse/Files/sample_BDSUP_multi_image.sup` |
+| [PGS-Subtitle-Parser](https://github.com/C0bra5/PGS-Subtitle-Parser/tree/fdb4db2018be33f343177dee571f8579669b47ab) | `tests/simple.sup`, `sample/sup1.sup`, `sample/sup2.sup` |
+
+The verifier checks the model path, port and Bearer header, SRT copy bytes, visible frame counts, cue indices, times, ordering and image-to-text associations using deterministic markers. FFprobe rounds timestamps to microseconds and SRT truncates to milliseconds, so the bitmap checks allow one millisecond plus a microsecond of rounding. SRT-to-SRT timing must match exactly. This verifies routing and structure only. The simulated model produces no real transcription or translation.

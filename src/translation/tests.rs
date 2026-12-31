@@ -156,6 +156,10 @@ fn normalized_indices_are_complete_and_last_value_wins() {
     assert!(provider::indexed("[2] only", 2).is_err());
 }
 
+fn models_url(endpoint: &str) -> String {
+    health::models_url(endpoint).unwrap().to_string()
+}
+
 #[test]
 fn models_url_trims_known_suffixes_only() {
     for (input, expected) in [
@@ -164,8 +168,37 @@ fn models_url_trims_known_suffixes_only() {
         ("http://x/v1/models/", "http://x/v1/models"),
         ("http://x/api/other", "http://x/api/other/models"),
     ] {
-        assert_eq!(health::models_url(input), expected);
+        assert_eq!(models_url(input), expected);
     }
+}
+
+#[test]
+fn existing_models_route_does_not_append_to_version_query() {
+    assert_eq!(
+        models_url("https://example.invalid:8443/v1/models/?v=2#ignored"),
+        "https://example.invalid:8443/v1/models?v=2"
+    );
+}
+
+#[test]
+fn models_url_preserves_host_named_like_a_route() {
+    assert_eq!(models_url("http://chat"), "http://chat/models");
+}
+
+#[test]
+fn models_url_preserves_ipv6_and_explicit_port() {
+    assert_eq!(
+        models_url("http://[::1]:8787/api/v1/chat?format=json"),
+        "http://[::1]:8787/models?format=json"
+    );
+}
+
+#[test]
+fn models_url_preserves_escaped_tenant_prefix() {
+    assert_eq!(
+        models_url("https://example.invalid:8443/org%2Fname/v1/chat/completions"),
+        "https://example.invalid:8443/org%2Fname/v1/models"
+    );
 }
 
 #[test]

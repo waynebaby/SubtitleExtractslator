@@ -50,3 +50,15 @@ SDK differences matter for deployments relying on .NET-specific credential provi
 Run `cargo test --locked translation::` and `python3 -B tests/translation_contract.py` after building. To repeat the same HTTP, authorization and concurrency checks against the reference apphost, set `SUBTITLE_TEST_CLI` to its absolute path. The fake endpoint accepts both the .NET chunked request body and Rust requests with Content-Length. It checks that a reachable 404 /models still permits translation, that output survives reversed completion order, and that failed requests leave the destination unwritten. All filesystem writes during the HTTP tests use a temporary directory.
 
 The Rust Markdown history redacts configured API keys and endpoint URL credentials or query strings. Error snapshots point to this protected history. The history still contains input text and the provider response, so choose a private temporary directory.
+
+### Endpoints with a query string or trailing slash
+
+A loopback translation request to `/v1/chat/completions?api-version=2025-02-01` reached the correct POST path but probed `/v1/chat/completions?api-version=2025-02-01/models`. Both implementations originally matched suffixes against the entire URL. This also selected the wrong payload for `/api/v1/chat?stream=false` and `/api/v1/chat/`. Cover a versioned chat URL, URL-encoded parameters on a nested Claude route, an existing models path, and a local chat URL with a query or trailing slash. Determine the route from the path, preserve query parameters on the derived health request and send the POST to the exact configured URL. A bare `/v1` is not expanded to a chat route.
+
+### Authenticated bitmap OCR
+
+With a loopback `LLM_ENDPOINT`, `LLM_AUTH_TYPE=key` and a dummy key, the historical CLI and initial Rust port sent a Bearer token to the health check but omitted it from PGS and VobSub generation requests. An endpoint enforcing authentication on both calls rejected OCR. The OCR request builder did not apply authentication. Cover PGS generation with retries, VobSub batches, explicit anonymous mode and the fallback OCR URL. Restrict credential routing to the explicitly configured primary endpoint. Keep sampling independent of HTTP credentials and prevent credentials from following cross-host redirects.
+
+### Models route authority
+
+For an endpoint named `http://chat`, matching the entire URL against the suffix `/chat` would consume the hostname. Only match the parsed path. Verify host-only, IPv6 and escaped-prefix endpoints with nonstandard ports and queries without sending any network requests.

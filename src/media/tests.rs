@@ -175,7 +175,12 @@ fn ocr_index_validation() {
 }
 #[test]
 fn packet_durations_and_timeline() {
-    let rows = packet_rows("N/A,1,40\n2.50,N/A,3\n-0.1,4,14\n");
+    let packets = packet_rows("N/A,1,40\n2.50,N/A,3\n-0.1,4,14\n");
+    assert_eq!(packets[0].size, 3);
+    let rows = bitmap::display_order(&packets)
+        .into_iter()
+        .map(|i| &packets[i])
+        .collect::<Vec<_>>();
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].start, 0);
     assert_eq!(rows[1].duration, 0);

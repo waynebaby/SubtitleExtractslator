@@ -1,3 +1,4 @@
+use super::provider::OcrAuth;
 use anyhow::{anyhow, ensure, Result};
 use reqwest::blocking::Client;
 use serde_json::Value;
@@ -37,51 +38,57 @@ impl Window {
     }
 }
 
-pub(super) fn models_url(endpoint: &str) -> String {
-    let url = endpoint.trim().trim_end_matches('/');
-    let lower = url.to_ascii_lowercase();
-    if lower.ends_with("/models") {
-        return url.to_string();
-    }
-    for suffix in [
-        "/chat/completions",
-        "/completions",
-        "/responses",
-        "/messages",
-        "/api/v1/chat",
-        "/v1/chat",
-        "/api/chat",
-        "/chat",
-        "/generate",
-    ] {
-        if lower.ends_with(suffix) {
-            return format!("{}/models", &url[..url.len() - suffix.len()]);
-        }
-    }
-    format!("{url}/models")
+pub(super) fn models_url(endpoint: &str) -> Result<reqwest::Url> {
+    // Only match the route. Keep the origin, explicit port and deployment query.
+    let mut url = reqwest::Url::parse(endpoint.trim())?;
+    url.set_fragment(None);
+    let path = url.path().trim_end_matches('/');
+    let lower = path.to_ascii_lowercase();
+    let models = if lower.ends_with("/models") {
+        path.to_owned()
+    } else {
+        let suffix = [
+            "/chat/completions",
+            "/completions",
+            "/responses",
+            "/messages",
+            "/api/v1/chat",
+            "/v1/chat",
+            "/api/chat",
+            "/chat",
+            "/generate",
+        ]
+        .into_iter()
+        .find(|suffix| lower.ends_with(suffix))
+        .unwrap_or_default();
+        format!("{}/models", &path[..path.len() - suffix.len()])
+    };
+    url.set_path(&models);
+    Ok(url)
 }
 
-pub fn ocr_health(endpoint: &str, model: &str) -> Result<()> {
-    check(endpoint, model, true)
-}
-
-pub fn check(endpoint: &str, model: &str, ocr: bool) -> Result<()> {
+pub(crate) fn check(endpoint: &str, model: &str, ocr_auth: Option<&OcrAuth>) -> Result<()> {
+    let ocr = ocr_auth.is_some();
     let purpose = if ocr { "bitmap OCR" } else { "translation" };
     ensure!(
         !endpoint.trim().is_empty(),
         "{purpose} requires a configured LLM_ENDPOINT, but no endpoint is set."
     );
-    let url = models_url(endpoint);
+    let request_url = models_url(endpoint)?;
+    let url = super::provider::display_url(request_url.as_str());
     let prefix = format!("{purpose} endpoint health check failed:");
     crate::log(
         "llm-health",
         &format!("Endpoint health check for {purpose}. modelsUrl={url} model={model}"),
     );
-    let mut get = Client::builder()
-        .timeout(Duration::from_secs(15))
-        .build()?
-        .get(&url);
-    if !super::provider::setting("LLM_AUTH_TYPE").eq_ignore_ascii_case("none") {
+    let mut client = Client::builder().timeout(Duration::from_secs(15));
+    if let Some(auth) = ocr_auth {
+        client = auth.configure(client);
+    }
+    let mut get = client.build()?.get(request_url);
+    if let Some(auth) = ocr_auth {
+        get = auth.apply(get)?;
+    } else if !super::provider::setting("LLM_AUTH_TYPE").eq_ignore_ascii_case("none") {
         if let Some(key) = super::provider::key() {
             get = get.bearer_auth(key);
         }
@@ -93,7 +100,10 @@ pub fn check(endpoint: &str, model: &str, ocr: bool) -> Result<()> {
         return Ok(());
     }
     let bytes = response.bytes().map_err(|e| {
-        anyhow!("{prefix} {url} returned HTTP 200 but the body could not be read ({e}).")
+        anyhow!(
+            "{prefix} {url} returned HTTP 200 but the body could not be read ({}).",
+            e.without_url()
+        )
     })?;
     if !ocr {
         return Ok(());

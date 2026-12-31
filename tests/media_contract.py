@@ -16,6 +16,7 @@ CLI = os.environ.get("SUBTITLE_TEST_CLI", ROOT / "target/debug/subtitle-extracts
 # decoded by the real apphost. FFmpeg copies a synthetic stream byte-for-byte.
 PROBE = """#!/bin/sh
 case "$*" in
+    *subtitle=*) printf '%s' "$FRAME_TIMES";;
     *packet=*) printf '%s' "$PACKET_TIMES";;
     *format=duration*) printf '%s' "$DURATION";;
     *) printf '{"streams":[{"index":4,"codec_name":"%s","tags":{"language":"eng"}}]}' "$CODEC";;
@@ -33,9 +34,9 @@ def dvd_packet():
                  [0, 0, 0, 16, 3, 50, 16, 4, 255, 255, 5, 0, 0, 63, 0, 0, 3, 6, 0, 4, 0, 8, 255])
 
 
-def sup_stream():
+def sup_stream(pts=90000):
     def segment(code, body):
-        return struct.pack(">2sIIBH", b"PG", 90000, 0, code, len(body)) + bytes(body)
+        return struct.pack(">2sIIBH", b"PG", pts, 0, code, len(body)) + bytes(body)
 
     return (segment(0x14, [0, 0, 1, 255, 128, 128, 255]) +
             segment(0x15, [0, 0, 0, 192, 0, 0, 8, 0, 2, 0, 1, 1, 1, 0, 0]) +
@@ -55,12 +56,22 @@ class Vision(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        if self.path.startswith("/identity?"):
+            self.server.identity = self.headers
+            self.reply(200, {"access_token": "local-ocr-token", "expires_on": "4070908800",
+                             "token_type": "Bearer", "resource": "https://model.invalid"})
+            return
         self.server.health.append(self.path)
+        self.server.headers.append(self.headers)
         self.reply(200, {"data": [{"id": "local-vision", "state": "ready", "input_modalities": ["image"]}]})
 
     def do_POST(self):
         request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         self.server.messages.append(request)
+        self.server.headers.append(self.headers)
+        if getattr(self.server, "required_auth", None) and self.headers.get("Authorization") != self.server.required_auth:
+            self.reply(401, {"error": "missing test authorization"})
+            return
         status, text = self.server.responses.pop(0)
         self.reply(status, {"choices": [{"message": {"content": text}}]})
 
@@ -80,10 +91,11 @@ class MediaContract(unittest.TestCase):
             path.chmod(0o700)
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Vision)
         self.addCleanup(self.server.server_close)
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        threading.Thread(target=self.server.serve_forever, args=(0.05,), daemon=True).start()
         self.addCleanup(self.server.shutdown)
         self.server.health, self.server.messages, self.server.responses = [], [], []
-        self.env = dict(os.environ, FFMPEG_BIN_DIR=str(root), SUBTITLEEXTRACTSLATOR_TEMPDIR=str(root),
+        self.server.headers = []
+        self.env = dict(PATH=os.environ["PATH"], FFMPEG_BIN_DIR=str(root), SUBTITLEEXTRACTSLATOR_TEMPDIR=str(root),
                         LLM_MODEL="local-vision", LLM_AUTH_TYPE="none", LLM_RETRY_COUNT="2",
                         LLM_ENDPOINT=f"http://127.0.0.1:{self.server.server_port}/v1/chat/completions",
                         STREAM=str(self.source), CODEC="dvd_subtitle", PACKET_TIMES="1,3,39\n2.2,N/A,39\n")
@@ -94,6 +106,66 @@ class MediaContract(unittest.TestCase):
 
     def extract(self):
         return self.run_cli("extract", "--input", self.source, "--out", self.output)
+
+    def test_dvd_key_on_both_health_and_generation(self):
+        self.env.update(LLM_AUTH_TYPE="key", LLM_API_KEY="dummy-vision")
+        self.server.required_auth = "Bearer dummy-vision"
+        self.server.responses = [(200, "[1]\nTest")]
+        result = self.extract()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([h.get("Authorization") for h in self.server.headers], ["Bearer dummy-vision"] * 2)
+        self.assertNotIn("dummy-vision", result.stdout + result.stderr)
+
+    def test_pgs_preserves_inferred_credential_through_reasoning_retry(self):
+        self.source.write_bytes(sup_stream())
+        self.env.pop("LLM_AUTH_TYPE")
+        self.env.update(CODEC="hdmv_pgs_subtitle", OPENAI_API_KEY="dummy-pgs")
+        self.server.required_auth = "Bearer dummy-pgs"
+        self.server.responses = [(400, ""), (200, "OK")]
+        result = self.extract()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([h.get("Authorization") for h in self.server.headers], ["Bearer dummy-pgs"] * 3)
+        self.assertEqual([m["reasoning"] for m in self.server.messages], ["off", "low"])
+
+    def test_dvd_azure_identity_token_is_used_only_for_model_requests(self):
+        self.env.update(LLM_AUTH_TYPE="azure-rbac", LLM_AZURE_SCOPE="https://model.invalid/.default",
+                        IDENTITY_ENDPOINT=f"http://127.0.0.1:{self.server.server_port}/identity",
+                        IDENTITY_HEADER="local-only")
+        self.server.required_auth = "Bearer local-ocr-token"
+        self.server.responses = [(200, "[1]\nOK")]
+        result = self.extract()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.server.identity["X-IDENTITY-HEADER"], "local-only")
+        self.assertNotIn("Authorization", self.server.identity)
+        self.assertEqual([h.get("Authorization") for h in self.server.headers], ["Bearer local-ocr-token"] * 2)
+        for h in self.server.headers:
+            self.assertNotIn("X-IDENTITY-HEADER", h)
+
+    def test_key_mode_requires_an_openai_credential_before_ocr(self):
+        self.env.update(LLM_AUTH_TYPE="key", ANTHROPIC_API_KEY="other-provider")
+        result = self.extract()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("requires LLM_API_KEY or OPENAI_API_KEY", result.stderr)
+        self.assertFalse(self.server.headers)
+        self.assertFalse(self.output.exists())
+
+    def test_ocr_none_ignores_key_for_both_calls(self):
+        self.env.update(LLM_AUTH_TYPE="none", LLM_API_KEY="unused")
+        self.check_anonymous_ocr()
+
+    def test_secondary_ocr_url_never_receives_translation_key(self):
+        self.env.update(LLM_AUTH_TYPE="key", LLM_API_KEY="translation-only",
+                        SUBTITLEEXTRACTSLATOR_BITMAP_OCR_ENDPOINT=self.env.pop("LLM_ENDPOINT"))
+        self.check_anonymous_ocr()
+
+    def check_anonymous_ocr(self):
+        self.server.responses = [(200, "[1]\nOK")]
+        result = self.extract()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(self.server.headers), 2)
+        for h in self.server.headers:
+            for header in ("Authorization", "api-key", "x-api-key"):
+                self.assertNotIn(header, h)
 
     def test_dvd_duplicate_timeline_and_retry(self):
         self.server.responses = [(200, "missing markers"), (200, "[1]\nline one\nline two")]
@@ -111,6 +183,72 @@ class MediaContract(unittest.TestCase):
         self.assertIn("00:00:02,200 --> 00:00:04,200", srt)
         self.assertEqual(srt.count("line one\nline two"), 2)
 
+    def frame_times(self, *frames):
+        self.env["FRAME_TIMES"] = json.dumps({"frames": [
+            {"pts_time": str(start), "start_display_time": low, "end_display_time": high}
+            for start, low, high in frames
+        ]})
+
+    def test_dvd_joins_split_display_with_backward_pts(self):
+        self.source.write_bytes(dvd_packet())
+        self.env["PACKET_TIMES"] = "1.009,N/A,20\n1.000,N/A,19\n"
+        self.frame_times((1, 0, 2696))
+        self.server.responses = [(200, "[1]\njoined")]
+        result = self.extract()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        manifest = json.loads(Path(json.loads(result.stdout)["ArtifactManifestPath"]).read_bytes())
+        self.assertEqual((manifest["PacketCount"], manifest["DecodedImageCount"]), (2, 1))
+        self.assertEqual(self.output.read_text("utf-8-sig").strip(),
+                         "1\n00:00:01,000 --> 00:00:03,696\njoined")
+
+    def test_dvd_three_fragments_and_one_whole_preserve_distinct_cues(self):
+        self.env["PACKET_TIMES"] = "1,N/A,11\n1.1,N/A,17\n1.2,N/A,11\n3,1,39\n"
+        self.frame_times((1.2, 100, 5000), (3, 0, 1000))
+        self.server.responses = [(200, "[1]\nrepeat")]
+        result = self.extract()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        cues = self.output.read_text("utf-8-sig").strip().split("\n\n")
+        self.assertEqual(cues, ["1\n00:00:01,300 --> 00:00:03,000\nrepeat",
+                                "2\n00:00:03,000 --> 00:00:04,000\nrepeat"])
+        self.assertEqual(len(self.server.messages[0]["messages"][0]["content"]), 2)
+
+    def test_dvd_fragment_bounds_must_match_exactly(self):
+        for cut in (38, 40):
+            with self.subTest(cut=cut):
+                self.source.write_bytes((dvd_packet() * 2)[:cut])
+                self.env["PACKET_TIMES"] = f"1,1,20\n1,1,{cut-20}\n"
+                self.frame_times((1, 0, 1000))
+                result = self.extract()
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("fragment", result.stderr.lower())
+                self.assertFalse(self.output.exists())
+                self.assertFalse(self.server.health)
+
+    def test_dvd_fragment_frame_count_and_timestamp_must_match(self):
+        self.source.write_bytes(dvd_packet())
+        self.env["PACKET_TIMES"] = "1,0,20\n1.1,0,19\n"
+        for frames in [[], [(9, 0, 500)], [(1, 0, 500), (1.1, 0, 500)]]:
+            with self.subTest(frames=frames):
+                self.frame_times(*frames)
+                result = self.extract()
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("frame", result.stderr.lower())
+                self.assertFalse(self.output.exists())
+                self.assertFalse(self.server.health)
+
+    def test_dvd_out_of_order_packets_keep_text_bound_to_image(self):
+        second = bytearray(dvd_packet() + b"\0")
+        second[1] = len(second)
+        second[9] = 0
+        self.source.write_bytes(dvd_packet() + second)
+        self.env["PACKET_TIMES"] = "5,1,39\n2,1,40\n"
+        self.server.responses = [(200, "[1]\nlater\n[2]\nearlier")]
+        result = self.extract()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        cues = self.output.read_text("utf-8-sig").strip().split("\n\n")
+        self.assertEqual(cues, ["1\n00:00:02,000 --> 00:00:03,000\nearlier",
+                                "2\n00:00:05,000 --> 00:00:06,000\nlater"])
+
     def test_dvd_rejects_corrupt_timeline_before_ocr(self):
         self.env["PACKET_TIMES"] = "1,1,39\n"
         result = self.extract()
@@ -125,6 +263,29 @@ class MediaContract(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("empty text", result.stderr)
         self.assertFalse(self.output.exists())
+
+    def extract_raw_sup(self, name, *starts):
+        # Real FFmpeg, so the test detects its input timestamp normalization.
+        self.env.pop("FFMPEG_BIN_DIR")
+        self.source = self.source.with_name(name)
+        self.source.write_bytes(b"".join(sup_stream(pts) for pts in starts))
+        self.server.responses = [(200, "Visible") for _ in starts]
+        result = self.extract()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return self.output.read_text("utf-8-sig").strip().split("\n\n")
+
+    def test_pgs_raw_delayed_first_display(self):
+        self.assertEqual(self.extract_raw_sup("delayed.sup", 679846 * 90),
+                         ["1\n00:11:19,846 --> 00:11:21,846\nVisible"])
+
+    def test_pgs_raw_fractional_display(self):
+        self.assertEqual(self.extract_raw_sup("fractional.sup", 6072),
+                         ["1\n00:00:00,067 --> 00:00:02,067\nVisible"])
+
+    def test_pgs_raw_uppercase_extension_and_multiple_displays(self):
+        self.assertEqual(self.extract_raw_sup("multiple frames.SUP", 90000, 315000),
+                         ["1\n00:00:01,000 --> 00:00:03,500\nVisible",
+                          "2\n00:00:03,500 --> 00:00:05,500\nVisible"])
 
     def test_pgs_reasoning_fallback(self):
         self.source.write_bytes(sup_stream())

@@ -75,16 +75,18 @@ impl Packet {
     }
 }
 
+fn ticks(s: &str) -> Option<i64> {
+    s.trim()
+        .parse::<f64>()
+        .ok()
+        .filter(|n| n.is_finite())
+        .map(|n| (n.max(0.) * TICKS as f64) as i64)
+}
+
+// The FFmpeg packet dump is in demux order, including palette updates and
+// fragments. Reordering these rows before decoding corrupts byte boundaries.
 pub(super) fn packet_rows(csv: &str) -> Vec<Packet> {
-    let ticks = |s: &str| {
-        s.trim()
-            .parse::<f64>()
-            .ok()
-            .filter(|n| n.is_finite())
-            .map(|n| (n.max(0.) * TICKS as f64) as i64)
-    };
-    let mut rows: Vec<_> = csv
-        .lines()
+    csv.lines()
         .filter_map(|line| {
             let mut parts = line.split(',');
             Some(Packet {
@@ -97,9 +99,106 @@ pub(super) fn packet_rows(csv: &str) -> Vec<Packet> {
                     .max(0) as usize,
             })
         })
-        .collect();
-    rows.sort_by_key(|p| p.start);
-    rows
+        .collect()
+}
+
+pub(super) fn display_order(packets: &[Packet]) -> Vec<usize> {
+    let mut order: Vec<_> = (0..packets.len()).collect();
+    order.sort_by_key(|&i| packets[i].start);
+    order
+}
+
+// One DVD subpicture can span several demuxed packets. Accept a join only
+// when the encoded length ends exactly on a packet boundary. Never guess a
+// split inside a packet, or recover an incomplete frame by dropping bytes.
+fn subpictures(
+    packets: Vec<Packet>,
+    data: &[u8],
+    input: &str,
+    order: usize,
+) -> Result<Vec<Packet>> {
+    let mut groups = Vec::new();
+    let mut offset = 0;
+    let mut i = 0;
+    while i < packets.len() {
+        let first = i;
+        let mut size = packets[i].size;
+        let declared = vobsub::declared_size(&data[offset..])
+            .ok_or_else(|| anyhow!("Truncated VOBSub fragment header at packet {}", i + 1))?;
+        i += 1;
+        if declared > size {
+            while i < packets.len() && size < declared {
+                size += packets[i].size;
+                i += 1;
+            }
+            ensure!(
+                size == declared,
+                "VOBSub fragments do not match declared size at packet {}.",
+                first + 1
+            );
+        }
+        groups.push((first..i, size));
+        offset += size;
+    }
+    if groups.len() == packets.len() {
+        return Ok(packets);
+    }
+
+    // For a fragmented unit only the decoder can tell which packet PTS
+    // applies. Require FFprobe to corroborate each whole display unit.
+    let text = run(
+        "ffprobe",
+        &[
+            "-v",
+            "error",
+            "-select_streams",
+            &format!("s:{order}"),
+            "-show_frames",
+            "-show_entries",
+            "subtitle=pts_time,start_display_time,end_display_time",
+            "-of",
+            "json",
+            input,
+        ],
+    )?;
+    let probe: Value = serde_json::from_str(&text)?;
+    let frames = probe["frames"]
+        .as_array()
+        .ok_or_else(|| anyhow!("Missing VOBSub frame timeline."))?;
+    ensure!(
+        frames.len() == groups.len(),
+        "VOBSub frame count mismatch. expected={} actual={}",
+        groups.len(),
+        frames.len()
+    );
+    let mut result = Vec::with_capacity(groups.len());
+    for ((range, size), frame) in groups.into_iter().zip(frames) {
+        let pts = frame["pts_time"]
+            .as_str()
+            .and_then(ticks)
+            .ok_or_else(|| anyhow!("Missing VOBSub frame PTS."))?;
+        ensure!(
+            packets[range].iter().any(|p| p.start == pts),
+            "VOBSub frame PTS does not match packet timeline."
+        );
+        let start = frame["start_display_time"].as_u64().unwrap_or(0);
+        let end = frame["end_display_time"].as_u64().unwrap_or(0);
+        ensure!(
+            start < u32::MAX as u64 && end <= u32::MAX as u64,
+            "Invalid VOBSub frame duration."
+        );
+        let duration = if end == u32::MAX as u64 {
+            0
+        } else {
+            end.saturating_sub(start)
+        };
+        result.push(Packet {
+            start: pts.saturating_add(start as i64 * 10000),
+            duration: duration as i64 * 10000,
+            size,
+        });
+    }
+    Ok(result)
 }
 
 pub(super) fn format_time(ticks: i64) -> String {
@@ -152,20 +251,23 @@ impl Job<'_> {
         let png = self.dir.join("png");
         fs::create_dir_all(&png)?;
         let sup = self.dir.join("subtitle.sup");
-        run(
-            "ffmpeg",
-            &[
-                "-nostdin",
-                "-y",
-                "-i",
-                self.input,
-                "-map",
-                &format!("0:s:{}", self.order),
-                "-c:s",
-                "copy",
-                &sup.to_string_lossy(),
-            ],
-        )?;
+        // A standalone SUP already carries its display times on the media
+        // timeline. FFmpeg's default rebasing drops its initial delay.
+        let raw = Path::new(self.input)
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("sup"));
+        let stream = format!("0:s:{}", self.order);
+        let output = sup.to_string_lossy();
+        let mut args = vec!["-nostdin", "-y"];
+        if raw {
+            args.push("-copyts");
+        }
+        args.extend(["-i", self.input, "-map", &stream, "-c:s", "copy"]);
+        if raw {
+            args.extend(["-avoid_negative_ts", "disabled"]);
+        }
+        args.push(&output);
+        run("ffmpeg", &args)?;
         let frames = pgs::decode(&fs::read(&sup)?, &png)?;
         timeline(&self.dir.join("timeline.json"), &frames)?;
         self.manifest["SupPath"] = json!(sup);
@@ -245,9 +347,11 @@ impl Job<'_> {
             data.len(),
             self.dir.display()
         );
+        let packet_count = packets.len();
+        let packets = subpictures(packets, &data, self.input, self.order)?;
         let mut decoder = vobsub::Decoder::default();
         let mut pos = 0;
-        let mut frames = Vec::new();
+        let mut paths = Vec::new();
         let mut unique = Vec::new();
         let mut ids = HashMap::new();
         let mut mapping = Vec::new();
@@ -270,17 +374,23 @@ impl Job<'_> {
                 unique.push(path.clone());
                 unique.len() - 1
             }));
-            frames.push(Frame {
-                path,
-                start: packet.start,
-                end: packet.start.saturating_add(packet.duration),
-            });
+            paths.push(path);
         }
+        let order = display_order(&packets);
+        let frames: Vec<_> = order
+            .iter()
+            .map(|&i| Frame {
+                path: paths[i].clone(),
+                start: packets[i].start,
+                end: packets[i].start.saturating_add(packets[i].duration),
+            })
+            .collect();
         timeline(&self.dir.join("timeline.json"), &frames)?;
         let texts = ocr::Settings::new(retry)?.dvd(&unique)?;
         let mut cues = Vec::new();
-        for (i, packet) in packets.iter().enumerate() {
-            let lines = ocr::lines(&texts[mapping[i]]);
+        for (i, &source) in order.iter().enumerate() {
+            let packet = &packets[source];
+            let lines = ocr::lines(&texts[mapping[source]]);
             ensure!(
                 !lines.is_empty(),
                 "VOBSub OCR produced empty text for packet {}/{} (frame {}). Refusing to write a \
@@ -293,12 +403,12 @@ impl Job<'_> {
             cues.push(Cue {
                 index: i as i32 + 1,
                 start: packet.start / 10000,
-                end: packet.end(packets.get(i + 1).map(|p| p.start)) / 10000,
+                end: packet.end(order.get(i + 1).map(|&next| packets[next].start)) / 10000,
                 lines,
             });
         }
         self.manifest["FramesDirectory"] = json!(folder);
-        self.manifest["PacketCount"] = json!(packets.len());
+        self.manifest["PacketCount"] = json!(packet_count);
         self.manifest["DecodedImageCount"] = json!(packets.len());
         self.manifest["UniqueImageCount"] = json!(unique.len());
         write_meta(&self.dir.join("manifest.json"), &self.manifest)?;

@@ -26,6 +26,14 @@ fn read_offset(bytes: &[u8], wide: bool) -> Option<usize> {
     )
 }
 
+pub(super) fn declared_size(bytes: &[u8]) -> Option<usize> {
+    if bytes.starts_with(&[0, 0]) {
+        read_offset(&bytes[2..], true)
+    } else {
+        read_offset(bytes, false)
+    }
+}
+
 fn span(bytes: &[u8]) -> usize {
     let start = bytes[0] as usize * 16 + (bytes[1] >> 4) as usize;
     let end = (bytes[1] & 15) as usize * 256 + bytes[2] as usize;
