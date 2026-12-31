@@ -23,3 +23,5 @@ Running the .NET CLI contracts concurrently with the Rust tests once produced a 
 ### User-Agent parity regression
 
 Reproduce with `subtitle auth login` against the loopback service and `--opensubtitles-user-agent "App/1.0 Extra"`. Before the correction, Rust accepted the login and persisted the credentials. .NET rejected the extra product before contacting the server. The initial implementation delegated validation to the HTTP header parser, which permits arbitrary header text. The reference uses `ProductInfoHeaderValue.Parse`, requiring one product or one comment. Add contracts before changing the parser for a missing version after a slash, whitespace normalization around the slash, and nested comments. Also cover a malformed comment and the original extra-product case.
+
+On Linux x64 all 20 loopback CLI/MCP tests passed on both the NuGet 0.2.9-beta reference executable and the Rust debug executable. All seven Rust unit tests passed. The reference invocation used `TEST_DOTNET_REFERENCE=1` for the documented cross-origin header difference. No real OpenSubtitles account or external service was used.

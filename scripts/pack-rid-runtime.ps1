@@ -10,7 +10,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-$python = if (Get-Command python3 -ErrorAction SilentlyContinue) { "python3" } else { "python" }
+$python = if (Get-Command python -ErrorAction SilentlyContinue) { "python" } else { "python3" }
 $packArgs = @((Join-Path $PSScriptRoot "pack_rust.py"), $Rid, $PackageVersion, "--output-root", $OutputRoot)
 if ($Configuration -eq "Debug") { $packArgs += "--debug" }
 & $python @packArgs

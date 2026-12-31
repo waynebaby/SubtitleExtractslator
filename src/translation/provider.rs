@@ -272,9 +272,17 @@ fn output(value: &Value, claude: bool) -> String {
             .join("\n")
     } else {
         ["output_text", "output", "content", "message"]
-            .iter()
-            .map(|key| content(&value[key], true))
-            .find(|s| !s.trim().is_empty())
+            .into_iter()
+            .find_map(|key| {
+                // Explicit output/content strings are authoritative. A blank
+                // string triggers a retry instead of using an unrelated field.
+                let field = &value[key];
+                if matches!(key, "output" | "content") && field.is_string() {
+                    return field.as_str().map(str::to_owned);
+                }
+                let text = content(field, true);
+                (!text.trim().is_empty()).then_some(text)
+            })
             .or_else(|| {
                 value["choices"].as_array()?.iter().find_map(|choice| {
                     let text = content(&choice["message"]["content"], true);
@@ -325,15 +333,35 @@ pub(super) fn indexed(text: &str, expected: usize) -> Result<Vec<String>> {
         .ok_or_else(|| anyhow!("LLM returned invalid line count. Expected {expected}, received 0."))
 }
 
+fn task_scope(route: &str) -> String {
+    format!("{route}-{}", azure_core::Uuid::new_v4().simple())
+}
+
+fn health_bucket(scope: &str, model: &str, lang: &str) -> String {
+    fn label<'s>(value: &'s str, fallback: &'static str) -> &'s str {
+        match value.trim() {
+            "" => fallback,
+            text => text,
+        }
+    }
+    format!(
+        "{}|{}|{}",
+        label(scope, "task-unknown"),
+        label(model, "model-unknown"),
+        label(lang, "lang-unknown")
+    )
+}
+
 pub(super) struct Provider<'a> {
     config: Settings,
     http: Option<Http>,
     window: Mutex<Window>,
+    bucket: String,
     lang: &'a str,
 }
 
 impl<'a> Provider<'a> {
-    pub fn new(lang: &'a str, retry: Option<i32>) -> Result<Self> {
+    pub fn new(lang: &'a str, retry: Option<i32>, route: &str) -> Result<Self> {
         let config = Settings::load(retry)?;
         let http = if crate::is_mcp() {
             None
@@ -345,8 +373,11 @@ impl<'a> Provider<'a> {
                 azure: (config.auth == "azure-rbac").then(Azure::new).transpose()?,
             })
         };
+        let bucket = health_bucket(&task_scope(route), &config.model, lang);
+        log("llm", &format!("Response health bucket={bucket}"));
         Ok(Self {
             config,
+            bucket,
             http,
             window: Mutex::default(),
             lang,
@@ -385,7 +416,14 @@ impl<'a> Provider<'a> {
                     qualified,
                     data: &data,
                 };
-                record.write(result.as_ref().err())?;
+                for &prefix in history_files(data.error_prefix, result.is_err()) {
+                    let error = if prefix == "llm-io-error" {
+                        result.as_ref().err()
+                    } else {
+                        None
+                    };
+                    record.write(prefix, error)?;
+                }
             }
             match result {
                 Ok(lines) => return Ok(lines),
@@ -447,6 +485,15 @@ impl<'a> Provider<'a> {
     }
 }
 
+// Decoded responses are recorded before subtitle validation in the reference.
+fn history_files(reason: Option<&str>, failed: bool) -> &'static [&'static str] {
+    match (failed, reason) {
+        (false, _) => &["llm-io"],
+        (true, Some("llm-empty-output" | "llm-linecount-mismatch")) => &["llm-io", "llm-io-error"],
+        (true, _) => &["llm-io-error"],
+    }
+}
+
 struct Record<'a> {
     provider: &'a Provider<'a>,
     unit: &'a Unit<'a>,
@@ -459,16 +506,11 @@ struct Record<'a> {
 }
 
 impl Record<'_> {
-    fn write(&self, error: Option<&anyhow::Error>) -> Result<()> {
+    fn write(&self, prefix: &str, error: Option<&anyhow::Error>) -> Result<()> {
         use std::{fs, io::Write};
         let cfg = &self.provider.config;
         let dir = crate::temp_root().join("translatehistory");
         fs::create_dir_all(&dir)?;
-        let prefix = if error.is_some() {
-            "llm-io-error"
-        } else {
-            "llm-io"
-        };
         let tag = format!(
             "{prefix}.main-{}.attempt-{}-of-{}.{}.",
             self.unit.group,
@@ -510,10 +552,7 @@ impl Record<'_> {
             ("outputTokens", self.data.tokens.to_string()),
             ("responseBytes", self.data.bytes.to_string()),
             ("healthSampleQualified", self.qualified.to_string()),
-            (
-                "healthBucket",
-                format!("{}|{}", cfg.model, self.provider.lang),
-            ),
+            ("healthBucket", self.provider.bucket.clone()),
             ("healthSampleCount", self.health.count.to_string()),
             ("healthAverageBytes", format!("{:.1}", self.health.average)),
             ("healthGuardThresholdBytes", self.health.guard.to_string()),
@@ -542,7 +581,7 @@ impl Record<'_> {
         }
         let (_, path) = file.keep()?;
         log("llm", &format!("LLM I/O dump written: {}", path.display()));
-        if let Some(prefix) = self.data.error_prefix {
+        if let (Some(prefix), Some(_)) = (self.data.error_prefix, error) {
             crate::snapshot(
                 prefix,
                 "translate",
@@ -569,6 +608,84 @@ mod tests {
             reasoning: String::new(),
             attempts: 1,
         }
+    }
+
+    #[test]
+    fn empty_output_string_prevents_content_fallback() {
+        let response = json!({"output":"", "content":"[1] unrelated"});
+        assert_eq!(output(&response, false), "");
+    }
+
+    #[test]
+    fn whitespace_content_string_prevents_choices_fallback() {
+        let response = json!({"content":" \t", "choices":[{"text":"[1] unrelated"}]});
+        assert_eq!(output(&response, false), " \t");
+    }
+
+    #[test]
+    fn reasoning_only_output_defers_to_an_explicit_empty_content() {
+        let response = json!({"output":[{"type":"reasoning","text":"ignored"}],
+            "content":"", "message":{"text":"[1] unrelated"}});
+        assert_eq!(output(&response, false), "");
+    }
+
+    #[test]
+    fn blank_output_text_allows_structured_fallback() {
+        let response = json!({"output_text":" ", "output":[{"text":"[1] valid"}], "content":""});
+        assert_eq!(output(&response, false), "[1] valid");
+    }
+
+    #[test]
+    fn health_bucket_trims_components_without_changing_case() {
+        assert_eq!(
+            health_bucket(" translate-ab ", " Model-A ", " zh-CN "),
+            "translate-ab|Model-A|zh-CN"
+        );
+    }
+
+    #[test]
+    fn empty_health_bucket_components_use_documented_placeholders() {
+        assert_eq!(
+            health_bucket("", "  ", "\t"),
+            "task-unknown|model-unknown|lang-unknown"
+        );
+    }
+
+    #[test]
+    fn each_task_has_its_own_scope_and_route() {
+        let first = task_scope("translate");
+        let second = task_scope("translate");
+        assert_ne!(first, second);
+        let id = first.strip_prefix("translate-").unwrap();
+        assert_eq!(id.len(), 32);
+        assert!(id.bytes().all(|b| b.is_ascii_hexdigit()));
+        assert!(task_scope("workflow").starts_with("workflow-"));
+    }
+
+    #[test]
+    fn history_preserves_both_entries_for_incomplete_cues() {
+        assert_eq!(
+            history_files(Some("llm-linecount-mismatch"), true),
+            ["llm-io", "llm-io-error"]
+        );
+    }
+
+    #[test]
+    fn history_preserves_both_entries_for_empty_output() {
+        assert_eq!(
+            history_files(Some("llm-empty-output"), true),
+            ["llm-io", "llm-io-error"]
+        );
+    }
+
+    #[test]
+    fn history_does_not_create_a_success_entry_on_transport_failure() {
+        assert_eq!(history_files(None, true), ["llm-io-error"]);
+        assert_eq!(
+            history_files(Some("llm-http-error"), true),
+            ["llm-io-error"]
+        );
+        assert_eq!(history_files(None, false), ["llm-io"]);
     }
 
     #[test]

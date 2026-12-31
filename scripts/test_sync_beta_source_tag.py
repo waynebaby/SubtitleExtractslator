@@ -163,6 +163,26 @@ class SyncBetaSourceTagTests(unittest.TestCase):
             sync_beta_source_tag.sync("0.2.9-beta")
         self.assertEqual(self.remote_git("rev-parse", sync_beta_source_tag.TAG_REF), self.old)
 
+    def test_stable_sync_isolated_from_beta(self):
+        skill = self.work / sync_beta_source_tag.SKILL_PATH
+        skill.write_text("---\nmetadata:\n  version: 0.2.10\n  channel: stable\n---\n")
+        self.git("commit", "-qam", "stable metadata")
+        self.git("push", "-q", "origin", "HEAD:main")
+        sync_beta_source_tag.sync("0.2.10", channel="stable")
+        self.assertEqual(self.remote_git("rev-parse", "refs/tags/nuget-stable-latest"), self.git("rev-parse", "HEAD"))
+        self.assertEqual(self.remote_git("rev-parse", sync_beta_source_tag.TAG_REF), self.old)
+
+    def test_stable_sync_rejects_beta(self):
+        self.git("push", "-q", "origin", "HEAD:main")
+        with self.assertRaisesRegex(ValueError, "Invalid stable version"):
+            sync_beta_source_tag.sync("0.2.9-beta", channel="stable")
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            sync_beta_source_tag.sync("0.2.9", channel="stable")
+
+    def test_stable_sync_requires_main_head(self):
+        with self.assertRaisesRegex(ValueError, "Main branch changed"):
+            sync_beta_source_tag.sync("0.2.9", channel="stable")
+
     def test_workflow_updates_tag_only_after_published_metadata(self):
         workflow = (ROOT / ".github/workflows/release-nuget-beta.yml").read_text()
         self.assertIn("group: release-nuget-beta", workflow)

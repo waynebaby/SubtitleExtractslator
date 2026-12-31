@@ -190,10 +190,10 @@ fn batch(a: &Args) -> Result<Value> {
         Path::new(list).is_file(),
         "Input list file not found: {list}"
     );
-    let source = fs::read_to_string(list)?;
+    let source = crate::translation::decode_text(&fs::read(list)?);
     let mut inputs = source
         .trim_start_matches('\u{feff}')
-        .lines()
+        .split(['\r', '\n'])
         .map(str::trim)
         .filter(|s| !s.is_empty() && !s.starts_with('#'))
         .peekable();

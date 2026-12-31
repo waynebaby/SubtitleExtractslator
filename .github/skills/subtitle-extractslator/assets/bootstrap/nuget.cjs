@@ -130,6 +130,9 @@ function packageFiles(bytes, id, version, rid, executable) {
           bytes.toString('utf8', header + 30, header + 30 + nameLength) === name && start + compressed <= directory,
           'Inconsistent ZIP header: ' + name);
     if (key === '.signature.p7s') signed = size > 0;
+    if (id.startsWith('SubtitleExtractslator.Cli.') && key.startsWith('tools/')) {
+      check(name === prefix + executable || name === prefix + 'runtime.json', 'Unexpected Rust subtitle payload: ' + name);
+    }
     if (!key.endsWith('.nuspec') && !name.startsWith(prefix)) continue;
     const raw = bytes.subarray(start, start + compressed);
     const data = method === 8 ? inflateRawSync(raw, { maxOutputLength: size || 1 }) : raw;

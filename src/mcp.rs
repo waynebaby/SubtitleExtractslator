@@ -65,6 +65,7 @@ pub fn sample(params: Value) -> Result<String> {
         .iter()
         .filter(|b| b["type"] == "text")
         .filter_map(|b| b["text"].as_str())
+        .filter(|text| !text.trim().is_empty())
         .collect::<Vec<_>>()
         .join("\n"))
 }

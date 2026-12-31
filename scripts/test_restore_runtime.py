@@ -127,6 +127,10 @@ class RuntimeResolutionTests(unittest.TestCase):
                 if defect == "mismatch":
                     runtime["sha512"] = encoded(bytes(64))
                 archive.writestr(prefix + "runtime.json", json.dumps(runtime))
+            if defect in ("old.dll", "second.exe"):
+                archive.writestr(prefix + defect, "unexpected")
+            if defect == "foreign":
+                archive.writestr("tools/foreign/old", "unexpected")
             if defect in ("../outside", "C:/drive", r"..\escape", "CON.txt"):
                 archive.writestr(prefix + defect, "unsafe")
             if defect == "symlink":
@@ -383,6 +387,18 @@ verifyRid(process.argv[3], process.argv[4], '.', Date.now() + Number(process.arg
                 lock["runtime_restore"]["packages"][self.rid][field] = wrong
                 self.lock.write_text(json.dumps(lock))
                 self.invoke(failure="lock")
+
+    def test_rejects_extra_managed_payload(self):
+        self.package(self.cli_id, CLI, defect="old.dll")
+        self.invoke(failure="Unexpected Rust subtitle")
+
+    def test_rejects_alternate_entrypoint(self):
+        self.package(self.cli_id, CLI, defect="second.exe")
+        self.invoke(failure="Unexpected Rust subtitle")
+
+    def test_rejects_foreign_runtime_tree(self):
+        self.package(self.cli_id, CLI, defect="foreign")
+        self.invoke(failure="Unexpected Rust subtitle")
 
     def test_cross_bound_cli_identity(self):
         self.package(self.cli_id, CLI, defect="entrypoint")

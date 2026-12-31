@@ -219,3 +219,8 @@ jobs:
           } elseif ($LASTEXITCODE -ne 0) {
             throw "Could not inspect staged release metadata."
           }
+
+      - name: Sync stable source tag
+        env:
+          PACKAGE_VERSION: ${{ needs.release-stable.outputs.package_version }}
+        run: python3 scripts/sync_beta_source_tag.py --channel stable --version "$PACKAGE_VERSION"

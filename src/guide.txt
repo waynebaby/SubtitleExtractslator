@@ -10,11 +10,11 @@ Channels:
 Package indexes:
 - Stable: https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.md
 - Stable (zh-CN): https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.zh-CN.md
-- Beta: https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.md
-- Beta (zh-CN): https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.zh-CN.md
+- Beta: https://github.com/waynebaby/SubtitleExtractslator/blob/development/packages.beta.md
+- Beta (zh-CN): https://github.com/waynebaby/SubtitleExtractslator/blob/development/packages.beta.zh-CN.md
 
 Fallback when package feed is unavailable:
-- Use the corresponding verified Rust GitHub release fallback listed in the package indexes above.
+- Standalone CLI only. Verify the Rust GitHub release package and its SHA-512 sidecar. The skill requires NuGet.
 
 Typical command entry:
 - SubtitleExtractslator.Cli --mode cli probe --input "movie.mkv" --lang zh

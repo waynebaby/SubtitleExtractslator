@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,6 +42,31 @@ def validate(package, rid, version, expected=None):
             raise ValueError("Packaged executable differs from the Cargo build")
         if json.loads(archive.read(prefix + "runtime.json")) != manifest(rid, version, data):
             raise ValueError("Rust CLI identity mismatch")
+
+
+def smoke(package, rid, version):
+    """Execute the bytes extracted from the package on the actual target runner."""
+    entry = NAME + (".exe" if rid.startswith("win-") else "")
+    with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(package) as archive:
+        binary = Path(tmp) / entry
+        binary.write_bytes(archive.read(f"tools/{rid}/{entry}"))
+        binary.chmod(0o700)
+        if subprocess.check_output([binary, "--version"], text=True, timeout=20).strip() != version:
+            raise ValueError("Incorrect version in unpacked CLI")
+        caps = json.loads(subprocess.check_output([binary, "--capabilities"], timeout=20))
+        init = dict(protocolVersion="2025-06-18", capabilities={}, clientInfo=dict(name="pack", version="1"))
+        messages = [
+            dict(id=1, method="initialize", params=init), dict(method="notifications/initialized"),
+            dict(id=2, method="tools/list", params={}),
+        ]
+        wire = "".join(json.dumps(dict(jsonrpc="2.0", **m)) + "\n" for m in messages)
+        output = subprocess.check_output([binary, "--mode", "mcp"], input=wire, text=True, timeout=30)
+        responses = {r["id"]: r["result"] for r in map(json.loads, output.splitlines())}
+        if responses[1]["serverInfo"] != dict(name=NAME, version=version):
+            raise ValueError("Incorrect MCP server identity")
+        tools = {tool["name"] for tool in responses[2]["tools"]}
+        if len(tools) != 7 or tools != set(caps["mcpTools"]):
+            raise ValueError("MCP tool list does not match CLI capabilities")
 
 
 def pack(rid, version, root, debug):
@@ -80,6 +106,7 @@ def pack(rid, version, root, debug):
     subprocess.run(["dotnet", "pack", project, "--no-build", "--no-restore", "-o", packages, *props], check=True)
     package = packages / f"{info['package_id']}.{version}.nupkg"
     validate(package, rid, version, data)
+    smoke(package, rid, version)
     print(f"Verified {package}")
 
 

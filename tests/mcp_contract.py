@@ -78,6 +78,64 @@ class McpContract(unittest.TestCase):
                          ["1", "00:00:01,000 --> 00:00:03,000", "你好", "",
                           "2", "00:00:05,000 --> 00:00:07,000", "好吗？", ""])
 
+    def test_parallel_samples_in_reverse_reply_order(self):
+        self.start({"sampling": {}})
+        self.send(id=101, method="tools/call", params=dict(name="translate", arguments=dict(
+            input=str(ROOT / "samples/demo.en.srt"), output=str(self.out), lang="zh",
+            llmRetryCount=1, cuesPerGroup=1, bodySize=1)))
+        samples = [self.read(), self.read()]
+        self.assertNotEqual(samples[0]["id"], samples[1]["id"])
+        for request in reversed(samples):
+            self.assertEqual(request["method"], "sampling/createMessage")
+            prompt = request["params"]["messages"][0]["content"]["text"]
+            response = "你好" if "[1]\tHello there." in prompt else "好吗？"
+            self.send(id=request["id"], result=dict(role="assistant", model="local",
+                      content=dict(type="text", text="[1] " + response)))
+        self.assertTrue(self.body()["ok"])
+        self.assertEqual(self.out.read_text("utf-8-sig").splitlines()[2::4], ["你好", "好吗？"])
+
+    def sample_blocks(self, blocks):
+        self.start({"sampling": {}})
+        self.translate()
+        self.send(id=self.read()["id"], result=dict(role="assistant", model="local",
+                  content=[dict(type="text", text=b) for b in blocks]))
+        return self.body()["ok"]
+
+    def test_leading_blank_block(self):
+        self.assertTrue(self.sample_blocks([" " * 65536, "[1] 好\n[2] 好"]))
+
+    def test_trailing_blank_block(self):
+        self.assertTrue(self.sample_blocks(["[1] 好\n[2] 好", "\t" * 65536]))
+
+    def test_interleaved_blank_block(self):
+        self.assertTrue(self.sample_blocks(["[1] 好", "\n" * 65536, "[2] 好"]))
+
+    def test_only_blank_blocks(self):
+        self.assertFalse(self.sample_blocks(["", "  "]))
+        self.assertFalse(self.out.exists())
+
+    def missing_path(self, path):
+        self.start({"sampling": {}})
+        self.send(id=101, method="tools/call", params=dict(name="translate", arguments=dict(
+            input=str(path), output=str(self.out), lang="zh", llmRetryCount=1)))
+        return self.body()["error"]["message"]
+
+    def test_missing_parent(self):
+        path = self.root / "absent" / "test.srt"
+        self.assertEqual(self.missing_path(path), f"Could not find a part of the path '{path}'.")
+
+    def test_missing_leaf(self):
+        path = self.root / "absent.srt"
+        self.assertEqual(self.missing_path(path), f"Could not find file '{path}'.")
+
+    def test_missing_output_parent(self):
+        self.out = self.root / "absent" / "nested" / "test.srt"
+        self.start({"sampling": {}})
+        self.translate()
+        self.send(id=self.read()["id"], result=dict(role="assistant", model="local",
+                  content=dict(type="text", text="[1] 你好\n[2] 好吗？")))
+        self.assertEqual(self.body()["error"]["message"], f"Could not find a part of the path '{self.out}'.")
+
     def test_preserve_config(self):
         self.start({})
         cfg = self.root / "mcp.json"

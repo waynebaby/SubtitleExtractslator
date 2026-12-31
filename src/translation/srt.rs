@@ -1,4 +1,4 @@
-use anyhow::{bail, ensure, Context, Result};
+use anyhow::{anyhow, ensure, Result};
 use serde::{Serialize, Serializer};
 use std::{fs, path::Path};
 
@@ -122,14 +122,26 @@ pub fn serialize(cues: &[Cue]) -> String {
 }
 
 pub fn read(path: &Path) -> Result<Vec<Cue>> {
-    let bytes = match fs::read(path) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => bail!(
-            "Could not find file '{}'.",
-            std::path::absolute(path)?.display()
-        ),
-        result => result?,
-    };
-    let text = if bytes.starts_with(&[255, 254, 0, 0]) || bytes.starts_with(&[0, 0, 254, 255]) {
+    let bytes = fs::read(path).map_err(|e| file_error(path, e))?;
+    parse(&decode_text(&bytes))
+}
+
+fn file_error(path: &Path, error: std::io::Error) -> anyhow::Error {
+    let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_owned());
+    if error.kind() == std::io::ErrorKind::NotFound {
+        if absolute.parent().is_some_and(|dir| !dir.is_dir()) {
+            return anyhow!(
+                "Could not find a part of the path '{}'.",
+                absolute.display()
+            );
+        }
+        return anyhow!("Could not find file '{}'.", absolute.display());
+    }
+    error.into()
+}
+
+pub fn decode_text(bytes: &[u8]) -> String {
+    if bytes.starts_with(&[255, 254, 0, 0]) || bytes.starts_with(&[0, 0, 254, 255]) {
         let decode = if bytes[0] == 255 {
             u32::from_le_bytes
         } else {
@@ -156,12 +168,10 @@ pub fn read(path: &Path) -> Result<Vec<Cue>> {
                 .collect::<Vec<_>>(),
         )
     } else {
-        String::from_utf8_lossy(&bytes).into_owned()
-    };
-    parse(&text)
+        String::from_utf8_lossy(bytes).into_owned()
+    }
 }
 
 pub(super) fn save(path: &Path, cues: &[Cue]) -> Result<()> {
-    fs::write(path, format!("\u{feff}{}", serialize(cues)))
-        .with_context(|| format!("Could not write file '{}'.", path.display()))
+    fs::write(path, format!("\u{feff}{}", serialize(cues))).map_err(|error| file_error(path, error))
 }

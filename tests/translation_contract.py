@@ -94,6 +94,27 @@ class TranslationContract(unittest.TestCase):
         self.assertEqual(text, "\ufeff1\n00:00:01,000 --> 00:00:03,000\n你好\n\n2\n00:00:05,000 --> 00:00:07,000\n好吗？\n\n")
         return json.loads(result.stdout)
 
+    def test_batch_continues_after_failure_and_keeps_duplicate_order(self):
+        self.server.replies.extend([(200, {"output": REPLY}), (200, {"output": REPLY})])
+        out = Path(self.temp.name, "output dir")
+        inputs = Path(self.temp.name, "list.txt")
+        inputs.write_text(f"\ufeff# test\n{INPUT}\nnot-a-subtitle.mov\n{INPUT}\n", encoding="utf-8")
+        result = subprocess.run(
+            [CLI, "translate-batch", "--input-list", inputs, "--output-dir", out, "--lang", "zh",
+             "--env", f"LLM_ENDPOINT=http://127.0.0.1:{self.server.server_port}/api/v1/chat;LLM_AUTH_TYPE=none"],
+            env={"PATH": os.environ["PATH"], "SUBTITLEEXTRACTSLATOR_TEMPDIR": self.temp.name},
+            capture_output=True, text=True, timeout=25)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        body = json.loads(result.stdout)
+        self.assertEqual([body[k] for k in ("Total", "Succeeded", "Failed")], [3, 2, 1])
+        first, failed, last = body["Items"]
+        self.assertIn("*.srt", failed["Error"])
+        self.assertFalse(Path(failed["OutputPath"]).exists())
+        for item, name in ((first, "demo.en.zh.srt"), (last, "demo.en.2.zh.srt")):
+            self.assertEqual(item["OutputPath"], str(out / name))
+            self.assertTrue(item["Success"])
+            self.assertEqual((out / name).read_text("utf-8-sig").splitlines()[2::4], ["你好", "好吗？"])
+
     def test_openai_payload_and_response(self):
         self.server.replies.append((200, {"choices": [{"message": {"content": "<think>skip</think>\n" + REPLY}}]}))
         workflow = self.run_cli(OPENAI_API_KEY="test-only", LLM_REASONING="medium")

@@ -27,6 +27,18 @@ Run translate against a local /models mock and an SRT with timestamp 00:00:01,00
 
 Compare the first error line on inputs using an hour of 24, a minute of 61 or a second of 60. The Rust range check omitted the normalized token included by .NET in CLI and batch errors. Check hour, minute and second overflow separately and preserve the comma-to-dot normalization.
 
+### Empty OpenAI-style fields
+
+Serve an empty string in `output` together with valid indexed text in `content`, then serve a valid response to the next request. With two attempts allowed, the .NET 0.2.9-beta apphost made two requests and Rust made one. Rust used the same nonblank filter for all fields. The reference treats string-valued `output` and `content` as final, including blank values that trigger the existing retry policy. Tests cover an empty output before content, whitespace-only content before choices, an empty content after a reasoning-only block, and valid fallback from blank `output_text` to a structured result.
+
+### Translation health history correlation
+
+Translate with a model name surrounded by spaces and make the mock return one incomplete response before success. With `LLM_MODEL=" demo "`, the .NET 0.2.9-beta history used a shared `translate-<32 hex digits>|demo|zh` bucket throughout one task. Rust kept its monitoring window per task but logged only the untrimmed model and language. Add tests for trimming and case preservation, missing components, and distinct task scopes across sequential translations and the compound workflow.
+
+### History for rejected model output
+
+Using the same two-attempt fixture, the .NET apphost produced three Markdown files and Rust produced two. Rust emitted one file per attempt, losing the ordinary response record when a decoded HTTP result failed subtitle validation. Preserve both the response and validation-error records on incomplete or blank output, and keep one error record on a transport failure. Test all three situations independently.
+
 ## Azure identity and platform coverage
 
 The client uses Azure Identity for Rust and the configured `LLM_AZURE_SCOPE`, defaulting to `https://cognitiveservices.azure.com/.default`. Service-principal authentication uses `AZURE_TENANT_ID` and `AZURE_CLIENT_ID` plus either `AZURE_CLIENT_SECRET` or `AZURE_CLIENT_CERTIFICATE_PATH`. The certificate path accepts PFX or a combined PEM certificate and RSA private key. OpenSSL converts PEM to PKCS12 in memory. The SDK handles certificate assertions and token renewal. Its options honor `AZURE_CLIENT_CERTIFICATE_PASSWORD` and `AZURE_CLIENT_SEND_CERTIFICATE_CHAIN`. Other SDK providers cover federated workload identity, VM or App Service managed identity, Azure CLI and Azure Developer CLI.

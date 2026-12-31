@@ -10,11 +10,16 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def test_environment(root, env):
+    paths = ("PATH", "DOTNET_ROOT", "DOTNET_ROOT_X64", "DOTNET_ROOT_ARM64")
+    return {**{k: env[k] for k in paths if k in env}, "HOME": str(root),
+            "XDG_DATA_HOME": str(root), "SUBTITLEEXTRACTSLATOR_TEMPDIR": str(root)}
+
+
 def run(exe, args, root):
     result = subprocess.run([exe, *args, "--quiet"], cwd=root, text=True, capture_output=True,
                             timeout=25, stdin=subprocess.DEVNULL,
-                            env={"PATH": os.environ["PATH"], "HOME": str(root), "XDG_DATA_HOME": str(root),
-                                 "SUBTITLEEXTRACTSLATOR_TEMPDIR": str(root)})
+                            env=test_environment(root, os.environ))
     text = result.stdout
     if text.startswith("{"):
         text = json.loads(text)
@@ -22,7 +27,9 @@ def run(exe, args, root):
             text.pop("version")  # independently versioned builds
     else:
         text = text.replace("NativeAOT executable", "Rust executable").replace(
-            "corresponding latest GitHub release", "corresponding verified Rust GitHub release")
+            "Use the corresponding latest GitHub release fallback listed in the package indexes above.",
+            "Standalone CLI only. Verify the Rust GitHub release package and its SHA-512 sidecar. The skill requires NuGet."
+        ).replace("/main/packages.beta", "/development/packages.beta")
     # Ignore unique snapshot paths, diagnostic timing and FFmpeg discovery logs.
     error = result.stderr.split("Detailed error log:")[0].strip().splitlines()[-1:] if result.returncode else []
     return result.returncode, text, error
@@ -57,6 +64,15 @@ if __name__ == "__main__":
             shutil.copyfile(ROOT / "samples/demo.en.srt", root / name)
         (root / "list").write_text("# skip\nmovie.mov\nMOVIE.mp4\nmovie.mp4\n")
         (root / "empty").write_text("  \n# comment\n")
+        for name, encoding, bom, separator in [
+            ("utf16le", "utf-16-le", b"\xff\xfe", "\r\n"),
+            ("utf16be", "utf-16-be", b"\xfe\xff", "\n"),
+            ("utf32", "utf-32-le", b"\xff\xfe\x00\x00", "\r"),
+            ("cr", "utf-8", b"", "\r"),
+            ("mixed", "utf-8", b"", "\r#comment\r\n"),
+        ]:
+            (root / name).write_bytes(bom + separator.join(["first.mov", "第二.mp4"]).encode(encoding))
+            cases.append(["translate-batch", "--input-list", name, "--lang", "zh", "--output-dir", "subs"])
         failed = []
         for case in cases:
             ref, new = (run(exe.resolve(), case, root) for exe in [args.reference, args.candidate])

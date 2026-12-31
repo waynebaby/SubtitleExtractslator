@@ -24,7 +24,7 @@ pub use health::ocr_health;
 #[cfg(test)]
 use srt::parse;
 use srt::save;
-pub use srt::{read, serialize, Cue};
+pub use srt::{decode_text, read, serialize, Cue};
 
 fn native_newlines(text: String) -> String {
     if cfg!(windows) {
@@ -275,7 +275,7 @@ pub fn translate(
         let cfg = provider::Settings::load(retry)?;
         health::check(&cfg.endpoint, &cfg.model, false)?;
     }
-    translate_unchecked(input, output, lang, cues, body, retry)
+    translate_task(input, output, lang, cues, body, retry, "translate")
 }
 
 /// RunWorkflowAsync starts with an extracted or adopted file, bypassing
@@ -287,6 +287,18 @@ pub fn translate_unchecked(
     cues: Option<i32>,
     body: Option<i32>,
     retry: Option<i32>,
+) -> Result<Value> {
+    translate_task(input, output, lang, cues, body, retry, "workflow")
+}
+
+fn translate_task(
+    input: &str,
+    output: &str,
+    lang: &str,
+    cues: Option<i32>,
+    body: Option<i32>,
+    retry: Option<i32>,
+    route: &str,
 ) -> Result<Value> {
     let mut source = read(Path::new(input))?;
     source.sort_by_key(|c| c.start);
@@ -312,7 +324,7 @@ pub fn translate_unchecked(
     let mut groups = Vec::with_capacity(total);
     let mut translated = Vec::with_capacity(source.len());
     if total > 0 {
-        let client = provider::Provider::new(lang, retry)?;
+        let client = provider::Provider::new(lang, retry, route)?;
         let next = AtomicUsize::new(0);
         let done = AtomicUsize::new(0);
         let results: Vec<_> = (0..total).map(|_| OnceLock::new()).collect();
