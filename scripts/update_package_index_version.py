@@ -16,22 +16,22 @@ def render_block(channel: str, version: str, language: str) -> str:
     if channel == "stable":
         if language == "zh-CN":
             text = (
-                f"- 当前最新已发布的 stable NativeAOT runtime 版本是 `{version}`。\n"
+                f"- 当前最新已发布的 stable Rust runtime 版本是 `{version}`。\n"
                 "- Stable 使用全部 stable/Beta RID 包中的最高数值版本递增 patch；`main` 输出纯数字版本，不加预发布后缀。"
             )
         else:
             text = (
-                f"- Current latest published stable NativeAOT runtime version: `{version}`.\n"
+                f"- Current latest published stable Rust runtime version: `{version}`.\n"
                 "- Stable selects the next patch after the highest numeric version across stable/Beta RID packages; `main` has no prerelease suffix."
             )
     elif language == "zh-CN":
         text = (
-            f"- 当前最新已发布的 Beta NativeAOT runtime 版本是 `{version}`。\n"
+            f"- 当前最新已发布的 Beta Rust runtime 版本是 `{version}`。\n"
             "- Beta 使用全部 stable/Beta RID 包中的最高数值版本递增 patch，并且只追加精确后缀 `-beta`；不使用 alpha、preview 或 RC。"
         )
     else:
         text = (
-            f"- Current latest published Beta NativeAOT runtime version: `{version}`.\n"
+            f"- Current latest published Beta Rust runtime version: `{version}`.\n"
             "- Beta selects the next patch after the highest numeric version across stable/Beta RID packages and appends exactly `-beta`; alpha, preview, and RC suffixes are not used."
         )
     return f"{START_MARKER}\n{text}\n{END_MARKER}"

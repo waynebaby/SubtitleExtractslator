@@ -63,7 +63,7 @@ def verify_resume(loom, state_file, state):
     verify_mcp(loom, state_file, state["runtimeVersion"])
 
 
-def verify(root):
+def verify(root, restored=None):
     lock = json.loads((SKILL / "assets/so-workflow/so-package-lock.json").read_bytes())
     # Simulate an upgrade with both a cached managed apphost and an existing external file.
     legacy = lock["runtime_implementation_selection"]["legacy_sessions"]
@@ -74,9 +74,10 @@ def verify(root):
     old_host.parent.mkdir(parents=True)
     old_host.write_text("#!/bin/sh\nexit 99\n")
     old_host.chmod(0o700)
-    restored = json.loads(subprocess.check_output([
-        "node", SKILL / "assets/bootstrap/restore_runtime.cjs", "--cache-root", root / "cache"
-    ], timeout=300))
+    if restored is None:
+        restored = json.loads(subprocess.check_output([
+            "node", SKILL / "assets/bootstrap/restore_runtime.cjs", "--cache-root", root / "cache"
+        ], timeout=300))
     loom = restored["loom"]
     assert Path(loom).parent.parent.parent.name == "techne.loom.runtime.rust." + restored["rid"]
     info = json.loads(subprocess.check_output([loom, "--version"], timeout=10))
@@ -84,6 +85,7 @@ def verify(root):
     assert restored["loom_version"] == info["version"]
     cli_version = subprocess.check_output([restored["cli"], "--version"], text=True, timeout=10).strip()
     assert cli_version == restored["cli_version"], (cli_version, restored["cli_version"])
+    assert "Rust executable" in subprocess.check_output([restored["cli"], "--guide"], text=True, timeout=15)
     for binary in (loom, restored["cli"]):
         subprocess.run([binary, "--guide"], check=True, timeout=15, stdout=subprocess.DEVNULL)
 

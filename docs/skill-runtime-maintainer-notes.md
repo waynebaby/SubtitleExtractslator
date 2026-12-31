@@ -1,5 +1,7 @@
 # Skill Runtime Maintainer Notes
 
+The subtitle CLI package must include `tools/<rid>/runtime.json` identifying the Rust executable and its SHA-512. The bootstrap checks the package against the NuGet catalog and rejects legacy NativeAOT archives and caches. Until a matching Rust package is published and selected in skill metadata, stop startup. Standalone development tests can use `cargo run --locked -- --guide` from the repository root.
+
 ## Scope
 
 This file keeps maintainer-facing runtime details that should not be embedded into skill prompt contract files under `.github/skills/subtitle-extractslator/references/`.
@@ -57,7 +59,7 @@ The old "VOBSub -> sup muxer" route is gone: ffmpeg's `sup` muxer only accepts `
 
 1. ffprobe packet timeline: `-select_streams s:<n> -show_entries packet=pts_time,duration_time,size`
 2. Raw subunit dump: `ffmpeg -map 0:s:<n> -c copy -f data subunits.bin` (packets concatenated; total size verified against ffprobe)
-3. Native subunit decode (`VobSubDecoder.cs`, a faithful port of ffmpeg `libavcodec/dvdsubdec.c` semantics: BE16 size prefix, command chain, 2-bit/8-bit RLE, guess_palette) -> one PNG per packet. The bitmap is field-based: offset1 carries even rows, offset2 odd rows, recombined row-interleaved.
+3. Native subunit decode (`src/media/vobsub.rs`, a faithful port of ffmpeg `libavcodec/dvdsubdec.c` semantics: BE16 size prefix, command chain, 2-bit/8-bit RLE, guess_palette) -> one PNG per packet. The bitmap is field-based: offset1 carries even rows, offset2 odd rows, recombined row-interleaved.
 4. Identical frames are SHA-256-deduped for OCR only; cue count stays packet-accurate
 5. OCR (endpoint health check first, CLI mode only): batched multi-image chat-completions requests with strict "output blocks == input images" validation and `LLM_RETRY_COUNT` retries; MCP mode uses per-image sampling with retry
 6. SRT emit: start = packet `pts_time`, end = `pts_time + duration_time` (or next packet start); monotonic, never merged/split/re-timed
@@ -69,8 +71,8 @@ Runtime details:
 1. Render-overlay screenshot path is disabled; PNG frames come from SUP conversion (PGS) or native subunit decode (VOBSub).
 2. Temp artifacts path default: `Path.GetTempPath()/SubtitleExtractslator` (`pgs` and `vobsub` subdirectories).
 3. Temp root override env: `SUBTITLEEXTRACTSLATOR_TEMPDIR`.
-4. SUP-to-PNG decode and VOBSub subunit decode are built-in C# (no external converter command).
-5. OCR is built-in C# and calls a local OpenAI-compatible chat completion endpoint.
+4. SUP-to-PNG decode and VOBSub subunit decode are built-in Rust (no external converter command).
+5. OCR is built-in Rust and calls a local OpenAI-compatible chat completion endpoint.
 6. Before OCR/translation traffic (CLI mode), the runtime health-checks the endpoint via its models URL (see skill `references/cli.md`, Endpoint health check).
 
 OCR environment defaults (full list ships with the skill in `references/cli.md`):

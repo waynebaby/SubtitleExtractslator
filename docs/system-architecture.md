@@ -2,56 +2,24 @@
 
 ## 1. Scope
 
-Loom Rust runs the beta skill workflow. A separate .NET NativeAOT executable handles subtitle CLI and MCP operations.
+Two independently versioned programs serve the beta skill. Rust Loom manages the SO workflow. The Rust subtitle executable handles CLI and MCP operations. The .NET sources and tests in the solution remain a comparison baseline.
 
-- Skill package: `subtitle-extractslator/`
-- Runtime implementation: `SubtitleExtractslator.Cli/`
-- Tests: `SubtitleExtractslator.Tests/`
-
-The skill package is binary-free. The [bootstrap](../.github/skills/subtitle-extractslator/assets/bootstrap/restore_runtime.cjs) restores the two executables outside the skill using independent versions.
-
-The current solution (`SubtitleExtractslator.sln`) contains two projects:
-
-1. `SubtitleExtractslator.Cli` (`net9.0`, executable)
-2. `SubtitleExtractslator.Tests` (`net9.0`, xUnit)
+The skill contains no binaries. The [bootstrap](../.github/skills/subtitle-extractslator/assets/bootstrap/restore_runtime.cjs) verifies NuGet archives before installing either program outside the skill. It rejects legacy subtitle packages without a Rust manifest. A valid Loom package alone cannot start the complete skill.
 
 ## 2. Runtime modes
 
-The external runtime package executable starts in one of two modes via `--mode`:
+`src/main.rs` dispatches the CLI by default. `src/cli.rs` parses the arguments, applies command-level overrides and invokes the requested operation. Commands return JSON, while description flags also support plain text. Logs and diagnostics use stderr.
 
-1. CLI mode (`--mode cli`, default)
-2. MCP mode (`--mode mcp`)
+With `--mode mcp`, `src/mcp.rs` handles JSON-RPC on stdio and exposes the tools in `src/tools.json`. Tool calls return the established `ok`, `data` and `error` contract. The host provides sampling for translation and bitmap OCR.
 
-### 2.1 CLI mode
+## 3. Component responsibilities
 
-Startup path:
+The [implementation map](implementation-map.md) describes the source files. The workflow coordinates four Rust modules.
 
-1. `Program.cs` parses arguments via `AppOptions.Parse`.
-2. Command dispatch is handled by `CliCommandRunner.RunAsync`.
-3. Command handlers call `WorkflowOrchestrator` and lower-level services.
-4. Result objects are serialized to JSON for output.
-
-### 2.2 MCP mode
-
-Startup path:
-
-1. `Program.cs` builds a host via `Host.CreateApplicationBuilder`.
-2. MCP server is registered with stdio transport and tools type `SubtitleMcpTools`.
-3. Tools execute orchestrator operations and return structured `McpToolResult<T>` (`ok`, `data`, `error`).
-
-## 3. High-level component architecture
-
-Primary component responsibilities:
-
-1. `AppOptions`: command-line argument parsing and help text.
-2. `CliCommandRunner`: command routing, argument validation, and command-level adapters.
-3. `WorkflowOrchestrator`: orchestration of probe/search/extract/translate/mux flows.
-4. `SubtitleOperations`: media probing, extraction, SRT IO, OpenSubtitles search/download, mux operations.
-5. `TranslationPipeline`: translation context construction, provider selection, output validation.
-6. `ExternalTranslationProvider`: HTTP-based LLM translation in CLI mode.
-7. `SamplingTranslationProvider`: MCP sampling translation in MCP mode.
-8. `OpenSubtitlesAuthStore` + `OpenSubtitlesAccessor`: auth cache, login/token management, OpenSubtitles API calls.
-9. `RuntimeInfrastructure` utilities: grouping, FFmpeg bootstrap, env overrides, response-size health guard, snapshot/logging.
+1. `media` resolves FFmpeg and handles probe, timing, extraction, bitmap decoding, OCR and muxing.
+2. `opensub` owns credential storage, login, candidate search and download.
+3. `translation` handles SRT, grouping, provider requests, response validation and output.
+4. `mcp` supplies the sampling transport when the caller is an MCP client.
 
 ## 4. Workflow architecture
 
@@ -72,10 +40,10 @@ Notes:
 
 1. `translate` is translation-only and requires SRT input.
 2. `translate-batch` loops over an input list file and runs translation per item.
-3. A full end-to-end `RunWorkflowAsync` path exists in `WorkflowOrchestrator` (probe/search/extract/translate/mux), but current CLI surface primarily exposes decomposed commands.
+3. The internal `workflow::run` sequence covers probe, search, extraction, translation and muxing. The CLI exposes these operations through its existing command surface.
 4. `subtitle-timing-check` compares media duration and subtitle last cue time, then returns whether the absolute difference is less than 10 minutes.
 
-### 4.1.1 End-to-end decision tree (`RunWorkflowAsync`)
+### 4.1.1 End-to-end decision tree (`workflow::run`)
 
 ```mermaid
 flowchart TD
@@ -104,25 +72,25 @@ Notes:
 
 ## 4.2 Translation-only flow
 
-`WorkflowOrchestrator.TranslateAsync` performs:
+`workflow::translate` performs:
 
 1. Input validation (`.srt` required).
-2. SRT load (`SubtitleOperations.LoadSrtAsync`).
-3. Cue grouping (`GroupingEngine.Group`, default `cuesPerGroup=5`).
+2. SRT load (`translation::parse`).
+3. Cue grouping (default `cuesPerGroup=5`).
 4. Group aggregation into translation units (`bodySize` default `20`).
 5. Parallel unit translation (`SUBTITLEEXTRACTSLATOR_TRANSLATION_PARALLELISM`, default `4`).
-6. Merge and save SRT (`SubtitleOperations.SaveSrtAsync`).
+6. Merge and save SRT (`translation::serialize`).
 7. Structure validation (timeline/index preservation) before output acceptance.
 
 ## 4.3 Extraction flow
 
-`SubtitleOperations.ExtractSubtitleAsync` branches by source and codec:
+`media::extract` branches by source and codec:
 
 1. If input is SRT: copy-through extraction.
 2. If subtitle codec is text-like: FFmpeg extraction to SRT.
 3. If subtitle codec is bitmap (`hdmv_pgs_subtitle` or `dvd_subtitle`):
-   - export SUP via FFmpeg
-   - decode SUP to PNG timeline via `PgsSupDecoder`
+   - PGS uses FFmpeg SUP export and `src/media/pgs.rs` to generate a PNG timeline.
+   - VobSub uses raw packet export, FFprobe timestamps and `src/media/vobsub.rs` to reconstruct interlaced frames.
    - OCR each frame (HTTP endpoint in CLI mode, MCP sampling in MCP mode)
    - rebuild SRT cues and persist output
 
@@ -132,13 +100,13 @@ Notes:
 
 Credential model:
 
-1. Login/auth state is persisted by `OpenSubtitlesAuthStore` in local app data.
-2. Operational commands resolve credentials through `Acquire(...)`.
+1. Login/auth state is persisted by `src/opensub/auth.rs` in local app data.
+2. Operational commands resolve credentials through `Credentials::acquire`.
 3. API key/username/password come from cache; per-call overrides can adjust endpoint/user-agent.
 
 ## 5.2 API operations
 
-`OpenSubtitlesAccessor` handles:
+`src/opensub/service.rs` handles:
 
 1. Login/token bootstrap (`/login`) and endpoint switching from returned `base_url`.
 2. Search with query normalization and language fallback.
@@ -146,7 +114,7 @@ Credential model:
 4. Rate-limit retries (up to 20 attempts with backoff / Retry-After support).
 5. Debug block generation with secret redaction.
 
-`SubtitleOperations.SearchOpenSubtitlesWithAccessorAsync` enforces staged search order:
+`opensub::find` enforces staged search order:
 
 1. primary query + target language
 2. normalized query + target language
@@ -157,7 +125,7 @@ Credential model:
 
 ## 6.1 Context construction
 
-`TranslationPipeline` builds a single-pass XML-like context envelope:
+`src/translation.rs` builds a single-pass XML-like context envelope:
 
 1. `<previous_context>`
 2. `<main_section>` with indexed cue lines
@@ -167,8 +135,8 @@ Only main-section lines are translated; surrounding sections are context hints.
 
 ## 6.2 Provider policy by mode
 
-1. CLI mode: `ExternalTranslationProvider` only.
-2. MCP mode: `SamplingTranslationProvider` only.
+1. CLI mode: external HTTP provider only.
+2. MCP mode: MCP sampling only.
 
 In MCP mode, missing MCP server injection is treated as a hard error under sampling-only policy.
 
@@ -187,7 +155,7 @@ Output lines are wrapped by display width (`32`) with East Asian wide-character 
 
 ## 7.1 Logging
 
-`CliRuntimeLog` provides sequence-based runtime logs with scope timing.
+`src/main.rs` provides runtime logs with sequence numbers and elapsed time.
 
 Enable/disable behavior:
 
@@ -196,7 +164,7 @@ Enable/disable behavior:
 
 ## 7.2 Snapshots and diagnostics
 
-`ErrorSnapshotWriter` writes structured failure snapshots and Markdown IO dumps to temp directories.
+The Rust runtime writes structured failure snapshots and Markdown IO dumps to temp directories.
 
 Used by:
 
@@ -206,7 +174,7 @@ Used by:
 
 ## 7.3 Response-size health guard
 
-`ResponseSizeHealthMonitor` maintains rolling response-size windows keyed by task/model/language.
+The translation provider maintains rolling response-size windows keyed by task/model/language.
 
 Guard strategy:
 
@@ -216,9 +184,9 @@ Guard strategy:
 
 ## 8. Runtime dependency bootstrap
 
-The contributor build targets the .NET SDK specified by the project. Installed NativeAOT executables need no .NET runtime. Run `node assets/bootstrap/restore_runtime.cjs` from the skill root with Node.js 20+ and NuGet access. Check both guides using the absolute executable paths in `loom` and `cli`. See [installation and build](./skill-installation-and-build.md).
+Cargo builds the Rust executable. The isolated NuGet project uses the .NET SDK during packaging. Running the subtitle executable requires no .NET runtime. Run `node assets/bootstrap/restore_runtime.cjs` from the skill root with Node.js 20+ and NuGet access. Check both guides using the absolute executable paths in `loom` and `cli`. See [installation and build](./skill-installation-and-build.md).
 
-`FfmpegBootstrap` resolves FFmpeg binaries in this order:
+The media module resolves FFmpeg binaries in this order:
 
 1. `FFMPEG_BIN_DIR` override
 2. known system locations

@@ -4,7 +4,7 @@
 
 SubtitleExtractslator is a subtitle translation skill project.
 
-In the beta skill, Loom Rust runs the workflow. The separate SubtitleExtractslator NativeAOT executable handles subtitle operations through its CLI or MCP server.
+In the beta skill, Loom Rust runs the workflow. The separate SubtitleExtractslator Rust executable handles subtitle operations through its CLI or MCP server.
 
 Runtime forms in this repository:
 
@@ -12,6 +12,20 @@ Runtime forms in this repository:
 - MCP stdio server for agent-driven workflows
 
 It is built for end-to-end subtitle processing: detect existing tracks, search candidates, extract source subtitles, translate with context-aware batching, and emit final SRT output while preserving subtitle timing and structure.
+
+## Run the Rust CLI from source
+
+From the repository root, use the Rust toolchain and committed dependency lock. Native dependencies need a C compiler, build tools and Perl for vendored OpenSSL. FFmpeg and FFprobe are required for media operations. Translation still requires a configured HTTP provider in CLI mode or a sampling-capable MCP client.
+
+```bash
+cargo run --locked -- --guide
+cargo run --locked -- --capabilities
+cargo run --locked -- probe --input samples/demo.en.srt --lang zh
+```
+
+The Rust CLI and MCP server share the `subtitle-extractslator` binary. The NuGet package installs it as `SubtitleExtractslator.Cli` (`.exe` on Windows). The .NET sources remain available for [behavior comparisons](docs/rust-migration.md).
+
+**Package transition.** Stable `0.2.6` and beta `0.2.9-beta` contain the historical NativeAOT CLI. The new bootstrap rejects those packages, including cached copies. Use Cargo for standalone tests until the chosen channel publishes a Rust package and the skill metadata selects it. The following restore and SO startup instructions require that release.
 
 ## Downloads
 
@@ -50,7 +64,7 @@ Keep an existing session's original host, version, binding and external workflow
 - **Validated batch OCR**: multi-image chat-completions requests with strict "output blocks == input images" validation and `LLM_RETRY_COUNT` retries; persistent mismatch hard-fails with evidence artifacts instead of writing a misaligned or partial SRT
 - **Endpoint health check**: real `/v1/models` check (reachability, model listed, loaded state, vision capability) before CLI bitmap OCR and translation
 - **Bitmap OCR env generalization**: `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_*` takes precedence with legacy `SUBTITLEEXTRACTSLATOR_PGS_OCR_*` fallback; new `BITMAP_OCR_BATCH_SIZE` controls images per request
-- **OpenSubtitles auth cache**: absolute `%LOCALAPPDATA%` path with automatic migration from the legacy CWD-relative cache
+- **OpenSubtitles auth cache**: platform-specific local application data with migration from the legacy working-directory cache
 
 ### Quick Start with SO
 
@@ -454,48 +468,52 @@ Translation policy:
 ## Build
 
 ```powershell
-dotnet build SubtitleExtractslator.sln
+cargo build --locked
+cargo test --locked
 ```
 
 ```bash
-dotnet build SubtitleExtractslator.sln
+cargo build --locked
+cargo test --locked
 ```
 
 ## Project structure
 
 - `subtitle-extractslator/`: skill package (primary)
-- `SubtitleExtractslator.Cli/`: skill runtime host (CLI + MCP tools + workflow core)
+- `src/`: Rust CLI, MCP server, media operations and translation
+- `tests/`: CLI, service and MCP contracts
+- `SubtitleExtractslator.Cli/` and `SubtitleExtractslator.Tests/`: .NET reference implementation and tests
 - `docs/`: setup and operational notes
 - `samples/`: sample SRT and trace files
 
 ## CLI usage
 
 ```powershell
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli probe --input "movie.mkv" --lang zh
+cargo run --locked -- --mode cli probe --input "movie.mkv" --lang zh
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli subtitle-timing-check --input "movie.mkv" --subtitle "movie.zh.srt"
+cargo run --locked -- --mode cli subtitle-timing-check --input "movie.mkv" --subtitle "movie.zh.srt"
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli opensubtitles-search --input "movie.mkv" --lang zh --search-query-primary "movie" --search-query-normalized "movie s00e00"
+cargo run --locked -- --mode cli opensubtitles-search --input "movie.mkv" --lang zh --search-query-primary "movie" --search-query-normalized "movie s00e00"
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli extract --input "movie.mkv" --out "movie.en.srt" --prefer en
+cargo run --locked -- --mode cli extract --input "movie.mkv" --out "movie.en.srt" --prefer en
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli translate --input "movie.en.srt" --lang zh --output "movie.zh.srt"
+cargo run --locked -- --mode cli translate --input "movie.en.srt" --lang zh --output "movie.zh.srt"
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli translate-batch --input-list ".\\inputs.txt" --lang zh --output-dir ".\\out" --output-suffix ".zh.srt"
+cargo run --locked -- --mode cli translate-batch --input-list ".\\inputs.txt" --lang zh --output-dir ".\\out" --output-suffix ".zh.srt"
 ```
 
 ```bash
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli probe --input "movie.mkv" --lang zh
+cargo run --locked -- --mode cli probe --input "movie.mkv" --lang zh
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli subtitle-timing-check --input "movie.mkv" --subtitle "movie.zh.srt"
+cargo run --locked -- --mode cli subtitle-timing-check --input "movie.mkv" --subtitle "movie.zh.srt"
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli opensubtitles-search --input "movie.mkv" --lang zh --search-query-primary "movie" --search-query-normalized "movie s00e00"
+cargo run --locked -- --mode cli opensubtitles-search --input "movie.mkv" --lang zh --search-query-primary "movie" --search-query-normalized "movie s00e00"
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli extract --input "movie.mkv" --out "movie.en.srt" --prefer en
+cargo run --locked -- --mode cli extract --input "movie.mkv" --out "movie.en.srt" --prefer en
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli translate --input "movie.en.srt" --lang zh --output "movie.zh.srt"
+cargo run --locked -- --mode cli translate --input "movie.en.srt" --lang zh --output "movie.zh.srt"
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli translate-batch --input-list "./inputs.txt" --lang zh --output-dir "./out" --output-suffix ".zh.srt"
+cargo run --locked -- --mode cli translate-batch --input-list "./inputs.txt" --lang zh --output-dir "./out" --output-suffix ".zh.srt"
 ```
 
 Batch input file format (`--input-list`):
@@ -514,11 +532,11 @@ CLI common options:
 ## MCP stdio mode
 
 ```powershell
-dotnet run --project SubtitleExtractslator.Cli -- --mode mcp
+cargo run --locked -- --mode mcp
 ```
 
 ```bash
-dotnet run --project SubtitleExtractslator.Cli -- --mode mcp
+cargo run --locked -- --mode mcp
 ```
 
 MCP transport and tool registration use the official `ModelContextProtocol` NuGet package (`AddMcpServer().WithStdioServerTransport().WithTools<...>()`).
@@ -552,10 +570,12 @@ MCP tool return contract:
 - `subtitle auth login` stores api key, username, and password in local cache for later `aquire` usage.
 - Optional mock branch remains available via `OPENSUBTITLES_MOCK=1` for offline testing.
 
-## Build a RID NativeAOT package
+## Build a RID Rust package
+
+On a matching Linux x64 host, the wrapper runs `python3 scripts/pack_rust.py linux-x64 0.1.0`. The .NET SDK supplies NuGet packaging tools only. Each package carries the Rust executable and its SHA-512 in `tools/<rid>/runtime.json`. The example version is for local testing.
 
 ```bash
-pwsh -NoProfile -File ./scripts/pack-rid-runtime.ps1 -Rid linux-arm64 -PackageVersion 0.1.0 -OutputRoot artifacts
+pwsh -NoProfile -File ./scripts/pack-rid-runtime.ps1 -Rid linux-x64 -PackageVersion 0.1.0 -OutputRoot artifacts
 ```
 
-The release workflows validate all supported RID packages at one subtitle CLI version. The bootstrap verifies public NuGet archives against the NuGet catalog. The 32-bit `linux-arm` platform is outside this NativeAOT release set.
+The release workflows validate all supported RID packages at one subtitle CLI version. The bootstrap verifies public NuGet archives against the NuGet catalog. The 32-bit `linux-arm` platform is outside this release set.

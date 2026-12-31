@@ -1,5 +1,7 @@
 # MCP Reference
 
+For new installations, check the [Rust subtitle package requirements](binary-missing.md) before startup.
+
 ## Select the correct server
 
 Follow [Rust setup](rust-beta.md) first. Use the absolute `loom` path with `skill mcp stdio` for Loom SO 0.5.17-beta. Use `cli` with `--mode mcp` for the separate subtitle server. Run `--guide` before configuration and verify MCP initialization and tool discovery before dispatching work.
@@ -117,9 +119,9 @@ Timing-check parameter contract:
 `extract` behavior in MCP mode:
 
 1. Non-bitmap subtitle extraction follows the same FFmpeg flow as CLI.
-2. Bitmap subtitle branch is codec-specific and shared with CLI (same C# code path):
+2. Bitmap subtitle branch is codec-specific and shared with CLI (same Rust code path):
    - `hdmv_pgs_subtitle` (PGS): SUP export -> built-in SUP decode to PNG+timeline -> OCR.
-   - `dvd_subtitle` (VOBSub): native subunit decode (ffmpeg `dvdsubdec` semantics ported to C#; libass cannot render bitmap subtitles) -> one PNG per packet -> OCR. Cue timing comes from ffprobe packet `pts_time`/`duration_time`; cue count equals packet count; identical frames are deduped for OCR only.
+   - `dvd_subtitle` (VOBSub): native subunit decode (ffmpeg `dvdsubdec` semantics ported to Rust; libass cannot render bitmap subtitles) -> one PNG per packet -> OCR. Cue timing comes from ffprobe packet `pts_time`/`duration_time`; cue count equals packet count; identical frames are deduped for OCR only.
 3. This differs from CLI only at OCR source: MCP uses MCP sampling (one image per request, with retry), CLI uses batched requests against the configured local OpenAI-compatible endpoint.
 4. Bitmap OCR validates that the model response covers every input image; on persistent mismatch it fails hard and keeps evidence artifacts instead of writing a misaligned or partial SRT.
 5. Endpoint health checking (`/v1/models`) applies to CLI bitmap OCR and CLI translation; MCP sampling goes through the host client and is not health-checked by the runtime.

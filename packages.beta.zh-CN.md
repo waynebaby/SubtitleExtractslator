@@ -1,4 +1,6 @@
-# SubtitleExtractslator Beta NativeAOT 包索引
+# SubtitleExtractslator Beta CLI 包索引
+
+**发布过渡期**。稳定版 `0.2.6` 和 beta 版 `0.2.9-beta` 仍包含原 NativeAOT 字幕程序。新版引导程序会拒绝这些包，包括已有缓存。目标通道发布 Rust 字幕包且技能元数据更新前，可用 Cargo 单独验证字幕工具。下文的依赖恢复与 SO 启动步骤需等到该版本发布后执行。
 
 预发布运行时集来自 `development` 分支。从 `nuget-beta-latest` 安装对应的 Skill 源码，或从 `development` 获取尚未发布的变更；Beta Release 不发布 skill ZIP。
 
@@ -21,7 +23,7 @@ node assets/bootstrap/restore_runtime.cjs --channel beta
 
 ## 运行时包
 
-每个 NuGet 包只包含 `tools/<rid>/` 下对应平台的 NativeAOT 可执行文件：
+各平台的可执行文件位于 `tools/<rid>/`，Rust 包还在同一目录提供 `runtime.json`。
 
 - `SubtitleExtractslator.Cli.win-x64`
 - `SubtitleExtractslator.Cli.win-arm64`
@@ -32,7 +34,7 @@ node assets/bootstrap/restore_runtime.cjs --channel beta
 - `SubtitleExtractslator.Cli.osx-x64`
 - `SubtitleExtractslator.Cli.osx-arm64`
 
-同一个 Beta 发布集中的 RID 包使用相同预发布版本。`linux-arm`（32 位）尚未通过 NativeAOT 支持验证，因此不包含在发布集中。
+同一个 Beta 发布集中的 RID 包使用相同预发布版本。`linux-arm`（32 位）未列入发布矩阵。
 
 ## 安装 Skill
 

@@ -1,5 +1,7 @@
 # Run Subtitle Extractslator with Loom Rust
 
+For new installations, check the [Rust subtitle package requirements](binary-missing.md) before startup.
+
 ## Restore a new beta session
 
 This procedure applies to upgrades as well as first installs. Update the whole skill from `development` before restoring packages. A prior .NET installation or cached apphost does not affect new sessions. Select a new workflow file, then verify `runtimeBinding` is `rust-so` and `runtimeVersion` matches the current lock. Use the original binding only when resuming the original file.

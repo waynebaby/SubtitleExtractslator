@@ -118,6 +118,15 @@ class RuntimeResolutionTests(unittest.TestCase):
                 archive.writestr(prefix + "runtime.json", json.dumps(runtime))
                 if defect != "guide":
                     archive.writestr(prefix + "docs/en/loom-guide.md", "user guide")
+            elif defect != "legacy":
+                runtime = dict(implementation="dotnet" if defect == "implementation" else "rust", package_id=name,
+                               version=version, rid=self.rid, entrypoint=executable,
+                               sha512=encoded(hashlib.sha512(("native " + version).encode()).digest()))
+                if defect == "entrypoint":
+                    runtime["entrypoint"] = "wrong"
+                if defect == "mismatch":
+                    runtime["sha512"] = encoded(bytes(64))
+                archive.writestr(prefix + "runtime.json", json.dumps(runtime))
             if defect in ("../outside", "C:/drive", r"..\escape", "CON.txt"):
                 archive.writestr(prefix + defect, "unsafe")
             if defect == "symlink":
@@ -192,7 +201,7 @@ verifyRid(process.argv[3], process.argv[4], '.', Date.now() + Number(process.arg
     def test_publish_matches_executable_after_repository_signing(self):
         raw = base64.b64decode(self.fixtures[self.cli[0]])
         with zipfile.ZipFile(io.BytesIO(raw)) as signed:
-            binary, = [name for name in signed.namelist() if name.startswith("tools/")]
+            binary, = [name for name in signed.namelist() if name.startswith("tools/") and not name.endswith(".json")]
             executable = signed.read(binary)
         for changed in (False, True):
             with self.subTest(changed=changed):
@@ -235,6 +244,30 @@ verifyRid(process.argv[3], process.argv[4], '.', Date.now() + Number(process.arg
                  "scripts/update_package_index_version.py", "scripts/verify_loom_skill.py", "git push origin"]
         offsets = [publish.index(step) for step in steps]
         self.assertEqual(offsets, sorted(offsets))
+
+    def test_rejects_managed_or_unbound_cli(self):
+        for defect in ("legacy", "implementation", "mismatch"):
+            with self.subTest(defect=defect):
+                self.package(self.cli_id, CLI, defect=defect)
+                self.invoke(failure="Rust subtitle")
+                self.assertFalse(list(self.cache.rglob("SubtitleExtractslator.Cli*")))
+
+    def test_legacy_cached_cli_is_not_a_fallback(self):
+        self.package(self.cli_id, CLI, defect="legacy")
+        legacy = self.cache / "nuget" / self.cli_id.lower() / CLI
+        (legacy / "runtime").mkdir(parents=True)
+        (legacy / "package.nupkg").write_bytes(base64.b64decode(self.fixtures[self.cli[0]]))
+        (legacy / "runtime/SubtitleExtractslator.Cli").write_bytes(b"native " + CLI.encode())
+        self.invoke(failure="Rust subtitle")
+        self.assertNotIn(self.cli[0], self.calls)
+        self.package(self.cli_id, CLI)
+        self.assertEqual(self.invoke()["cli_version"], CLI)
+        self.assertIn(self.cli[0], self.calls)
+
+    def test_discovery_cannot_return_old_managed_channel(self):
+        self.package(self.cli_id, "0.2.6", defect="legacy")
+        self.fixtures[self.index] = dict(versions=["0.2.6", CLI])
+        self.invoke("--channel", "stable", failure="Rust subtitle")
 
     def test_direct_pair_then_cache_hit_without_index_or_sidecars(self):
         result = self.invoke()
@@ -351,12 +384,31 @@ verifyRid(process.argv[3], process.argv[4], '.', Date.now() + Number(process.arg
                 self.lock.write_text(json.dumps(lock))
                 self.invoke(failure="lock")
 
+    def test_cross_bound_cli_identity(self):
+        self.package(self.cli_id, CLI, defect="entrypoint")
+        self.invoke(failure="Rust subtitle")
+
+    def test_rejected_cli_does_not_replace_loom(self):
+        initial = self.invoke()
+        self.package(self.cli_id, CLI, defect="implementation")
+        self.invoke(failure="Rust subtitle")
+        self.assertEqual(Path(initial["loom"]).read_text(), "native " + LOOM)
+        self.assertNotIn(self.loom[0], self.calls)
+
+    def test_update_never_selects_managed_cli(self):
+        self.package(self.cli_id, "0.3.0-beta", defect="legacy")
+        self.fixtures[self.index] = dict(versions=[CLI, "0.3.0-beta"])
+        self.invoke("--update", failure="Rust subtitle")
+        self.assertEqual(self.invoke()["cli_version"], CLI)
+
     def test_rejects_unsigned_wrong_manifest_version_rid_runtime_or_missing_guide(self):
         for defect in ("signature", "id", "version", "rid", "implementation", "guide"):
             with self.subTest(defect=defect):
                 self.package(self.loom_id, LOOM, defect=defect)
                 self.invoke(failure="Runtime restore failed")
-                self.assertFalse(list(self.cache.rglob("runtime.json")))
+                self.assertFalse(list((self.cache / "nuget" / self.loom_id.lower()).rglob("runtime")))
+                self.assertEqual(list(self.cache.rglob("runtime.json")), [
+                    self.cache / "nuget" / self.cli_id.lower() / CLI / "runtime/runtime.json"])
 
     def test_no_loom_downgrade_even_when_policy_in_lock_drifts(self):
         for key, value in (("beta_new_cli_and_mcp", "dotnet"),

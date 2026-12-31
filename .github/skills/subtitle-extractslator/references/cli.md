@@ -1,5 +1,7 @@
 # CLI Reference
 
+For new installations, check the [Rust subtitle package requirements](binary-missing.md) before startup.
+
 ## Runtime Package Source
 
 1. From the installed skill directory run `node assets/bootstrap/restore_runtime.cjs` with Node.js 20+. Read `cli` and `cli_version` from its JSON output. The command also returns `loom`, `loom_version` and `rid` for [workflow execution](rust-beta.md).

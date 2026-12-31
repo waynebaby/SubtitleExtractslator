@@ -47,7 +47,7 @@ Use the canonical terms below across `README*.md`, `docs/*.md`, and `.github/ski
 
 ## Source code landmarks
 
-- `SubtitleExtractslator.Cli/`: runtime host and core workflow implementation.
-- `SubtitleExtractslator.Tests/`: test suite.
+- `src/` contains the Rust CLI and MCP runtime. Refer to the [migration inventory](rust-migration.md) for comparison with the retained .NET sources.
+- `tests/` contains contract tests. Unit tests are colocated with their Rust modules.
 - `scripts/`: helper scripts, including external CLI runtime staging outside the skill folder.
 - `.github/workflows/`: CI and release automation.

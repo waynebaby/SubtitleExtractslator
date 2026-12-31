@@ -1,57 +1,62 @@
-name: Validate beta consumer
+name: Validate Rust migration
 
 on:
   pull_request:
-    branches: [development]
+    branches: [development, main]
+  push:
+    branches: ["validation/rust-subtitle-*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-jobs:
-  skill:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - name: Test version, restore and SO contracts
-        run: python3 -B -m unittest discover -s scripts -p 'test_*.py' -v
-      - name: Start two sessions with public Rust Loom
-        run: python3 -B scripts/verify_loom_skill.py
+env:
+  DOTNET_VERSION: 9.0.x
 
-  native:
+jobs:
+  compatibility:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 9.0.x
-      - name: Check version precedence with GitVersion branch metadata
-        run: python3 -B scripts/verify_build_version.py
-      - name: Test .NET CLI and MCP
-        env:
-          informationalVersion: 0.1.21-beta.40+Branch.development.Sha.abc123
-        run: dotnet test SubtitleExtractslator.sln -c Release
-      - name: Install media and NativeAOT tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg clang lld zlib1g-dev
-      - name: Resolve candidate version
-        run: |
-          version="$(python3 scripts/ResolveSharedPackageVersion.py --release-set-file release-set.json --channel beta)"
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta$ ]]
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-      - name: Pack Linux candidate
-        shell: pwsh
-        run: ./scripts/pack-rid-runtime.ps1 -Rid linux-x64 -PackageVersion $env:VERSION -OutputRoot artifacts
-      - name: Exercise packaged CLI and MCP
-        run: python3 -B scripts/verify_native_beta.py artifacts/nuget/linux-x64/*.nupkg "$VERSION"
-      - uses: actions/upload-artifact@v4
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - uses: ./.github/actions/rust-checks
+
+  package-rid:
+    needs: compatibility
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: win-x64
+            runner: windows-2025
+          - rid: win-arm64
+            runner: windows-11-arm
+          - rid: linux-x64
+            runner: ubuntu-24.04
+          - rid: linux-arm64
+            runner: ubuntu-24.04-arm
+          - rid: linux-musl-x64
+            runner: ubuntu-24.04
+          - rid: linux-musl-arm64
+            runner: ubuntu-24.04-arm
+          - rid: osx-x64
+            runner: macos-15-intel
+          - rid: osx-arm64
+            runner: macos-15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
         with:
-          name: subtitle-native-beta-linux-x64
-          path: artifacts/nuget/linux-x64/*.nupkg
-          if-no-files-found: error
-          retention-days: 3
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - uses: ./.github/actions/rust-rid
+        with:
+          rid: ${{ matrix.rid }}
+          version: '0.0.1-beta'

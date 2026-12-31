@@ -1,4 +1,6 @@
-# SubtitleExtractslator Stable NativeAOT Packages
+# SubtitleExtractslator Stable CLI Packages
+
+**Package transition.** Stable `0.2.6` and beta `0.2.9-beta` contain the historical NativeAOT CLI. The new bootstrap rejects those packages, including cached copies. Use Cargo for standalone tests until the chosen channel publishes a Rust package and the skill metadata selects it. The following restore and SO startup instructions require that release.
 
 The stable runtime release set is published from `main`. The skill itself is installed from the repository; stable releases do not publish a skill ZIP.
 
@@ -21,7 +23,7 @@ The matching channel restores the exact CLI version in `SKILL.md`. An explicit c
 
 ## Runtime Packages
 
-Each package contains one NativeAOT executable under `tools/<rid>/`:
+Each package places the executable under `tools/<rid>/`. Rust packages also carry `runtime.json` in this directory.
 
 - `SubtitleExtractslator.Cli.win-x64`
 - `SubtitleExtractslator.Cli.win-arm64`
@@ -32,7 +34,7 @@ Each package contains one NativeAOT executable under `tools/<rid>/`:
 - `SubtitleExtractslator.Cli.osx-x64`
 - `SubtitleExtractslator.Cli.osx-arm64`
 
-All RID package IDs in a stable release set share one version. `linux-arm` (32-bit) is not included because it has not passed the NativeAOT support gate.
+All RID package IDs in a stable release set share one version. `linux-arm` (32-bit) is not included.
 
 ## Install the Skill
 

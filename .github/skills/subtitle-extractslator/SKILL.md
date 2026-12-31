@@ -22,13 +22,15 @@ This repository is skill-first: the subtitle skill package is the primary delive
 
 **Upgrade an installed skill directly from .NET Loom to Rust Loom.** Update the complete skill from `development`, including its bootstrap, lock, Lua template and contract. Follow [Restore and start](#restore-and-start) with a fresh workflow file. The first new session uses Rust even when a .NET package is cached. The old host belongs only to its own unfinished runs. The bootstrap's `--update` flag checks for a newer subtitle CLI and cannot upgrade the installed skill itself.
 
-Use Rust Loom throughout beta skill enhancement, Lua authoring, compilation, execution, resume and SO MCP. Check the restored `loom --version` JSON for `implementation: "rust"` and the locked version. Launch `skill mcp stdio` from that same absolute executable. A missing Rust package blocks a new session. Never switch to .NET Loom. The .NET NativeAOT subtitle utility handles media operations and its own MCP tools separately.
+Use Rust Loom throughout beta skill enhancement, Lua authoring, compilation, execution, resume and SO MCP. Check the restored `loom --version` JSON for `implementation: "rust"` and the locked version. Launch `skill mcp stdio` from that same absolute executable. A missing Rust package blocks a new session. Never switch to .NET Loom. The Rust subtitle utility handles media operations and its own MCP tools separately.
 
-For a **new beta session**, use the [SO lock](assets/so-workflow/so-package-lock.json), [Lua template](assets/so-workflow/subtitle-extractslator--so-template.lua.json) and [Lua contract](assets/so-workflow/contract.lua.json). The lock pins `Techne.Loom.Runtime.Rust.<rid>` `0.5.17-beta` from public NuGet for eight RIDs. Loom governs execution. The NativeAOT subtitle CLI and its MCP server supply individual operations. Their package `SubtitleExtractslator.Cli.<rid>` uses this skill's `metadata.version` and `metadata.channel` independently.
+For a **new beta session**, use the [SO lock](assets/so-workflow/so-package-lock.json), [Lua template](assets/so-workflow/subtitle-extractslator--so-template.lua.json) and [Lua contract](assets/so-workflow/contract.lua.json). The lock pins `Techne.Loom.Runtime.Rust.<rid>` `0.5.17-beta` from public NuGet for eight RIDs. Loom governs execution. The Rust subtitle CLI and its MCP server supply individual operations. Their package `SubtitleExtractslator.Cli.<rid>` uses this skill's `metadata.version` and `metadata.channel` independently.
 
 For an **existing session**, preserve its exact apphost, binding, version, workflow file and run ID. The [released lock](assets/so-workflow/so-package-lock.released.json) records .NET `Techne.Loom.Runtime.<rid>` `0.5.13` for the [legacy template](assets/so-workflow/subtitle-extractslator--so-template.json). Retain each session's original host even if older. Never reinterpret a template ID as a runtime version, replace a live instance or switch hosts on failure.
 
 ### Restore and start
+
+The subtitle CLI package must include `tools/<rid>/runtime.json` identifying the Rust executable and its SHA-512. The bootstrap checks the package against the NuGet catalog and rejects legacy NativeAOT archives and caches. Until a matching Rust package is published and selected in skill metadata, stop startup. Standalone development tests can use `cargo run --locked -- --guide` from the repository root.
 
 From the installed skill root, run the [bootstrap](assets/bootstrap/restore_runtime.cjs) before starting a new session. It verifies NuGet packages against the catalog SHA-512. Keep the cache, workflow, inputs, results, plans and audits outside the skill folder.
 
@@ -158,7 +160,7 @@ Use `loom skill mcp stdio` for Loom tools and `SubtitleExtractslator.Cli --mode 
 5. Attempt local subtitle discovery before OpenSubtitles when embedded tracks are absent.
 6. Keep OpenSubtitles `search -> download` strict serial.
 7. Require both `searchQueryPrimary` and `searchQueryNormalized` for OpenSubtitles search.
-8. Keep OpenSubtitles fallback order inside C# runtime, not skill-side parallel fanout.
+8. Keep OpenSubtitles fallback order inside the Rust CLI, not skill-side parallel fanout.
 9. Keep OpenSubtitles auth in `login/aquire/status/clear` cache flow.
 10. Switch OpenSubtitles lane to delayed serial mode after any rate-limit signal.
 11. Keep queue state in centralized temp storage, never beside media files.

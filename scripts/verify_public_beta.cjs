@@ -21,7 +21,7 @@ async function verifyRid(rid, version, directory, deadline) {
 }
 
 async function verify(version, directory) {
-  check(/^\d+\.\d+\.\d+-beta$/.test(version) && directory, 'Provide a beta version and candidate directory');
+  check(/^\d+\.\d+\.\d+(-beta)?$/.test(version) && directory, 'Provide an exact package version and candidate directory');
   const rids = runtime.rids;
   check(rids.length === 8 && new Set(rids).size === 8, 'Expected eight distinct RIDs');
   const pending = rids.values();

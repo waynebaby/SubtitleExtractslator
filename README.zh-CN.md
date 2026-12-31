@@ -4,7 +4,7 @@
 
 SubtitleExtractslator 是一个以 skill 为主体的字幕翻译项目。
 
-Beta 版由 Loom Rust 推进工作流，独立的 SubtitleExtractslator NativeAOT 程序通过 CLI 或 MCP 执行字幕操作。
+Beta 版由 Loom Rust 推进工作流，独立的 SubtitleExtractslator Rust 程序通过 CLI 或 MCP 执行字幕操作。
 
 仓库中的运行形态：
 
@@ -12,6 +12,20 @@ Beta 版由 Loom Rust 推进工作流，独立的 SubtitleExtractslator NativeAO
 - MCP stdio 服务器（供 agent / MCP 客户端调用）
 
 它覆盖从字幕探测到最终 SRT 输出的完整链路：探测已有字幕、检索候选、提取源字幕、按上下文分组翻译、合并并输出结果，同时尽量保持时间轴和结构稳定。
+
+## 从源码运行 Rust 字幕工具
+
+在仓库根目录使用 Rust 工具链和仓库中的依赖锁。编译内置 OpenSSL 等原生依赖还需要 C 编译器、构建工具和 Perl。媒体操作需要 FFmpeg 和 FFprobe。CLI 翻译需要配置 HTTP 服务，MCP 翻译需要支持采样的客户端。
+
+```bash
+cargo run --locked -- --guide
+cargo run --locked -- --capabilities
+cargo run --locked -- probe --input samples/demo.en.srt --lang zh
+```
+
+字幕 CLI 和 MCP 共用 Rust 程序 `subtitle-extractslator`，在 NuGet 包中仍名为 `SubtitleExtractslator.Cli`（Windows 带 `.exe`）。保留的 .NET 源码用于[行为对照](docs/rust-migration.md)。
+
+**发布过渡期**。稳定版 `0.2.6` 和 beta 版 `0.2.9-beta` 仍包含原 NativeAOT 字幕程序。新版引导程序会拒绝这些包，包括已有缓存。目标通道发布 Rust 字幕包且技能元数据更新前，可用 Cargo 单独验证字幕工具。下文的依赖恢复与 SO 启动步骤需等到该版本发布后执行。
 
 ## 下载
 
@@ -41,7 +55,7 @@ node assets/bootstrap/restore_runtime.cjs
 
 **已安装 .NET Loom 版技能的用户可以直接升级。** 用 `development` 的完整技能目录更新原安装，按下方步骤恢复依赖，再用新的工作流文件执行 `loom skill start`。从第一个新会话起，工作流和 SO MCP 就使用 Rust Loom，无须卸载旧包或清空缓存。单独运行 `--update` 只会检查字幕 CLI 更新。
 
-只有在继续某个旧任务、对原工作流文件执行 `resume` 时，才沿用该任务原来的 Loom 主机。字幕工具自身保留 .NET NativeAOT 实现。
+只有在继续某个旧任务、对原工作流文件执行 `resume` 时，才沿用该任务原来的 Loom 主机。字幕 CLI 和 MCP 均使用 Rust。
 
 新建 beta 会话时，[SO 主锁](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) 从 [Loom beta 包索引](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md) 选择 `Techne.Loom.Runtime.Rust.<rid>` `0.5.17-beta`。该版本与字幕 CLI 独立，支持 Windows、macOS、Linux（glibc 和 musl）的 x64 和 arm64，共八个 RID。
 
@@ -413,7 +427,7 @@ flowchart TD
 - **校验式批量 OCR**：多图 chat-completions 请求带严格“输出块数 == 输入图数”校验与 `LLM_RETRY_COUNT` 重试；持续不齐即硬失败并保留证据工件，绝不产出错位或残缺 SRT
 - **端点健康检查**：CLI 位图 OCR 与翻译前做真实 `/v1/models` 检查（可达性、模型在列、loaded 状态、视觉能力）
 - **位图 OCR 环境变量泛化**：`SUBTITLEEXTRACTSLATOR_BITMAP_OCR_*` 优先，旧 `SUBTITLEEXTRACTSLATOR_PGS_OCR_*` 回退；新增 `BITMAP_OCR_BATCH_SIZE` 控制单请求图片数
-- **OpenSubtitles 认证缓存**：`%LOCALAPPDATA%` 绝对路径，自动从旧的 CWD 相对路径缓存迁移
+- **OpenSubtitles 认证缓存**：使用各平台的本地应用数据目录，自动迁移工作目录下的旧缓存
 
 ## 当前实现范围
 
@@ -441,48 +455,52 @@ flowchart TD
 ## 构建
 
 ```powershell
-dotnet build SubtitleExtractslator.sln
+cargo build --locked
+cargo test --locked
 ```
 
 ```bash
-dotnet build SubtitleExtractslator.sln
+cargo build --locked
+cargo test --locked
 ```
 
 ## 项目结构
 
 - `subtitle-extractslator/`：skill 包（主体）
-- `SubtitleExtractslator.Cli/`：skill 运行时宿主（CLI + MCP tools + workflow 核心）
+- `src/` 包含 Rust CLI、MCP 服务、媒体操作和翻译模块。
+- `tests/` 包含命令、服务和 MCP 契约测试。
+- `SubtitleExtractslator.Cli/` 和 `SubtitleExtractslator.Tests/` 保留 .NET 对照实现和测试。
 - `docs/`：安装与运维文档
 - `samples/`：示例字幕与 trace 文件
 
 ## CLI 用法
 
 ```powershell
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli probe --input "movie.mkv" --lang zh
+cargo run --locked -- --mode cli probe --input "movie.mkv" --lang zh
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli subtitle-timing-check --input "movie.mkv" --subtitle "movie.zh.srt"
+cargo run --locked -- --mode cli subtitle-timing-check --input "movie.mkv" --subtitle "movie.zh.srt"
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli opensubtitles-search --input "movie.mkv" --lang zh --search-query-primary "movie" --search-query-normalized "movie s00e00"
+cargo run --locked -- --mode cli opensubtitles-search --input "movie.mkv" --lang zh --search-query-primary "movie" --search-query-normalized "movie s00e00"
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli extract --input "movie.mkv" --out "movie.en.srt" --prefer en
+cargo run --locked -- --mode cli extract --input "movie.mkv" --out "movie.en.srt" --prefer en
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli translate --input "movie.en.srt" --lang zh --output "movie.zh.srt"
+cargo run --locked -- --mode cli translate --input "movie.en.srt" --lang zh --output "movie.zh.srt"
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli translate-batch --input-list ".\\inputs.txt" --lang zh --output-dir ".\\out" --output-suffix ".zh.srt"
+cargo run --locked -- --mode cli translate-batch --input-list ".\\inputs.txt" --lang zh --output-dir ".\\out" --output-suffix ".zh.srt"
 ```
 
 ```bash
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli probe --input "movie.mkv" --lang zh
+cargo run --locked -- --mode cli probe --input "movie.mkv" --lang zh
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli subtitle-timing-check --input "movie.mkv" --subtitle "movie.zh.srt"
+cargo run --locked -- --mode cli subtitle-timing-check --input "movie.mkv" --subtitle "movie.zh.srt"
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli opensubtitles-search --input "movie.mkv" --lang zh --search-query-primary "movie" --search-query-normalized "movie s00e00"
+cargo run --locked -- --mode cli opensubtitles-search --input "movie.mkv" --lang zh --search-query-primary "movie" --search-query-normalized "movie s00e00"
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli extract --input "movie.mkv" --out "movie.en.srt" --prefer en
+cargo run --locked -- --mode cli extract --input "movie.mkv" --out "movie.en.srt" --prefer en
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli translate --input "movie.en.srt" --lang zh --output "movie.zh.srt"
+cargo run --locked -- --mode cli translate --input "movie.en.srt" --lang zh --output "movie.zh.srt"
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli translate-batch --input-list "./inputs.txt" --lang zh --output-dir "./out" --output-suffix ".zh.srt"
+cargo run --locked -- --mode cli translate-batch --input-list "./inputs.txt" --lang zh --output-dir "./out" --output-suffix ".zh.srt"
 ```
 
 批量输入文件格式（`--input-list`）：
@@ -501,11 +519,11 @@ CLI 通用参数：
 ## MCP stdio 模式
 
 ```powershell
-dotnet run --project SubtitleExtractslator.Cli -- --mode mcp
+cargo run --locked -- --mode mcp
 ```
 
 ```bash
-dotnet run --project SubtitleExtractslator.Cli -- --mode mcp
+cargo run --locked -- --mode mcp
 ```
 
 MCP 传输与工具注册使用官方 `ModelContextProtocol` NuGet 包（`AddMcpServer().WithStdioServerTransport().WithTools<...>()`）。
@@ -540,10 +558,12 @@ MCP 工具返回约定：
 - 仍保留 `OPENSUBTITLES_MOCK=1` 的离线测试分支。
 - 真实 API 集成建议拆分到独立 provider 模块，并补充鉴权与限流处理。
 
-## 构建 RID NativeAOT 包
+## 构建 RID Rust 包
+
+以下示例在 Linux x64 主机执行，脚本调用 `python3 scripts/pack_rust.py linux-x64 0.1.0`。仅 NuGet 打包使用 .NET SDK。每个包中的 `tools/<rid>/runtime.json` 记录 Rust 可执行文件的 SHA-512。示例版本号只用于本地验证。
 
 ```bash
-pwsh -NoProfile -File ./scripts/pack-rid-runtime.ps1 -Rid linux-arm64 -PackageVersion 0.1.0 -OutputRoot artifacts
+pwsh -NoProfile -File ./scripts/pack-rid-runtime.ps1 -Rid linux-x64 -PackageVersion 0.1.0 -OutputRoot artifacts
 ```
 
-发布流程会核对所有受支持 RID 的字幕 CLI 版本。引导程序根据 NuGet 目录校验公开包。当前 NativeAOT 包不包含 32 位 `linux-arm`。
+发布流程会核对所有受支持 RID 的字幕 CLI 版本。引导程序根据 NuGet 目录校验公开包。当前发布矩阵不包含 32 位 `linux-arm`。

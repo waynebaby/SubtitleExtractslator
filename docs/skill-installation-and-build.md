@@ -1,8 +1,10 @@
 # SubtitleExtractslator Skill Build and Installation
 
+The subtitle CLI package must include `tools/<rid>/runtime.json` identifying the Rust executable and its SHA-512. The bootstrap checks the package against the NuGet catalog and rejects legacy NativeAOT archives and caches. Until a matching Rust package is published and selected in skill metadata, stop startup. Standalone development tests can use `cargo run --locked -- --guide` from the repository root.
+
 This document follows the repository skill layout and runtime packaging contract.
 
-The skill is installed from the GitHub repository. Stable and Beta releases publish only RID-specific NativeAOT NuGet runtime packages; they do not publish skill ZIPs or place binaries inside `.github/skills/subtitle-extractslator/`.
+The skill is installed from the GitHub repository. The release workflows target RID-specific Rust NuGet runtime packages. The skill directory remains binary-free.
 
 ## Skill Folder
 
@@ -38,7 +40,7 @@ The runtime package IDs follow `SubtitleExtractslator.Cli.<rid>` and are publish
 
 `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `linux-musl-x64`, `linux-musl-arm64`, `osx-x64`, and `osx-arm64`.
 
-`linux-arm` (32-bit) is not included in NativeAOT releases.
+`linux-arm` (32-bit) is not included in Rust releases.
 
 ## NuGet Trusted Publishing
 
@@ -80,7 +82,7 @@ cp -R ./.github/skills/subtitle-extractslator/assets/bootstrap/* ./tmp/skill/sub
 
 ## Runtime Package Build Examples
 
-From repository root, build and pack one RID-specific NativeAOT NuGet package:
+Use a runner matching the RID, Cargo, Python 3, PowerShell and the .NET SDK for packaging. The helper builds the Rust executable via `scripts/pack_rust.py` and uses `scripts/RustRuntime.csproj` only for NuGet packaging. The example version is for local testing.
 
 ```powershell
 ./scripts/pack-rid-runtime.ps1 -Rid win-x64 -PackageVersion 0.1.0 -OutputRoot artifacts
@@ -88,6 +90,13 @@ From repository root, build and pack one RID-specific NativeAOT NuGet package:
 
 ```bash
 pwsh -NoProfile -File ./scripts/pack-rid-runtime.ps1 -Rid linux-arm64 -PackageVersion 0.1.0 -OutputRoot artifacts
+```
+
+For a Linux x64 candidate, verify the bootstrap against a disposable local CLI feed and the real locked Loom package. This checks binary identity and session handling. Public NuGet verification remains a separate release step.
+
+```bash
+python3 scripts/pack_rust.py linux-x64 0.1.0
+python3 scripts/verify_candidate.py artifacts/nuget/linux-x64/SubtitleExtractslator.Cli.linux-x64.0.1.0.nupkg 0.1.0
 ```
 
 ## Validation Checklist

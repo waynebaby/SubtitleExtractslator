@@ -1,6 +1,8 @@
 # SubtitleExtractslator.Cli
 
-`SubtitleExtractslator.Cli` is the source project for SubtitleExtractslator's per-platform NativeAOT CLI runtime packages.
+The Rust executable in `src/` provides the CLI and MCP modes for all RID packages. The C# project in this directory is retained for behavior comparisons.
+
+The subtitle CLI package must include `tools/<rid>/runtime.json` identifying the Rust executable and its SHA-512. The bootstrap checks the package against the NuGet catalog and rejects legacy NativeAOT archives and caches. Until a matching Rust package is published and selected in skill metadata, stop startup. Standalone development tests can use `cargo run --locked -- --guide` from the repository root.
 
 It provides deterministic subtitle probing, extraction, OpenSubtitles candidate lookup/download, and context-aware translation while preserving SRT timing and structure.
 

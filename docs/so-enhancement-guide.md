@@ -1,8 +1,10 @@
 # Subtitle Extractslator workflow guide
 
+The subtitle CLI package must include `tools/<rid>/runtime.json` identifying the Rust executable and its SHA-512. The bootstrap checks the package against the NuGet catalog and rejects legacy NativeAOT archives and caches. Until a matching Rust package is published and selected in skill metadata, stop startup. Standalone development tests can use `cargo run --locked -- --guide` from the repository root.
+
 ## Runtime ownership
 
-For a new beta session, [Loom Rust](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md) owns the workflow and event history. The [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.17-beta` from NuGet for eight RIDs. The separate NativeAOT subtitle CLI and its MCP server perform the requested subtitle operations. The CLI version and channel come from [SKILL.md](../.github/skills/subtitle-extractslator/SKILL.md).
+For a new beta session, [Loom Rust](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md) owns the workflow and event history. The [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.17-beta` from NuGet for eight RIDs. The separate Rust subtitle CLI and its MCP server perform the requested subtitle operations. The CLI version and channel come from [SKILL.md](../.github/skills/subtitle-extractslator/SKILL.md).
 
 The [historical lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.released.json) records .NET `0.5.13`. Existing sessions always use the apphost, version, workflow file and binding they started with. Never convert an active session or downgrade on failure.
 

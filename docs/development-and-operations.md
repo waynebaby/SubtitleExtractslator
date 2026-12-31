@@ -2,47 +2,27 @@
 
 ## 1. Local development workflow
 
-Repository-level build and test:
-
-```powershell
-dotnet restore SubtitleExtractslator.sln
-dotnet build SubtitleExtractslator.sln -c Debug
-dotnet test SubtitleExtractslator.sln -c Debug
-```
+Use the Rust toolchain and committed Cargo lock from the repository root.
 
 ```bash
-dotnet restore SubtitleExtractslator.sln
-dotnet build SubtitleExtractslator.sln -c Debug
-dotnet test SubtitleExtractslator.sln -c Debug
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+cargo build --locked
+cargo run --locked -- --guide
+cargo run --locked -- --mode cli probe --input samples/demo.en.srt --lang zh
+cargo run --locked -- --mode mcp
 ```
 
-CLI run examples:
+The final command starts a stdio server. Start it separately with an MCP client. To run CLI translation, configure your provider and run `cargo run --locked -- translate --input samples/demo.en.srt --lang zh --output artifacts/test-output/demo.zh.srt`.
 
-```powershell
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli probe --input "samples/demo.en.srt" --lang zh
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli translate --input "samples/demo.en.srt" --lang zh --output "artifacts/test-output/demo.zh.srt"
-```
-
-```bash
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli probe --input "samples/demo.en.srt" --lang zh
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli translate --input "samples/demo.en.srt" --lang zh --output "artifacts/test-output/demo.zh.srt"
-```
-
-MCP server run:
-
-```powershell
-dotnet run --project SubtitleExtractslator.Cli -- --mode mcp
-```
-
-```bash
-dotnet run --project SubtitleExtractslator.Cli -- --mode mcp
-```
+The .NET solution is retained for comparison with the [development baseline](rust-migration.md). Its tests can run separately with `dotnet test SubtitleExtractslator.sln`. No subtitle operation launches the .NET CLI.
 
 ## 2. Running and validating SO
 
 ### New beta sessions
 
-The [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.17-beta` from the [Loom beta index](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md). The independently versioned NativeAOT subtitle executable performs individual operations.
+The [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.17-beta` from the [Loom beta index](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md). The independently versioned Rust subtitle executable performs individual operations. Installation must wait for a published Rust subtitle package with a verified `runtime.json`.
 
 1. From the installed skill root, run `node assets/bootstrap/restore_runtime.cjs` using Node.js 20+. Read the JSON paths `loom` and `cli`, the two versions and `rid`. Run each executable's `--guide`. Read the version-matched guide and check `loom --version` for `implementation` equal to `rust`.
 2. Use the exact executable paths in the examples. Prepare a fresh external directory and a context file, for example `{"request_kind":"single","mode":"cli","target_language":"zh"}` for a single Chinese translation. Select the real input during normalization.
@@ -71,9 +51,9 @@ loom skill inspect-events --workflow-file /absolute/out/subtitle-extractslator--
 
 Inspect the analysis, diagrams, workflow snapshot and events. `loom skill run` is available for an explicitly prepared fresh instance. A successful `compile` alone provides no execution history. On failure consult the [recovery guide](../.github/skills/subtitle-extractslator/references/binary-missing.md) and [SO guide](so-enhancement-guide.md). Do not substitute a different host on error.
 
-## 3. CLI NativeAOT runtime package
+## 3. Rust CLI runtime package
 
-Build one RID-specific package. Release workflows call this helper from a native platform runner for each supported RID:
+Use a matching runner for each RID. The wrapper calls `scripts/pack_rust.py` to compile and verify the Rust executable. The .NET SDK is used only to package it via `scripts/RustRuntime.csproj`. The version below is for local testing.
 
 ```powershell
 ./scripts/pack-rid-runtime.ps1 -Rid win-x64 -PackageVersion 0.1.0 -OutputRoot artifacts
@@ -165,7 +145,7 @@ Important paths:
    - Linux: `$XDG_DATA_HOME/SubtitleExtractslator/opensubtitles.auth.json` (or `~/.local/share/SubtitleExtractslator/opensubtitles.auth.json`)
    - macOS: `~/Library/Application Support/SubtitleExtractslator/opensubtitles.auth.json`
 2. Temp root:
-   - `Path.GetTempPath()/SubtitleExtractslator` (or `SUBTITLEEXTRACTSLATOR_TEMPDIR`)
+   - `<system-temp>/SubtitleExtractslator` (or `SUBTITLEEXTRACTSLATOR_TEMPDIR`)
 3. Snapshot logs:
    - `<temp-root>/snapshots`
 4. Translation history markdown dumps:
@@ -179,28 +159,26 @@ Important paths:
 
 ## 6. Test and verification strategy
 
-Current test entry point:
+After the debug build, use Linux x64 to run the mock service and bootstrap tests.
 
-- `SubtitleExtractslator.Tests/TranslationBatchTests.cs`
+```bash
+python3 tests/opensub_contract.py target/debug/subtitle-extractslator
+python3 tests/translation_contract.py
+python3 tests/media_contract.py
+python3 tests/mcp_contract.py
+python3 -B -m unittest discover -s scripts -p 'test_*.py'
+```
 
-What it verifies:
+Set `SUBTITLE_TEST_CLI` to the absolute executable path for tests against a packaged apphost. The OpenSubtitles script also accepts that path as a positional argument. Use `python3 scripts/compare_cli.py /absolute/path/to/reference /absolute/path/to/candidate` for the offline CLI comparison. All service fixtures use synthetic data.
 
-1. input subtitle discovery from test folders
-2. grouped translation flow on each sample file
-3. structure invariants (index/time stability)
-4. display-width constraints
-5. output file generation under `artifacts/test-output/translation-batch`
-
-Optional real-LLM mode:
-
-- Set `SUBTITLEEXTRACTSLATOR_TEST_USE_REAL_LLM=1`
+Verify the actual executable and manifest in each package. A local build alone cannot establish that NuGet publication, skill restore or another platform works. Record real-service and platform coverage separately.
 
 ## 7. Common maintenance tasks
 
 1. Update command surface:
-   - keep `AppOptions.HelpText`, CLI handlers, and skill reference docs aligned.
+   - keep `src/help.txt`, CLI handlers, and skill reference docs aligned.
 2. Update MCP tools:
-   - keep `McpTools` descriptions and return contract stable.
+   - keep `src/tools.json` descriptions and return contract stable.
 3. Tune translation reliability:
    - adjust retry, health-guard, and parsing logic together.
 4. Tune OpenSubtitles behavior:

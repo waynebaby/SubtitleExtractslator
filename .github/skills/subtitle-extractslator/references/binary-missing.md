@@ -2,9 +2,11 @@
 
 ## Recover a new installation
 
+The subtitle CLI package must include `tools/<rid>/runtime.json` identifying the Rust executable and its SHA-512. The bootstrap checks the package against the NuGet catalog and rejects legacy NativeAOT archives and caches. Until a matching Rust package is published and selected in skill metadata, stop startup. Standalone development tests can use `cargo run --locked -- --guide` from the repository root.
+
 1. In the installed skill directory, check `node --version` (20 or newer) and HTTPS access to `api.nuget.org`. Run `node assets/bootstrap/restore_runtime.cjs`. For proxy support prefer Node.js 22.21+ or 24.5+.
 2. Match the returned `rid` against the [main lock](../assets/so-workflow/so-package-lock.json). The lock pins `Techne.Loom.Runtime.Rust.<rid>` `0.5.17-beta`. The separate `SubtitleExtractslator.Cli.<rid>` version comes from `SKILL.md`. Check both `loom_version` and `cli_version`.
-3. If a cache appears damaged, retry with `--cache-root` pointing to a fresh external directory. Keep any active run's original files intact. Do not place executables inside the skill or install a .NET runtime for the NativeAOT CLI.
+3. If a cache appears damaged, retry with `--cache-root` pointing to a fresh external directory. Keep any active run's original files intact. Do not place executables inside the skill or install a .NET runtime for the Rust CLI.
 4. Use the absolute `loom` and `cli` paths from the JSON output. Run each with `--guide`. If media tools are missing, follow [local paths](localpaths.md) and set `FFMPEG_BIN_DIR`.
 5. On a failed download or checksum, stop and identify the failed package, RID and exact version. Do not change the channel, substitute .NET or accept an unverified archive. Resume existing sessions only with their original apphost.
 

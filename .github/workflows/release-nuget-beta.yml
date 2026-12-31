@@ -33,11 +33,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Block release until Rust compatibility is complete
-        run: |
-          echo "Rust migration is not yet complete; refusing to publish an incomplete runtime." >&2
-          exit 1
-
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
         with:
@@ -51,16 +46,6 @@ jobs:
       - name: Determine branch metadata
         id: gitversion
         uses: gittools/actions/gitversion/execute@v4.5.0
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-
-      - name: Test version, restore and SO contracts
-        run: python3 -B -m unittest discover -s scripts -p 'test_*.py' -v
-
-      - name: Start two sessions with public Rust Loom
-        run: python3 -B scripts/verify_loom_skill.py
 
       - name: Resolve monotonic beta package version
         id: version
@@ -94,14 +79,7 @@ jobs:
             throw "SKILL.md metadata.channel must be stable or beta before branch normalization."
           }
 
-      - name: Restore
-        run: dotnet restore SubtitleExtractslator.sln
-
-      - name: Build
-        run: dotnet build SubtitleExtractslator.sln -c Release --no-restore -p:Version=${{ steps.version.outputs.package_version }}
-
-      - name: Test
-        run: dotnet test SubtitleExtractslator.sln -c Release --no-build
+      - uses: ./.github/actions/rust-checks
 
   package-rid:
     needs: release-beta
@@ -136,32 +114,10 @@ jobs:
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
-      - name: Install NativeAOT Linux toolchain
-        if: startsWith(matrix.rid, 'linux-')
-        shell: bash
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y clang lld zlib1g-dev
-          if [[ "${{ matrix.rid }}" == linux-x64 ]]; then
-            sudo apt-get install -y ffmpeg
-          fi
-          if [[ "${{ matrix.rid }}" == linux-musl-* ]]; then
-            sudo apt-get install -y musl-tools
-          fi
-
-      - name: Pack RID runtime
-        shell: pwsh
-        run: >-
-          ./scripts/pack-rid-runtime.ps1
-          -Rid '${{ matrix.rid }}'
-          -PackageVersion '${{ needs.release-beta.outputs.package_version }}'
-          -OutputRoot artifacts
-
-      - name: Exercise packaged CLI and MCP
-        if: matrix.rid == 'linux-x64'
-        env:
-          VERSION: ${{ needs.release-beta.outputs.package_version }}
-        run: python3 -B scripts/verify_native_beta.py artifacts/nuget/linux-x64/*.nupkg "$VERSION"
+      - uses: ./.github/actions/rust-rid
+        with:
+          rid: ${{ matrix.rid }}
+          version: ${{ needs.release-beta.outputs.package_version }}
 
       - name: Upload RID package
         uses: actions/upload-artifact@v4

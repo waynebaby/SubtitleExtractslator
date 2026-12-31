@@ -13,13 +13,13 @@ Implementation rationale and internal design notes are maintained in `docs/opens
 	- missing required fields prompt interactively in TTY
 	- password input must be hidden (no echo)
 	- writes auth cache
-- `subtitle auth aquire`: no arguments, read-only acquire/validate
+- `subtitle auth aquire`: no required arguments, reads and validates cached credentials
 - `subtitle auth status`: no arguments, read-only status
 - `subtitle auth clear`: no arguments, clears auth cache
 4. Write policy:
-- only `login` writes cache
+- only `login` updates stored credentials
 - only `clear` deletes cache
-- `aquire` and OpenSubtitles operational commands are read-only
+- `aquire` and operational commands may migrate the legacy working-directory cache
 5. Optional per-call non-secret overrides:
 - `opensubtitlesEndpoint` (default `https://api.opensubtitles.com/api/v1`)
 - `opensubtitlesUserAgent` (default `SubtitleExtractslator/0.1`)
@@ -56,7 +56,7 @@ Implementation rationale and internal design notes are maintained in `docs/opens
 
 ## Search Strategy (Mandatory)
 
-For every OpenSubtitles search entry (standalone search, workflow-internal search, ranked download pre-search), internal C# must run this strict sequence:
+For every OpenSubtitles search entry (standalone search, workflow-internal search, ranked download pre-search), the Rust runtime must run this strict sequence:
 1. `searchQueryPrimary` with target language
 2. `searchQueryNormalized` with target language
 3. `searchQueryPrimary` with any language
@@ -76,7 +76,7 @@ For every OpenSubtitles search entry (standalone search, workflow-internal searc
 4. Download endpoint `POST /download` requires both headers:
 - `Api-Key`
 - `Authorization: Bearer <token>`
-5. Current implementation obtains bearer token from auth cache (populated by `subtitle auth login`) and validates it via `subtitle auth aquire` before each OpenSubtitles operation.
+5. The runtime uses cached credentials to obtain a new bearer token from the login endpoint. It omits the bearer token when retrieving the file and only sends the API key to the active API origin.
 6. If token is unavailable, `/download` branch is rejected with explicit error.
 7. Optional upstream `/download` conversion fields (`sub_format`, `in_fps`, `out_fps`, `timeshift`, `force_download`) are not exposed in tool parameters yet.
 

@@ -151,6 +151,14 @@ function packageFiles(bytes, id, version, rid, executable) {
     check(runtime.implementation === 'rust' && runtime.package_id === id && runtime.version === version
           && runtime.rid === rid && runtime.entrypoint === executable, 'Incorrect Loom Rust runtime identity');
     check(files.get('docs/en/' + runtime.guide_path)?.length, 'Missing Loom runtime guide');
+  } else {
+    // NativeAOT releases used the same package ID and executable name. Require
+    // the Rust packer's identity and digest on both cache hits and downloads.
+    const manifest = JSON.parse(files.get('runtime.json')?.toString('utf8') ?? '{}');
+    const digest = createHash('sha512').update(files.get(executable)).digest('base64');
+    check(manifest.implementation === 'rust' && manifest.package_id === id && manifest.rid === rid &&
+          manifest.version === version && manifest.entrypoint === executable && manifest.sha512 === digest,
+          'Expected a verified Rust subtitle CLI package. Install the skill for a published Rust version.');
   }
   return files;
 }
