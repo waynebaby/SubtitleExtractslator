@@ -7,9 +7,9 @@ publish = false
 [dependencies]
 anyhow = "1.0.103"
 azure_core = "1"
-azure_identity = "1"
+azure_identity = { version = "1", features = ["client_certificate"] }
+openssl = { version = "0.10.80", features = ["vendored"] }
 base64 = "0.22"
-flate2 = "1"
 png = "0.18"
 regex = "1"
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls", "gzip", "system-proxy"] }
@@ -20,7 +20,6 @@ sha2 = "0.10"
 tempfile = "3"
 time = { version = "0.3.47", features = ["formatting", "macros", "parsing"] }
 tokio = { version = "1.54.1", features = ["rt", "time"] }
-zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
 
 [profile.release]
 strip = true

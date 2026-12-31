@@ -13,3 +13,13 @@ Source under `SubtitleExtractslator.Cli` at development 76f99ea. Tests use fake 
 | Internal workflow | `WorkflowOrchestrator.cs` can prompt a CLI user to adopt candidate 1. Accept y/yes, fall back to local extraction on download failure. This internal workflow has no dedicated .NET CLI command. |
 
 Run `python3 tests/opensub_contract.py /absolute/path/to/executable` for each implementation. Tests use isolated temporary directories and never access the production API. Rust unit tests additionally exercise query derivation, retry boundaries, candidate parsing, error redaction and cache parsing. Real service, platform-specific cache locations and interactive terminal behavior require separate verification.
+
+Security differences from the .NET reference apply to diagnostics and outbound credentials. The Rust client redacts sensitive response values, avoids logging request bodies that contain credentials, and only includes an API key on a file request to the active API origin. The reference sent the key to third-party file servers. Use `TEST_DOTNET_REFERENCE=1` only for the reference invocation of the contract script, which omits the key suppression assertion. Direct requests to both same-origin and external file servers omit the bearer token.
+
+## Validation notes
+
+Running the .NET CLI contracts concurrently with the Rust tests once produced a transport error during `test_direct_download`. The Rust suite passed in that run. The original failure did not recur in ten isolated repeats of that .NET test. Its cause remains unconfirmed. Added coverage for missing second-session tokens, preserving a pre-existing file on download rejection and preferring an ID over a stale direct URL. The additional cases use the same loopback fixture. No production change was made for this reference-only incident.
+
+### User-Agent parity regression
+
+Reproduce with `subtitle auth login` against the loopback service and `--opensubtitles-user-agent "App/1.0 Extra"`. Before the correction, Rust accepted the login and persisted the credentials. .NET rejected the extra product before contacting the server. The initial implementation delegated validation to the HTTP header parser, which permits arbitrary header text. The reference uses `ProductInfoHeaderValue.Parse`, requiring one product or one comment. Add contracts before changing the parser for a missing version after a slash, whitespace normalization around the slash, and nested comments. Also cover a malformed comment and the original extra-product case.

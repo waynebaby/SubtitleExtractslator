@@ -12,3 +12,29 @@ Inventory for development at `76f99ea`. Reference methods are in `RuntimeInfrast
 | Retry and sampling | CLI or MCP override, then LLM_RETRY_COUNT, default 3 (1–20) with 400 ms × attempt delay. MCP uses sampling/createMessage only. Hard guard 65536 bytes, dynamic guard twice the rolling mean after four interior samples, window of five per task. Oversize retry hint. |
 | Artifacts | CLI HTTP requests record Markdown under translatehistory in SUBTITLEEXTRACTSLATOR_TEMPDIR. HTTP, empty output and count errors write snapshots. DUMP_PROMPT has no active branch in the .NET implementation. Never place authorization headers in logs. |
 | Coverage | TranslationBatchTests maps to sample discovery and one offline round trip per SRT using fake translated text. Additional contracts cover irregular input, context, guard, retries, authentication and transport. Live Azure tenant access is a separate integration check. |
+
+## Regression ledger
+
+### Single-block MCP translation request
+
+Reproduce with a sampling-enabled MCP client using protocol 2025-06-18. Initialize, call translate on samples/demo.en.srt and compare the outbound sampling/createMessage params to the .NET 0.2.9-beta package. The Rust request put the only text block in an array. The .NET SDK serializes a one-element list into a single JSON object. A client expecting content.text cannot read the array. Add tests for the object shape with multiline CJK text, blank model hints and custom token/system settings with an explicit model. The fix applies only to sampling requests.
+
+### Malformed timestamps
+
+Run translate against a local /models mock and an SRT with timestamp 00:00:01,00. The .NET parser distinguishes an incomplete or malformed prefix from excess trailing characters. Rust returned the trailing-character error for every syntax failure. Cover missing precision, malformed separators and non-ASCII digits independently, and retain a trailing-character test.
+
+### Out-of-range timestamps
+
+Compare the first error line on inputs using an hour of 24, a minute of 61 or a second of 60. The Rust range check omitted the normalized token included by .NET in CLI and batch errors. Check hour, minute and second overflow separately and preserve the comma-to-dot normalization.
+
+## Azure identity and platform coverage
+
+The client uses Azure Identity for Rust and the configured `LLM_AZURE_SCOPE`, defaulting to `https://cognitiveservices.azure.com/.default`. Service-principal authentication uses `AZURE_TENANT_ID` and `AZURE_CLIENT_ID` plus either `AZURE_CLIENT_SECRET` or `AZURE_CLIENT_CERTIFICATE_PATH`. The certificate path accepts PFX or a combined PEM certificate and RSA private key. OpenSSL converts PEM to PKCS12 in memory. The SDK handles certificate assertions and token renewal. Its options honor `AZURE_CLIENT_CERTIFICATE_PASSWORD` and `AZURE_CLIENT_SEND_CERTIFICATE_CHAIN`. Other SDK providers cover federated workload identity, VM or App Service managed identity, Azure CLI and Azure Developer CLI.
+
+SDK differences matter for deployments relying on .NET-specific credential providers. The Rust SDK has no provider for Visual Studio, Azure PowerShell, the desktop shared cache or username/password sign-in. Operators using only these sources need a supported credential provider. No interactive browser sign-in is enabled. Local tests exercise an App Service identity stub, a rejected PFX and invalid PEM without real credentials. A successful live tenant grant, production federation and certificate login need separate validation.
+
+## Verification
+
+Run `cargo test --locked translation::` and `python3 -B tests/translation_contract.py` after building. To repeat the same HTTP, authorization and concurrency checks against the reference apphost, set `SUBTITLE_TEST_CLI` to its absolute path. The fake endpoint accepts both the .NET chunked request body and Rust requests with Content-Length. It checks that a reachable 404 /models still permits translation, that output survives reversed completion order, and that failed requests leave the destination unwritten. All filesystem writes during the HTTP tests use a temporary directory.
+
+The Rust Markdown history redacts configured API keys and endpoint URL credentials or query strings. Error snapshots point to this protected history. The history still contains input text and the provider response, so choose a private temporary directory.

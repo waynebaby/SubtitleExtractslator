@@ -28,7 +28,11 @@ class Endpoint(BaseHTTPRequestHandler):
 
     def do_GET(self):
         self.server.probes.append((self.path, self.headers))
-        self.reply(404, {})
+        if self.path.startswith("/identity?"):
+            self.reply(200, {"access_token": "local-test-token", "expires_on": "4070908800",
+                             "token_type": "Bearer", "resource": "https://model.invalid"})
+        else:
+            self.reply(404, {})
 
     def do_POST(self):
         if self.headers.get("Transfer-Encoding") == "chunked":  # .NET JsonContent
@@ -39,8 +43,20 @@ class Endpoint(BaseHTTPRequestHandler):
             self.rfile.readline()
         else:
             data = self.rfile.read(int(self.headers["Content-Length"]))
-        self.server.requests.append((self.headers, json.loads(data)))
-        self.reply(*self.server.replies.pop(0))
+        payload = json.loads(data)
+        self.server.requests.append((self.headers, payload))
+        if hasattr(self.server, "parallel"):
+            # Keep the first unit waiting until the second one has received its response.
+            if "[1]\tHello there." in payload["messages"][1]["content"]:
+                if not self.server.parallel.wait(timeout=8):
+                    self.reply(504, {})
+                    return
+                self.reply(200, {"output": "[1] 你好"})
+            else:
+                self.reply(200, {"output": "[1] 好吗？"})
+                self.server.parallel.set()
+        else:
+            self.reply(*self.server.replies.pop(0))
 
 
 class TranslationContract(unittest.TestCase):
@@ -128,6 +144,41 @@ class TranslationContract(unittest.TestCase):
     def test_invalid_response_stops_without_output(self):
         self.server.replies.append((200, {"output": "[1] only"}))
         self.assertIn("LLM translation failed after 1 attempts.", self.run_cli(expected=1))
+
+    def test_azure_managed_identity_uses_requested_scope(self):
+        self.server.replies.append((200, {"output": REPLY}))
+        self.run_cli(LLM_AUTH_TYPE="azure-rbac", LLM_AZURE_SCOPE="https://model.invalid/.default",
+                     IDENTITY_ENDPOINT=f"http://127.0.0.1:{self.server.server_port}/identity",
+                     IDENTITY_HEADER="local-test-only")
+        _, (url, identity_headers) = self.server.probes
+        self.assertIn("model.invalid", url)
+        self.assertEqual(identity_headers["X-IDENTITY-HEADER"], "local-test-only")
+        headers, _ = self.server.requests[0]
+        self.assertEqual(headers["Authorization"], "Bearer local-test-token")
+
+    def test_invalid_azure_certificate_fails_before_translation(self):
+        fixture = Path(self.temp.name, "invalid.pfx")
+        fixture.write_bytes(b"deliberately-invalid")
+        error = self.run_cli(expected=1, LLM_AUTH_TYPE="azure-rbac",
+                             AZURE_TENANT_ID="00000000-0000-0000-0000-000000000001",
+                             AZURE_CLIENT_ID="00000000-0000-0000-0000-000000000002",
+                             AZURE_CLIENT_CERTIFICATE_PATH=str(fixture),
+                             AZURE_CLIENT_CERTIFICATE_PASSWORD="dummy-only")
+        self.assertIn("LLM translation failed after 1 attempts.", error)
+        self.assertFalse(self.server.requests)
+        self.assertEqual(len(self.server.probes), 1)
+
+    def test_guard_aborts_oversize_then_retries(self):
+        self.server.replies.extend([(200, {"output": "x" * 70000}), (200, {"output": REPLY})])
+        self.run_cli(LLM_RETRY_COUNT="2")
+        self.assertEqual(len(self.server.requests), 2)
+
+    def test_parallel_completion_keeps_source_order(self):
+        self.server.parallel = threading.Event()
+        result = self.run_cli(flags=["--body-size", "1", "--cues-per-group", "1"],
+                              SUBTITLEEXTRACTSLATOR_TRANSLATION_PARALLELISM="2")
+        self.assertEqual([g["GroupIndex"] for g in result["Groups"]], [1, 2])
+        self.assertEqual(len(self.server.requests), 2)
 
     def test_context_and_order_across_unit_boundaries(self):
         self.server.replies.extend([(200, {"output": "[1] 你好"}), (200, {"output": "[1] 好吗？"})])

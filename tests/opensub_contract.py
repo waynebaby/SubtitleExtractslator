@@ -1,4 +1,5 @@
 """Run the same isolated CLI contracts against either the C# or Rust executable."""
+import asyncio
 import json
 import os
 from pathlib import Path
@@ -10,7 +11,8 @@ import threading
 import unittest
 from urllib.parse import parse_qs, urlsplit
 
-EXE = Path(sys.argv[1]).resolve() if __name__ == "__main__" else None
+ROOT = Path(__file__).resolve().parents[1]
+EXE = Path(os.environ.get("SUBTITLE_TEST_CLI", ROOT / "target/debug/subtitle-extractslator")).resolve()
 LOGIN = ("subtitle", "auth", "login", "--api-key", "fixture-key", "--username", "fixture-user",
          "--password", "fixture-password", "--opensubtitles-user-agent", "Fixture/1.0")
 SEARCH = ("opensubtitles-search", "--input", "movie.mkv", "--lang", "en",
@@ -46,6 +48,8 @@ class Handler(BaseHTTPRequestHandler):
 
 class OpenSubtitles(unittest.TestCase):
     def setUp(self):
+        if os.name == "nt" and os.getenv("SUBTITLE_DISPOSABLE_WINDOWS_PROFILE") != "1":
+            self.fail("Use a disposable Windows profile and set SUBTITLE_DISPOSABLE_WINDOWS_PROFILE=1")
         home = tempfile.TemporaryDirectory()
         self.addCleanup(home.cleanup)
         self.root = Path(home.name)
@@ -59,13 +63,15 @@ class OpenSubtitles(unittest.TestCase):
         self.addCleanup(self.server.shutdown)
         threading.Thread(target=self.server.serve_forever, args=(0.02,), daemon=True).start()
 
-    def command(self, *args, error=None, **env):
-        child = dict(os.environ)
-        child.pop("OPENSUBTITLES_MOCK", None)
+    def environment(self, **env):
+        child = {key: os.environ[key] for key in ("PATH", "SystemRoot", "LANG") if key in os.environ}
         for key in ("HOME", "USERPROFILE", "LOCALAPPDATA", "XDG_DATA_HOME", "TMPDIR", "TMP", "TEMP"):
             child[key] = str(self.root)
         child.update(NO_PROXY="127.0.0.1", no_proxy="127.0.0.1", **env)
-        result = subprocess.run([EXE, *args], env=child, cwd=self.root, capture_output=True,
+        return child
+
+    def command(self, *args, error=None, **env):
+        result = subprocess.run([EXE, *args], env=self.environment(**env), cwd=self.root, capture_output=True,
                                 text=True, stdin=subprocess.DEVNULL, timeout=15)
         self.assertEqual(result.returncode, int(error is not None), result.stderr)
         if error:
@@ -135,6 +141,58 @@ class OpenSubtitles(unittest.TestCase):
         self.server.replies.extend([(200, {"token": "test"}), (401, {})])
         self.command(*SEARCH, error="search authorization failed")
 
+    def test_download_missing_second_session_token(self):
+        self.login()
+        self.server.replies.append((200, {"token": " "}))
+        self.command(*DOWNLOAD, "--file-id", "123", error="token was missing")
+        self.assertEqual([r[1] for r in self.server.requests], ["/login", "/login"])
+
+    def test_rejected_file_keeps_previous_copy(self):
+        self.login()
+        original = self.root / "subs/test.srt"
+        original.parent.mkdir()
+        original.write_bytes(b"keep")
+        self.server.replies.extend([(200, {"token": "test"}), (200, {"link": self.endpoint + "/file"}), (401, {})])
+        self.command(*DOWNLOAD, "--file-id", "123", error="file download authorization failed")
+        self.assertEqual(original.read_bytes(), b"keep")
+
+    def test_rank_prefers_file_id_to_stale_url(self):
+        self.login()
+        entry = {"files": [{"file_id": 321}], "url": self.endpoint + "/stale"}
+        self.server.replies.extend([(200, {"token": "test"}), (200, {"data": [{"attributes": entry}]}),
+                                    (200, {}), (200, {"token": "new"}),
+                                    (200, {"link": self.endpoint + "/fresh"}), (200, b"bytes")])
+        result = self.command(*DOWNLOAD)
+        self.assertEqual(result["FileId"], "321")
+        self.assertEqual(self.server.requests[-2][4], {"file_id": "321"})
+        self.assertEqual(self.server.requests[-1][1], "/fresh")
+
+    def test_user_agent_extra_product(self):
+        self.server.replies.append((200, {"token": "test"}))
+        self.command(*LOGIN, "--opensubtitles-endpoint", self.endpoint,
+                     "--opensubtitles-user-agent", "App/1.0 Extra", error="The format of value 'Extra' is invalid.")
+        self.assertFalse(self.server.requests)
+
+    def test_user_agent_missing_version(self):
+        self.command(*LOGIN, "--opensubtitles-endpoint", self.endpoint,
+                     "--opensubtitles-user-agent", "Client/", error="The format of value 'Client/' is invalid.")
+        self.assertFalse(self.server.requests)
+
+    def test_user_agent_normalized_version(self):
+        self.server.replies.append((200, {"token": "test"}))
+        self.command(*LOGIN, "--opensubtitles-endpoint", self.endpoint,
+                     "--opensubtitles-user-agent", "Client / 1.0")
+        self.assertEqual(self.server.requests[0][3]["User-Agent"], "Client/1.0")
+
+    def test_user_agent_nested_comment(self):
+        self.server.replies.append((200, {"token": "test"}))
+        self.command(*LOGIN, "--opensubtitles-endpoint", self.endpoint,
+                     "--opensubtitles-user-agent", "(App (nested))")
+        self.assertEqual(self.server.requests[0][3]["User-Agent"], "(App (nested))")
+        self.command(*LOGIN, "--opensubtitles-endpoint", self.endpoint,
+                     "--opensubtitles-user-agent", "(bad", error="The format of value '(bad' is invalid.")
+        self.assertEqual(len(self.server.requests), 1)
+
     def test_direct_download(self):
         self.login()
         self.server.replies.extend([(200, {"token": "test"}), (200, {"link": self.endpoint + "/file"}),
@@ -156,6 +214,113 @@ class OpenSubtitles(unittest.TestCase):
         self.assertEqual(result["CandidateRank"], 1)
         self.assertEqual(self.server.requests[-1][1], "/direct")
 
+    def test_different_origin_download(self):
+        self.login()
+        with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as cdn:
+            cdn.requests = []
+            cdn.replies = [(200, b"subtitle")]
+            threading.Thread(target=cdn.serve_forever, args=(0.02,), daemon=True).start()
+            try:
+                self.server.replies.extend([(200, {"token": "test"}), (200, {"link": f"http://127.0.0.1:{cdn.server_port}/sub"})])
+                self.command(*DOWNLOAD, "--file-id", "123")
+                self.assertIsNone(cdn.requests[0][3].get("Authorization"))
+                # The reference sent the API key to every external file host.
+                if os.getenv("TEST_DOTNET_REFERENCE") != "1":
+                    self.assertIsNone(cdn.requests[0][3].get("Api-Key"))
+            finally:
+                cdn.shutdown()
+
+    def test_cache_invalid_incomplete_and_migration(self):
+        cache = self.login()
+        data = cache.read_bytes()
+        cache.write_text("{")
+        self.assertIn("invalid", self.command("subtitle", "auth", "status")["Message"])
+        cache.write_text("{}")
+        self.assertIn("incomplete", self.command("subtitle", "auth", "status")["Message"])
+        cache.unlink()
+        legacy = self.root / "SubtitleExtractslator/opensubtitles.auth.json"
+        legacy.parent.mkdir(parents=True, exist_ok=True)
+        legacy.write_bytes(data)
+        alternate = self.root / "data"
+        alternate.mkdir()
+        self.server.replies.append((200, {"token": "test"}))
+        result = self.command("subtitle", "auth", "aquire", XDG_DATA_HOME=str(alternate))
+        self.assertEqual(Path(result["CachePath"]).read_bytes(), data)
+        self.command("subtitle", "auth", "clear", XDG_DATA_HOME=str(alternate))
+        self.assertFalse(legacy.exists())
+
+    def test_normalized_query(self):
+        self.login()
+        self.server.replies.extend([(200, {"token": "test"}), (200, {}), (200, {}), (200, {}),
+                                    (200, {"data": [{"attributes": {"release": "Found"}}]}), (200, {})])
+        self.assertEqual(self.command(*SEARCH)["Candidates"][0]["Name"], "Found")
+        queries = [r[2] for r in self.server.requests[2:]]
+        self.assertNotIn("languages", queries[2])
+        self.assertEqual(queries[3]["query"], ["Movie"])
+
+    def test_download_failures(self):
+        self.login()
+        for status, message in ((403, "authorization failed"), (200, "does not contain download link")):
+            self.server.replies.extend([(200, {"token": "test"}), (status, {})])
+            self.command(*DOWNLOAD, "--file-id", "123", error=message)
+        self.server.replies.extend([(200, {"token": "test"}), (200, {"data": [{"attributes": {}}]}), (200, {})])
+        self.command(*DOWNLOAD, "--candidate-rank", "2", error="rank 2 is out of range")
+        self.assertFalse((self.root / "subs/test.srt").exists())
+
+    def test_mcp_search_and_download(self):
+        self.login()
+        self.server.replies.extend([
+            (200, {"token": "test"}),
+            (200, {"data": [{"attributes": {"files": [{"file_id": "123"}], "url": self.endpoint + "/ignored"}}]}),
+            (200, {}), (200, {"token": "test"}), (200, {"link": self.endpoint + "/file"}), (200, b"downloaded"),
+            (403, {}),
+        ])
+        asyncio.run(asyncio.wait_for(self.mcp_session(), timeout=15))
+
+    async def mcp_session(self):
+        proc = await asyncio.create_subprocess_exec(EXE, "--mode", "mcp", env=self.environment(
+            SUBTITLEEXTRACTSLATOR_MCP_LOG="false"), cwd=self.root,
+            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE)
+
+        async def rpc(method, params, request_id=None):
+            request = dict(jsonrpc="2.0", method=method, params=params)
+            if request_id is not None:
+                request["id"] = request_id
+            proc.stdin.write(json.dumps(request).encode() + b"\n")
+            await proc.stdin.drain()
+            while request_id is not None:
+                response = json.loads(await proc.stdout.readline())
+                if "id" in response:
+                    self.assertEqual(response["id"], request_id)
+                    return response["result"]
+
+        async def call(i, name, **arguments):
+            response = await rpc("tools/call", dict(name=name, arguments=arguments), i)
+            return response.get("structuredContent") or json.loads(response["content"][0]["text"])
+
+        try:
+            await rpc("initialize", dict(protocolVersion="2025-06-18", capabilities={},
+                      clientInfo=dict(name="subtitle-contract", version="1.0")), 1)
+            await rpc("notifications/initialized", {})
+            result = await call(2, "opensubtitles_search", input="movie.mkv", lang="en",
+                                searchQueryPrimary="Film", searchQueryNormalized="Movie")
+            candidate = result["data"]["candidates"][0]
+            self.assertEqual(candidate["fileId"], "123")
+            self.assertIsNone(candidate.get("downloadUrl"))
+            result = await call(3, "opensubtitles_download", fileId="123", output="movie.srt")
+            self.assertEqual(result["data"]["targetLanguage"], "unknown")
+            self.assertEqual(result["data"]["input"], "")
+            self.assertEqual((self.root / "movie.srt").read_bytes(), b"downloaded")
+            result = await call(4, "opensubtitles_download", fileId="124", output="failure.srt")
+            self.assertEqual(result["error"]["code"], "auth_relogin_required")
+            self.assertIn("Run subtitle auth login", result["error"]["guidance"])
+            proc.stdin.close()
+            self.assertEqual(await proc.wait(), 0)
+        finally:
+            if proc.returncode is None:
+                proc.kill()
+                await proc.wait()
+
     def test_cli_validation(self):
         self.command(*DOWNLOAD, "--candidate-rank", "0", error="--candidate-rank must be greater than 0")
         self.command(*SEARCH, "--opensubtitles-api-key", "fake", error="is no longer supported")
@@ -165,6 +330,6 @@ class OpenSubtitles(unittest.TestCase):
 if __name__ == "__main__":
     # On Windows the .NET reference can ignore child environment overrides
     # for known folders. Never point this harness at a live Windows profile.
-    if os.name == "nt" and os.getenv("SUBTITLE_DISPOSABLE_WINDOWS_PROFILE") != "1":
-        sys.exit("Run on a disposable Windows profile and set SUBTITLE_DISPOSABLE_WINDOWS_PROFILE=1")
-    unittest.main(argv=[sys.argv[0]])
+    if len(sys.argv) > 1 and Path(sys.argv[1]).is_file():
+        EXE = Path(sys.argv.pop(1)).resolve()
+    unittest.main()

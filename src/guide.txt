@@ -1,0 +1,25 @@
+SubtitleExtractslator Guide
+
+Preferred runtime form:
+- Rust executable selected for the current RID
+
+Channels:
+- Stable channel: main branch release line (numeric stable versions)
+- Beta channel: development branch with the exact `-beta` suffix
+
+Package indexes:
+- Stable: https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.md
+- Stable (zh-CN): https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.zh-CN.md
+- Beta: https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.md
+- Beta (zh-CN): https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.zh-CN.md
+
+Fallback when package feed is unavailable:
+- Use the corresponding verified Rust GitHub release fallback listed in the package indexes above.
+
+Typical command entry:
+- SubtitleExtractslator.Cli --mode cli probe --input "movie.mkv" --lang zh
+- SubtitleExtractslator.Cli --mode cli translate --input "movie.en.srt" --lang zh --output "movie.zh.srt"
+- SubtitleExtractslator.Cli --mode mcp
+
+Skill routing note:
+- Skill docs should route users to this guide and package indexes, instead of maintaining a second runtime truth source.
