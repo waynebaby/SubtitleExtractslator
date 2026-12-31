@@ -95,7 +95,7 @@ class RuntimeResolutionTests(unittest.TestCase):
         source = f"---\nname: subtitle-extractslator\nmetadata:\n  version: {version}\n  channel: {channel}\n---\n"
         (self.skill / "SKILL.md").write_text(source, encoding="utf-8")
 
-    def package(self, name, version, *, defect=None):
+    def package(self, name, version, *, defect=None, symbol=None):
         key = name.lower()
         target = f"{key}/{version}"
         package = FLAT + target + f"/{key}.{version}.nupkg"
@@ -127,6 +127,8 @@ class RuntimeResolutionTests(unittest.TestCase):
                 if defect == "mismatch":
                     runtime["sha512"] = encoded(bytes(64))
                 archive.writestr(prefix + "runtime.json", json.dumps(runtime))
+            if symbol is not None:
+                archive.writestr(prefix + symbol, "historical debug symbols")
             if defect in ("old.dll", "second.exe"):
                 archive.writestr(prefix + defect, "unexpected")
             if defect == "foreign":
@@ -267,6 +269,33 @@ verifyRid(process.argv[3], process.argv[4], '.', Date.now() + Number(process.arg
         self.package(self.cli_id, CLI)
         self.assertEqual(self.invoke()["cli_version"], CLI)
         self.assertIn(self.cli[0], self.calls)
+
+    def test_cached_legacy_dbg_is_rejected_before_manifest_lookup(self):
+        symbol = "SubtitleExtractslator.Cli.dbg"
+        self.package(self.cli_id, CLI, defect="legacy", symbol=symbol)
+        legacy = self.cache / "nuget" / self.cli_id.lower() / CLI
+        legacy.mkdir(parents=True)
+        (legacy / "package.nupkg").write_bytes(base64.b64decode(self.fixtures[self.cli[0]]))
+        self.invoke(failure=f"Unexpected Rust subtitle payload: tools/{self.rid}/{symbol}")
+        self.assertNotIn(self.cli[0], self.calls)
+        self.assertFalse((legacy / "runtime").exists())
+
+    def test_direct_legacy_pdb_does_not_create_runtime(self):
+        symbol = "SubtitleExtractslator.Cli.pdb"
+        self.package(self.cli_id, CLI, defect="legacy", symbol=symbol)
+        self.invoke(failure=f"Unexpected Rust subtitle payload: tools/{self.rid}/{symbol}")
+        self.assertIn(self.cli[0], self.calls)
+        self.assertFalse((self.cache / "nuget" / self.cli_id.lower() / CLI).exists())
+
+    def test_nested_dsym_update_keeps_the_previous_rust_install(self):
+        current = self.invoke()
+        newer = "0.3.0-beta"
+        symbol = "SubtitleExtractslator.Cli.dSYM/Contents/Resources/DWARF/SubtitleExtractslator.Cli"
+        self.package(self.cli_id, newer, defect="legacy", symbol=symbol)
+        self.fixtures[self.index] = dict(versions=[CLI, newer])
+        self.invoke("--update", failure=f"Unexpected Rust subtitle payload: tools/{self.rid}/{symbol}")
+        self.assertFalse((self.cache / "nuget" / self.cli_id.lower() / newer).exists())
+        self.assertEqual(self.invoke(), current)
 
     def test_discovery_cannot_return_old_managed_channel(self):
         self.package(self.cli_id, "0.2.6", defect="legacy")

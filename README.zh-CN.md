@@ -25,9 +25,11 @@ cargo run --locked -- probe --input samples/demo.en.srt --lang zh
 
 字幕 CLI 和 MCP 共用 Rust 程序 `subtitle-extractslator`，在 NuGet 包中仍名为 `SubtitleExtractslator.Cli`（Windows 带 `.exe`）。保留的 .NET 源码用于[行为对照](docs/rust-migration.md)。
 
-**发布过渡期**。稳定版 `0.2.6` 和 beta 版 `0.2.9-beta` 仍包含原 NativeAOT 字幕程序。新版引导程序会拒绝这些包，包括已有缓存。目标通道发布 Rust 字幕包且技能元数据更新前，可用 Cargo 单独验证字幕工具。下文的依赖恢复与 SO 启动步骤需等到该版本发布后执行。
+**发布过渡期**　稳定版 `0.2.6` 和 beta 版 `0.2.9-beta` 仍包含原 NativeAOT 字幕程序。新版引导程序会拒绝这些包，包括已有缓存。目标通道发布 Rust 字幕包且技能元数据更新前，可用 Cargo 单独验证字幕工具。下文的依赖恢复与 SO 启动步骤需等到该版本发布后执行。
 
-## 下载
+[本地候选包验收](docs/skill-installation-and-build.md#local-rust-candidate)会检查解包后的 Rust 二进制、CLI、MCP 和技能恢复。它使用临时目录，无须发布 NuGet 包。只有实际包含 Rust 清单并且通过校验的版本才能用于技能。
+
+## Rust 字幕包发布后安装技能
 
 从 `development` 分支安装 beta 版技能。稳定版安装方式见[稳定版包索引](packages.released.zh-CN.md)。技能目录只含源文件，无需下载 ZIP。
 
@@ -425,7 +427,7 @@ flowchart TD
 - **VOBSub（dvd_subtitle）位图字幕提取**：原生 subunit 解码器（按 ffmpeg `dvdsubdec` 语义移植：命令链、2-bit/8-bit RLE、交错奇偶场重建、调色板推断）；取代旧的把 VOBSub 送进 SUP muxer 的路线（ffmpeg 对 `dvd_subtitle` 流会拒收）
 - **packet 级时间轴**：cue 起止直接取 ffprobe packet 的 `pts_time`/`duration_time`；输出 cue 数等于 packet 数；相同帧仅做去重省 OCR 成本
 - **校验式批量 OCR**：多图 chat-completions 请求带严格“输出块数 == 输入图数”校验与 `LLM_RETRY_COUNT` 重试；持续不齐即硬失败并保留证据工件，绝不产出错位或残缺 SRT
-- **端点健康检查**：CLI 位图 OCR 与翻译前做真实 `/v1/models` 检查（可达性、模型在列、loaded 状态、视觉能力）
+- **端点健康检查**　CLI 翻译只确认模型列表接口可达。位图 OCR 还检查 HTTP 状态、模型名称，以及服务返回的加载状态和视觉能力。
 - **位图 OCR 环境变量泛化**：`SUBTITLEEXTRACTSLATOR_BITMAP_OCR_*` 优先，旧 `SUBTITLEEXTRACTSLATOR_PGS_OCR_*` 回退；新增 `BITMAP_OCR_BATCH_SIZE` 控制单请求图片数
 - **OpenSubtitles 认证缓存**：使用各平台的本地应用数据目录，自动迁移工作目录下的旧缓存
 
@@ -518,32 +520,25 @@ CLI 通用参数：
 
 ## MCP stdio 模式
 
-```powershell
-cargo run --locked -- --mode mcp
-```
+Rust 程序通过标准输入输出交换逐行 JSON-RPC 消息。[服务实现](src/mcp.rs)和[七个工具的参数定义](src/tools.json)随源码一起维护。
 
-```bash
-cargo run --locked -- --mode mcp
-```
+在源码目录运行 `cargo build --locked --release`。将 MCP 客户端的 `command` 设为 `target/release/subtitle-extractslator` 的绝对路径（Windows 加 `.exe`），`args` 设为 `["--mode", "mcp"]`。已安装的技能使用引导程序返回的 `cli` 绝对路径。翻译和位图 OCR 要求客户端在初始化时声明 `capabilities.sampling`。
 
-MCP 传输与工具注册使用官方 `ModelContextProtocol` NuGet 包（`AddMcpServer().WithStdioServerTransport().WithTools<...>()`）。
-
-MCP tools：
+通过 `initialize` 和 `tools/list` 核对以下工具。
 
 - `probe`
 - `subtitle_timing_check`
 - `opensubtitles_search`
 - `opensubtitles_download`
 - `extract`
+- `ffmpeg_set_bin_dir`
 - `translate`
 
-MCP 工具返回约定：
-
-- 工具返回结构化对象：`ok`、`data`、`error`。
-- 成功时：`ok=true`，`data` 为工具结果。
-- 失败时：`ok=false`，`error` 包含 `code`、`message`、可选 `snapshotPath`、`timeUtc`。
+处理 `tools/call` 返回值时，先检查顶层 JSON-RPC 的 `error`。如果 `result.isError` 为真，直接读取调用错误文本。其余响应将 `result.content[0].text` 解析为 JSON。成功时读取 `ok=true` 和 `data`，操作失败时读取 `ok=false` 和 `error`，其中包含 `code`、`message`、`timeUtc`，以及可能出现的 `snapshotPath` 和 `guidance`。
 
 ## 翻译提供者说明
+
+CLI 支持 OpenAI 兼容接口和 Claude。使用 `LLM_AUTH_TYPE=azure-rbac` 前请核对 [Rust 支持的 Azure 凭据来源](docs/rust-translation.md#azure-identity-and-platform-coverage)。仅有 Visual Studio、Azure PowerShell、桌面共享缓存或用户名密码登录时，需要另配受支持的凭据。
 
 - MCP sampling 使用官方 `sampling/createMessage`。
 - MCP sampling 重试次数遵循 `LLM_RETRY_COUNT`（或覆盖值）。

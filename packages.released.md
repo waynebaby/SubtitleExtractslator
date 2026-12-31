@@ -1,13 +1,15 @@
 # SubtitleExtractslator Stable CLI Packages
 
-**Package transition.** Stable `0.2.6` and beta `0.2.9-beta` contain the historical NativeAOT CLI. The new bootstrap rejects those packages, including cached copies. Use Cargo for standalone tests until the chosen channel publishes a Rust package and the skill metadata selects it. The following restore and SO startup instructions require that release.
+**Rust installation requirements**
+
+The bootstrap checks the archive SHA-512 against the NuGet catalog. It also checks the Rust identity, package ID, version, RID, entry point and executable SHA-512 in `tools/<rid>/runtime.json`. If the version below is marked historical, use [local candidate verification](docs/skill-installation-and-build.md#local-rust-candidate) until the channel publishes a Rust package and the skill metadata selects it.
 
 The stable runtime release set is published from `main`. The skill itself is installed from the repository; stable releases do not publish a skill ZIP.
 
 ## Version
 
 <!-- package-version-block:start -->
-- Current latest published stable NativeAOT runtime version: `0.2.6`.
+- Historical version `0.2.6` uses NativeAOT and is incompatible with the Rust subtitle skill.
 - Stable selects the next patch after the highest numeric version across stable/Beta RID packages; `main` has no prerelease suffix.
 <!-- package-version-block:end -->
 

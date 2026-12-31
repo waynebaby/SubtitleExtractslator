@@ -1,19 +1,19 @@
 # SubtitleExtractslator Beta CLI 包索引
 
-**发布过渡期**。稳定版 `0.2.6` 和 beta 版 `0.2.9-beta` 仍包含原 NativeAOT 字幕程序。新版引导程序会拒绝这些包，包括已有缓存。目标通道发布 Rust 字幕包且技能元数据更新前，可用 Cargo 单独验证字幕工具。下文的依赖恢复与 SO 启动步骤需等到该版本发布后执行。
+**Rust 安装条件**　引导程序会核对 NuGet 目录中的整包 SHA-512，并检查 `tools/<rid>/runtime.json` 中的 Rust 标识、包 ID、版本、平台、入口和程序 SHA-512。若下方版本仍标为历史版本，请先[验收本地候选包](docs/skill-installation-and-build.md#local-rust-candidate)。只有发布 Rust 包并更新技能元数据后，才能执行本页的安装和恢复步骤。
 
 预发布运行时集来自 `development` 分支。从 `nuget-beta-latest` 安装对应的 Skill 源码，或从 `development` 获取尚未发布的变更；Beta Release 不发布 skill ZIP。
 
 ## 版本规则
 
 <!-- package-version-block:start -->
-- 当前最新已发布的 Beta NativeAOT runtime 版本是 `0.2.9-beta`。
+- 历史版本 `0.2.9-beta` 使用 NativeAOT，无法用于 Rust 字幕技能。
 - Beta 使用全部 stable/Beta RID 包中的最高数值版本递增 patch，并且只追加精确后缀 `-beta`；不使用 alpha、preview 或 RC。
 <!-- package-version-block:end -->
 
 ## 恢复本机运行时
 
-以下版本号只适用于字幕 CLI。在包含 [Node.js 引导程序](.github/skills/subtitle-extractslator/assets/bootstrap/restore_runtime.cjs) 的技能目录中运行以下命令，需要 Node.js 20+ 和 NuGet HTTPS 访问。
+上方版本号只适用于字幕 CLI。在包含 [Node.js 引导程序](.github/skills/subtitle-extractslator/assets/bootstrap/restore_runtime.cjs) 的技能目录中运行以下命令，需要 Node.js 20+ 和 NuGet HTTPS 访问。
 
 ```bash
 node assets/bootstrap/restore_runtime.cjs --channel beta

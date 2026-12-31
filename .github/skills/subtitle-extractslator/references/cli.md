@@ -12,14 +12,14 @@ For new installations, check the [Rust subtitle package requirements](binary-mis
 
 Execution path rules:
 
-1. Use the absolute native executable path from `cli` as `<cli_entry>`.
+1. Use the absolute Rust executable path from `cli` as `<cli_entry>`.
 2. Do not scan the skill folder for runtime binaries.
 3. Quote paths with spaces.
 
 Quick check:
 
 1. Resolve `<cli_entry>` by running the bootstrap before other CLI work.
-2. Run `<cli_entry> --guide` first. Use `--help` for syntax. Where supported, `--version` prints the CLI package version and `--capabilities` reports commands and MCP tools in JSON.
+2. Run `<cli_entry> --guide` first and confirm it identifies a Rust executable. Check `--version` against `cli_version` and inspect `--capabilities` for the commands and MCP tools. Use `--help` for syntax.
 
 Endpoint readiness rule:
 
@@ -119,6 +119,8 @@ All variables below are optional; defaults are listed. `--env "KEY=VALUE;..."` o
 9. `LLM_REASONING`: `off|low|medium|high|on`. Bitmap OCR ignores it (fixed fallback `off` -> `low` -> unset).
 10. `LLM_SYSTEM_PROMPT`: custom translation system prompt.
 11. `LLM_RETRY_COUNT`: per-request retry count. Default 3, clamp 1..20. Also drives bitmap OCR batch count-validation retries.
+
+For `azure-rbac`, the Rust SDK supports service principals using a client secret or certificate, workload identity, managed identity, Azure CLI and Azure Developer CLI. Visual Studio, Azure PowerShell, desktop shared-cache and username/password sign-in alone are insufficient. Keep secrets out of command examples, logs and workspace configuration.
 
 ### Bitmap OCR (PGS and VOBSub)
 

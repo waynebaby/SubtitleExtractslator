@@ -1,5 +1,12 @@
 # Troubleshooting
 
+## Rust subtitle startup
+
+- `Unexpected Rust subtitle payload` means the archive has an extra entry under `tools/`. The historical Linux x64 package includes a `.dbg` file and fails this check before manifest validation.
+- `Expected a verified Rust subtitle CLI package` means the Rust manifest is missing or its identity or executable digest does not match.
+
+In either case, stop and check [the package identity](binary-missing.md). Do not edit the archive, remove files from it or launch a cached executable directly. If only a historical package is published, wait for a verified Rust release in the selected channel.
+
 ## Rust beta checks
 
 Follow the [Rust beta setup](rust-beta.md). For a waiting workflow, check `loom skill status` on the original file. Keep the apphost, version and binding unchanged. The [subtitle MCP preflight](mcp.md) is independent of Loom.

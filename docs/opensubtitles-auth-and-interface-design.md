@@ -2,7 +2,7 @@
 
 ## Scope
 
-This document records implementation-level design decisions for OpenSubtitles auth flow, CLI/MCP interfaces, and error contracts. It is intended for maintainers, not for skill prompt runtime.
+The Rust [OpenSubtitles module](../src/opensub.rs) serves both the CLI and subtitle MCP. See [the contract tests and migration notes](rust-opensub.md) for HTTP behavior, retries and platform differences.
 
 ## Design Goals
 

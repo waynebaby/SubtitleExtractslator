@@ -1,12 +1,15 @@
 # Command Reference
 
-Use the absolute `cli` path from [bootstrap](cli.md) in place of `SubtitleExtractslator.Cli`. Check `--guide` first. Current builds also expose `--version` and `--capabilities` for discovery. Older packages may only provide `--guide` and `--help`.
+Use the verified Rust `cli` path from [bootstrap](cli.md) in place of `SubtitleExtractslator.Cli`. Check `--guide` first, then compare `--version` with `cli_version` and use `--capabilities` for discovery.
 
 ## Usage
 
 ```text
 SubtitleExtractslator.Cli --mode cli <command> [--key value ...] [--env "KEY=VALUE;KEY2=VALUE2"]
 SubtitleExtractslator.Cli --mode mcp
+SubtitleExtractslator.Cli --guide
+SubtitleExtractslator.Cli --version
+SubtitleExtractslator.Cli --capabilities
 SubtitleExtractslator.Cli --help
 ```
 

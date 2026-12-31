@@ -10,7 +10,7 @@ The skill contains no binaries. The [bootstrap](../.github/skills/subtitle-extra
 
 `src/main.rs` dispatches the CLI by default. `src/cli.rs` parses the arguments, applies command-level overrides and invokes the requested operation. Commands return JSON, while description flags also support plain text. Logs and diagnostics use stderr.
 
-With `--mode mcp`, `src/mcp.rs` handles JSON-RPC on stdio and exposes the tools in `src/tools.json`. Tool calls return the established `ok`, `data` and `error` contract. The host provides sampling for translation and bitmap OCR.
+With `--mode mcp`, `src/mcp.rs` handles JSON-RPC on stdio and exposes the tools in `src/tools.json`. Tool operations encode `ok` with either `data` or `error` as JSON inside `result.content[0].text`. Invocation failures use `result.isError` and protocol failures use the JSON-RPC error envelope. The host provides sampling for translation and bitmap OCR.
 
 ## 3. Component responsibilities
 
@@ -40,7 +40,7 @@ Notes:
 
 1. `translate` is translation-only and requires SRT input.
 2. `translate-batch` loops over an input list file and runs translation per item.
-3. The internal `workflow::run` sequence covers probe, search, extraction, translation and muxing. The CLI exposes these operations through its existing command surface.
+3. The internal `workflow::run` sequence covers probe, search, extraction, translation and muxing. It has no standalone CLI command. The public command list above defines the exposed operations.
 4. `subtitle-timing-check` compares media duration and subtitle last cue time, then returns whether the absolute difference is less than 10 minutes.
 
 ### 4.1.1 End-to-end decision tree (`workflow::run`)

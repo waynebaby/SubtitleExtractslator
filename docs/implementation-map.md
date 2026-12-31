@@ -37,6 +37,7 @@ Run `cargo test --locked` for Rust module tests and binary-level contracts. Serv
 ## 8. Packaging and release automation
 
 - `scripts/pack-rid-runtime.ps1`: calls `scripts/pack_rust.py` to build the Rust binary on a matching runner and verify it before and after packing. `scripts/RustRuntime.csproj` is only used by NuGet packaging.
+- `scripts/verify_build_version.py` tests the Rust CLI version reported by both `--version` and `--capabilities`. Cargo uses `SUBTITLE_PACKAGE_VERSION` at compile time when packing and the package version in `Cargo.toml` for standalone builds.
 - `scripts/prepare-rid-release-set.ps1`: validates RID package IDs, shared release version, executable payloads, and produces SHA-512 sidecars.
 - Release-set version selection uses the highest published stable or beta CLI patch and the legacy high-water mark. Beta appends only `-beta`. Publishing updates the channel's two package index version blocks and skill metadata. These changes leave Loom's own lock untouched.
 - `.github/workflows/release-nuget-stable.yml`, `.github/workflows/release-nuget-beta.yml`: build and publish the Rust RID package release sets through NuGet OIDC Trusted Publishing, with separate `release-main`/`release-development` environments.

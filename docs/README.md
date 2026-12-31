@@ -2,6 +2,15 @@
 
 This folder contains maintainer-facing project design and implementation documentation.
 
+## Rust subtitle CLI and MCP
+
+- [Run or test from source](development-and-operations.md#1-local-development-workflow)
+- [Verify a local Rust candidate without publishing](skill-installation-and-build.md#local-rust-candidate)
+- [Migration baseline and CLI contracts](rust-migration.md)
+- [Media, decoding and OCR](rust-media.md)
+- [Translation, sampling and Azure credentials](rust-translation.md)
+- [OpenSubtitles authentication and HTTP](rust-opensub.md)
+
 ## Documentation boundaries
 
 - `docs/`: design decisions, architecture, implementation mapping, maintenance guidance.

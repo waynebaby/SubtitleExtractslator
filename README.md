@@ -25,9 +25,13 @@ cargo run --locked -- probe --input samples/demo.en.srt --lang zh
 
 The Rust CLI and MCP server share the `subtitle-extractslator` binary. The NuGet package installs it as `SubtitleExtractslator.Cli` (`.exe` on Windows). The .NET sources remain available for [behavior comparisons](docs/rust-migration.md).
 
-**Package transition.** Stable `0.2.6` and beta `0.2.9-beta` contain the historical NativeAOT CLI. The new bootstrap rejects those packages, including cached copies. Use Cargo for standalone tests until the chosen channel publishes a Rust package and the skill metadata selects it. The following restore and SO startup instructions require that release.
+**Package transition**
 
-## Downloads
+Stable `0.2.6` and beta `0.2.9-beta` contain the historical NativeAOT CLI. The new bootstrap rejects those packages, including cached copies. Use Cargo for standalone tests until the chosen channel publishes a Rust package and the skill metadata selects it. The following restore and SO startup instructions require that release.
+
+[Local candidate verification](docs/skill-installation-and-build.md#local-rust-candidate) checks the unpacked Rust executable, CLI, MCP and skill restore in a temporary directory. It requires no NuGet publication. Only a verified package with a Rust manifest is eligible for skill use.
+
+## Install the skill after a Rust package is published
 
 Install the beta skill from `development`. Stable installation instructions are in the [stable package index](packages.released.md). The skill contains no binaries and does not require a release ZIP.
 
@@ -62,7 +66,7 @@ Keep an existing session's original host, version, binding and external workflow
 - **VOBSub (dvd_subtitle) bitmap extraction**: native subunit decoder ported from ffmpeg `dvdsubdec` semantics (command chain, 2-bit/8-bit RLE, interlaced even/odd field reconstruction, palette inference); replaces the legacy route that sent VOBSub through the SUP muxer, which ffmpeg rejects for `dvd_subtitle` streams
 - **Packet-accurate timeline**: cue start/end taken directly from ffprobe packet `pts_time`/`duration_time`; output cue count equals packet count; identical frames are deduped for OCR cost only
 - **Validated batch OCR**: multi-image chat-completions requests with strict "output blocks == input images" validation and `LLM_RETRY_COUNT` retries; persistent mismatch hard-fails with evidence artifacts instead of writing a misaligned or partial SRT
-- **Endpoint health check**: real `/v1/models` check (reachability, model listed, loaded state, vision capability) before CLI bitmap OCR and translation
+- CLI translation checks reachability of the models endpoint. Bitmap OCR also checks HTTP status, model ID and any reported loading state and vision support.
 - **Bitmap OCR env generalization**: `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_*` takes precedence with legacy `SUBTITLEEXTRACTSLATOR_PGS_OCR_*` fallback; new `BITMAP_OCR_BATCH_SIZE` controls images per request
 - **OpenSubtitles auth cache**: platform-specific local application data with migration from the legacy working-directory cache
 
@@ -531,32 +535,25 @@ CLI common options:
 
 ## MCP stdio mode
 
-```powershell
-cargo run --locked -- --mode mcp
-```
+The [Rust server](src/mcp.rs) exchanges newline-delimited JSON-RPC over stdio. Its [tool schemas](src/tools.json) define the inputs for all seven tools.
 
-```bash
-cargo run --locked -- --mode mcp
-```
+For a source checkout, run `cargo build --locked --release`. Set the MCP client's `command` to the absolute path of `target/release/subtitle-extractslator` (add `.exe` on Windows) and `args` to `["--mode", "mcp"]`. For an installed skill, use the absolute `cli` path from the bootstrap. Translation and bitmap OCR require the client to advertise `capabilities.sampling` during initialization.
 
-MCP transport and tool registration use the official `ModelContextProtocol` NuGet package (`AddMcpServer().WithStdioServerTransport().WithTools<...>()`).
-
-The MCP server supports:
+Verify these tools with `initialize` and `tools/list`.
 
 - `probe`
 - `subtitle_timing_check`
 - `opensubtitles_search`
 - `opensubtitles_download`
 - `extract`
+- `ffmpeg_set_bin_dir`
 - `translate`
 
-MCP tool return contract:
-
-- Tools return a structured object with `ok`, `data`, and `error`.
-- On success: `ok=true`, `data` contains tool result.
-- On failure: `ok=false`, `error` includes `code`, `message`, optional `snapshotPath`, and `timeUtc`.
+For `tools/call`, first check the JSON-RPC envelope for `error`. If `result.isError` is true, read the invocation error as plain text. Otherwise parse `result.content[0].text` as JSON. A successful operation returns `ok=true` with `data`. Failures return `ok=false` with an `error` containing `code`, `message`, `timeUtc` and optionally `snapshotPath` and `guidance`.
 
 ## Translation providers
+
+CLI translation supports OpenAI-compatible providers and Claude. For `LLM_AUTH_TYPE=azure-rbac`, check the [Azure credentials supported by Rust](docs/rust-translation.md#azure-identity-and-platform-coverage). Visual Studio, Azure PowerShell, desktop shared-cache and username/password sign-in alone do not supply credentials to this SDK.
 
 - MCP sampling provider uses official MCP sampling (`sampling/createMessage`).
 - MCP sampling retries follow `LLM_RETRY_COUNT` (or overrides).

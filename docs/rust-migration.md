@@ -31,3 +31,17 @@ On Linux x64 with .NET SDK 9.0.321, dotnet test ran 30 tests, all passing with n
 - Missing parent directory. Read or save a subtitle under a nonexistent parent. A single NotFound mapping reported a missing file even when the missing component was the directory. Check missing input, nested missing output directory after sampling, and nonexistent leaf in an existing directory separately.
 - Mixed runtime payload. The initial Rust restore checked the main entrypoint and manifest, but unlike the packer accepted extra files under tools. Add cases for a DLL, a second executable and another RID before constraining the signed subtitle payload to exactly the executable and runtime.json. Loom's documented reference tree is independent.
 - Reference test environment. Comparing a framework-dependent .NET build in a private SDK install returned status 131 for every command. The test's clean environment omitted the private SDK root. Only forward explicit DOTNET_ROOT and architecture-specific host paths and retain an isolated HOME. Test private roots, default system resolution, and credential exclusion. The packaged Rust smoke test still runs with no SDK paths.
+
+### Runtime documentation
+
+Compare the MCP sections of both READMEs with `src/mcp.rs` and the result of `tools/list`. Both pages still described the old SDK registration, omitted `ffmpeg_set_bin_dir` and presented the tool payload as the outer response. The hand-maintained examples had drifted from the wire contract. Check the published lists against the schema, test the documented error layers and enforce Rust-only entry points in source and installed-skill instructions.
+
+### Historical package diagnostics
+
+Restore from a verified Linux x64 cache populated with the original 0.2.9-beta package. A local diagnostic expected a missing Rust manifest. The real archive also includes `SubtitleExtractslator.Cli.dbg`, so the payload check correctly stops earlier. The minimal legacy test fixture had only the executable. Keep both rejection checks. Cover a cached Linux symbol file, a Windows symbol file on a direct restore and a nested macOS symbol bundle during an explicit update. The recovery reference needs to describe both diagnostics.
+
+### Version selection and governed descriptions
+
+The former build-version check queried the reference project's assembly properties. The Rust check now runs the compiled CLI under the same stable, beta, rollover and conflicting metadata scenarios. Only the selected release version overrides Cargo's source version. The package check independently tests the unpacked binary on each RID.
+
+Two descriptions in the protected Lua workflow still say NativeAOT. Their bootstrap command and the verified absolute path remain valid. The old wording identifies the previous implementation and must never select a subtitle binary. Update the descriptions through the governed authoring process when workflow changes resume. Leave historical sessions bound to their original SO hosts.

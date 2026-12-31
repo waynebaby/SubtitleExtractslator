@@ -6,7 +6,7 @@ For new installations, check the [Rust subtitle package requirements](binary-mis
 
 Follow [Rust setup](rust-beta.md) first. Use the absolute `loom` path with `skill mcp stdio` for Loom SO 0.5.17-beta. Use `cli` with `--mode mcp` for the separate subtitle server. Run `--guide` before configuration and verify MCP initialization and tool discovery before dispatching work.
 
-Historical issue on Linux x64: subtitle CLI 0.2.6 and 0.2.7-beta could exit during MCP initialization due to missing serialization metadata. For affected binaries, choose CLI mode before dispatch. A working Loom server alone does not verify subtitle MCP. Do not retry a dispatched operation through a different transport.
+Compare the Rust executable’s `--capabilities` with `tools/list` after initialization. The client must advertise `capabilities.sampling` for translation and bitmap OCR. A working Loom server alone does not verify subtitle MCP. Do not retry a dispatched operation through a different transport.
 
 ## MCP-First Policy
 
@@ -30,7 +30,7 @@ NO SCRIPTS IN MCP.
 2. If agreed, create or update the MCP config file for the active agent client.
 3. Use the absolute `cli` field returned by `node assets/bootstrap/restore_runtime.cjs` as `servers.subtitle-extractslator.command` and pass `--mode mcp` in `args`.
 4. If config exists, merge/add server entry instead of overwriting unrelated servers.
-5. Always use the native executable restored from the RID-specific `SubtitleExtractslator.Cli.<rid>` NuGet package for the skill's selected channel.
+5. Always use the Rust executable restored from the RID-specific `SubtitleExtractslator.Cli.<rid>` NuGet package for the skill's selected channel.
 6. Keep skill-side local FFmpeg path memory in `references/localpaths.md`.
 7. After FFmpeg is installed/downloaded locally, call `ffmpeg_set_bin_dir` and then update `references/localpaths.md` so next run can reuse the same path.
 8. The skill package intentionally ships no `assets/bin/` runtime directory.
@@ -139,7 +139,7 @@ Long-running queue policy:
 
 ## Tool Return Contract
 
-1. All tools return structured object with `ok`, `data`, and `error`.
+1. For `tools/call`, handle a JSON-RPC `error` first. If `result.isError` is true, the invocation failed and the text describes the error. Otherwise parse `result.content[0].text` as a JSON object.
 2. Success: `ok=true`, `data` contains payload.
 3. Failure: `ok=false`, `error` contains `code`, `message`, optional `snapshotPath`, optional `guidance`, and `timeUtc`.
 4. Auth failures must return:
@@ -158,4 +158,4 @@ Long-running queue policy:
 6. In MCP mode, keep orchestration agent-driven; allow subagent fanout but avoid script-driven tool loops.
 7. In MCP mode, keep queue state in centralized temp storage, not beside media files.
 8. In MCP mode, platform-specific agent files are optional adapters; runtime behavior must come from skill references.
-9. In MCP mode, runtime acquisition is external to the skill package and should start from this repository's package index pages.
+9. Use the same verified Rust executable from the [bootstrap](cli.md) for both transports.

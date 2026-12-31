@@ -6,6 +6,28 @@ This document follows the repository skill layout and runtime packaging contract
 
 The skill is installed from the GitHub repository. The release workflows target RID-specific Rust NuGet runtime packages. The skill directory remains binary-free.
 
+## Local Rust candidate
+
+Work from the repository root on Linux x64 with glibc. Install stable Rust with Cargo, a C toolchain, Make, Perl, Python 3.10+, FFmpeg and FFprobe. The NuGet pack step uses the .NET 9 SDK only as a build tool. The following version is an example for local tests. These commands do not push a branch, create a release or publish a package.
+
+```bash
+cargo test --locked
+version=0.2.10-beta
+package="artifacts/nuget/linux-x64/SubtitleExtractslator.Cli.linux-x64.$version.nupkg"
+python3 scripts/pack_rust.py linux-x64 "$version"
+python3 scripts/verify_native_beta.py "$package" "$version"
+```
+
+The packer compares the executable bytes with Cargo output and checks the Rust manifest in `tools/linux-x64/`. It runs the unpacked executable to verify the version, CLI capabilities, MCP handshake and seven tools. The native smoke test adds a generated media file, FFmpeg extraction, timing and MCP error checks. Use [service fixtures](development-and-operations.md#6-test-and-verification-strategy) for offline provider tests.
+
+To exercise the installed skill separately, use Node.js 20+ and HTTPS access for the existing locked SO host. In the same shell run the following command.
+
+```bash
+python3 scripts/verify_candidate.py "$package" "$version"
+```
+
+Only a temporary skill copy gets the test version. The harness simulates the subtitle NuGet catalog and signature entry, compares the resolved `cli` bytes to the local package, then checks the existing workflow integration. This test cannot establish public NuGet availability or authenticity. Never copy the test feed or its metadata into an installation.
+
 ## Skill Folder
 
 Skill root:
@@ -30,7 +52,7 @@ No README is placed inside the skill folder.
 Binary-free rule:
 
 1. Do not ship `.github/skills/subtitle-extractslator/assets/bin/` in the final skill package.
-2. Do not publish a skill ZIP. Install the skill source from the repository:
+2. After the selected channel has a verified Rust package, install the skill source from the repository. Keep the source directory intact.
    - Stable: `npx skills add waynebaby/SubtitleExtractslator --skill subtitle-extractslator`
    - Beta: install from the `development` branch of this repository.
 3. From the installed skill root run `node assets/bootstrap/restore_runtime.cjs` with Node.js 20+ and NuGet HTTPS access. The default subtitle CLI version comes from `SKILL.md`. `--update` explicitly requests a newer CLI. Loom stays locked independently.
@@ -92,12 +114,7 @@ Use a runner matching the RID, Cargo, Python 3, PowerShell and the .NET SDK for 
 pwsh -NoProfile -File ./scripts/pack-rid-runtime.ps1 -Rid linux-arm64 -PackageVersion 0.1.0 -OutputRoot artifacts
 ```
 
-For a Linux x64 candidate, verify the bootstrap against a disposable local CLI feed and the real locked Loom package. This checks binary identity and session handling. Public NuGet verification remains a separate release step.
-
-```bash
-python3 scripts/pack_rust.py linux-x64 0.1.0
-python3 scripts/verify_candidate.py artifacts/nuget/linux-x64/SubtitleExtractslator.Cli.linux-x64.0.1.0.nupkg 0.1.0
-```
+For reproducible Linux x64 tests, see [Local Rust candidate](#local-rust-candidate). Public NuGet verification remains a separate release step.
 
 ## Validation Checklist
 

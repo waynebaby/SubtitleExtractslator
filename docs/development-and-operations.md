@@ -7,6 +7,7 @@ Use the Rust toolchain and committed Cargo lock from the repository root.
 ```bash
 cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
+python3 -B scripts/verify_build_version.py
 cargo test --locked
 cargo build --locked
 cargo run --locked -- --guide
@@ -14,7 +15,12 @@ cargo run --locked -- --mode cli probe --input samples/demo.en.srt --lang zh
 cargo run --locked -- --mode mcp
 ```
 
-The final command starts a stdio server. Start it separately with an MCP client. To run CLI translation, configure your provider and run `cargo run --locked -- translate --input samples/demo.en.srt --lang zh --output artifacts/test-output/demo.zh.srt`.
+The final command starts a stdio server that waits for an MCP client. For CLI translation, configure the HTTP provider and create the destination directory before running the command.
+
+```bash
+mkdir -p artifacts/test-output
+cargo run --locked -- translate --input samples/demo.en.srt --lang zh --output artifacts/test-output/demo.zh.srt
+```
 
 The .NET solution is retained for comparison with the [development baseline](rust-migration.md). Its tests can run separately with `dotnet test SubtitleExtractslator.sln`. No subtitle operation launches the .NET CLI.
 
@@ -53,7 +59,7 @@ Inspect the analysis, diagrams, workflow snapshot and events. `loom skill run` i
 
 ## 3. Rust CLI runtime package
 
-Use a matching runner for each RID. The wrapper calls `scripts/pack_rust.py` to compile and verify the Rust executable. The .NET SDK is used only to package it via `scripts/RustRuntime.csproj`. The version below is for local testing.
+Follow [the local candidate steps](skill-installation-and-build.md#local-rust-candidate) to validate a package without publishing it. Use a matching runner for each RID. The wrapper calls `scripts/pack_rust.py` to compile and verify the Rust executable. The .NET SDK is used only to package it via `scripts/RustRuntime.csproj`. The version below is for local testing.
 
 ```powershell
 ./scripts/pack-rid-runtime.ps1 -Rid win-x64 -PackageVersion 0.1.0 -OutputRoot artifacts
@@ -93,6 +99,8 @@ The following variables are read by the runtime implementation.
 | `SUBTITLEEXTRACTSLATOR_DUMP_PROMPT` | off | Enables extra prompt dump behavior for diagnostics/testing paths. |
 
 ### LLM provider configuration
+
+See [supported Rust Azure Identity providers](rust-translation.md#azure-identity-and-platform-coverage) before migrating an Azure deployment.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |

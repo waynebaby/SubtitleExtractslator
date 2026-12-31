@@ -1,7 +1,7 @@
 ---
 name: subtitle-extractslator
-description: Probe media subtitle tracks, search OpenSubtitles candidates, extract fallback subtitles, and run grouped context-aware translation while preserving SRT timing and structure. Use when user asks to find subtitle language, reuse existing subtitle tracks, check OpenSubtitles, or produce translated subtitle files with stable rhythm and timeline.
-compatibility: Requires Node.js 20+ for bootstrap, NuGet HTTPS access for restore, permission to launch native executables and FFmpeg for media operations. Supports Windows, macOS and Linux (glibc or musl) on x64 and arm64.
+description: Use the Rust subtitle CLI or its MCP server to probe media subtitle tracks, search OpenSubtitles candidates, extract fallback subtitles, and run grouped context-aware translation while preserving SRT timing and structure. Use when user asks to find subtitle language, reuse existing subtitle tracks, check OpenSubtitles, or produce translated subtitle files with stable rhythm and timeline.
+compatibility: Requires a verified Rust subtitle package, Node.js 20+ for bootstrap, NuGet HTTPS access for restore, permission to launch native executables and FFmpeg for media operations. Supports Windows, macOS and Linux (glibc or musl) on x64 and arm64.
 license: MIT
 metadata:
   author: waynebaby
@@ -16,7 +16,13 @@ metadata:
 
 ## Purpose
 
-This repository is skill-first: the subtitle skill package is the primary deliverable, and execution authority is governed by Loom SO.
+Use one verified Rust subtitle executable for CLI commands and subtitle MCP. Loom SO manages the workflow separately. Keep the installed skill binary-free.
+
+## Select the Rust subtitle executable
+
+1. Use [the bootstrap](assets/bootstrap/restore_runtime.cjs) from the installed skill. Its `cli` field supplies the absolute executable path for both transports. Use `--mode cli` for commands and `--mode mcp` for the subtitle server.
+2. Require the catalog SHA-512 and `tools/<rid>/runtime.json`. The bootstrap verifies `implementation=rust`, package ID, version, RID, entry point and executable SHA-512 on downloads and cache hits. Legacy packages share the filename. The term `NativeAOT` in older workflow descriptions is historical and never authorizes a legacy subtitle binary. Never reuse a binary based on its name or version alone.
+3. If verification fails or the selected version has no Rust package, stop and report the package, RID and version. Follow [recovery checks](references/binary-missing.md). Do not switch channels, launch a .NET subtitle program or use a local Cargo build as a skill fallback.
 
 ## Select the Loom SO runtime
 
@@ -30,19 +36,19 @@ For an **existing session**, preserve its exact apphost, binding, version, workf
 
 ### Restore and start
 
-The subtitle CLI package must include `tools/<rid>/runtime.json` identifying the Rust executable and its SHA-512. The bootstrap checks the package against the NuGet catalog and rejects legacy NativeAOT archives and caches. Until a matching Rust package is published and selected in skill metadata, stop startup. Standalone development tests can use `cargo run --locked -- --guide` from the repository root.
-
 From the installed skill root, run the [bootstrap](assets/bootstrap/restore_runtime.cjs) before starting a new session. It verifies NuGet packages against the catalog SHA-512. Keep the cache, workflow, inputs, results, plans and audits outside the skill folder.
 
 ```bash
 node assets/bootstrap/restore_runtime.cjs
 ```
 
-Read the single JSON object `{loom, cli, loom_version, cli_version, rid}`. Use its absolute `loom` and `cli` paths in place of the command names below, including the Windows `.exe` suffix. Run each executable's `--guide` separately. Read the version-matched Loom guide, then follow [Rust setup and handoff](references/rust-beta.md). A verification error stops startup.
+Read the single JSON object `{loom, cli, loom_version, cli_version, rid}`. Use its absolute `loom` and `cli` paths in place of the command names below, including the Windows `.exe` suffix. Run each executable's `--guide` separately. Confirm the subtitle guide says `Rust executable`, `--version` matches `cli_version` and `--capabilities` lists the expected [subtitle tools](references/mcp.md#mcp-tools). Read the version-matched Loom guide, then follow [Rust setup and handoff](references/rust-beta.md). A verification error stops startup.
 
 ```bash
 loom --guide
 SubtitleExtractslator.Cli --guide
+SubtitleExtractslator.Cli --version
+SubtitleExtractslator.Cli --capabilities
 loom skill start --skill-root /absolute/skill/subtitle-extractslator --workflow-file /absolute/out/subtitle-extractslator--new.json --context-file /absolute/out/context.json --operation-id start-001
 ```
 
@@ -50,7 +56,7 @@ Replace sample paths with real absolute paths. Use a fresh output filename and a
 
 ## Installation and Release Links
 
-Install the beta skill from `development`. The source is binary-free.
+For beta installs, select the complete skill from `development` once its metadata identifies a published Rust subtitle package. The source is binary-free.
 
 - Project URL: [waynebaby/SubtitleExtractslator](https://github.com/waynebaby/SubtitleExtractslator)
 - Stable package index: [packages.released.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.md)
