@@ -26,3 +26,4 @@ subtitle-extractslator/assets/bin/
 .build-logs/
 skills-lock.json
 NuGet/
+/target/

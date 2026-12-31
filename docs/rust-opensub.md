@@ -1,0 +1,15 @@
+# OpenSubtitles behavior inventory
+
+Source under `SubtitleExtractslator.Cli` at development 76f99ea. Tests use fake credentials and an ephemeral loopback service. The original .NET test project contains no OpenSubtitles coverage.
+
+| Surface | Reference and behavior |
+|---|---|
+| CLI | `CliCommandRunner.cs` requires input, lang and both search queries, or input, lang and output for download. Reject nonpositive rank before auth. Preserve `subtitle auth login\|aquire\|status\|clear`, TTY prompts with hidden password, endpoint and user agent overrides. Reject obsolete `--opensubtitles-api-key` on credential acquisition. CLI results use PascalCase and CLI failures use stderr plus exit 1. |
+| Cache | `OpenSubtitlesAuthStore.cs` uses LocalApplicationData/SubtitleExtractslator/opensubtitles.auth.json. LocalApplicationData depends on LOCALAPPDATA (Windows), HOME/Library/Application Support (macOS), XDG_DATA_HOME or HOME/.local/share (Linux). An absent base directory yields a relative path in .NET. Login validates online before saving credentials. Status inspects only the primary path without a network call. Acquire migrates a legacy relative cache. Clear removes both. |
+| Search | `SubtitleOperations.cs` and `OpenSubtitlesAccessor.cs` support OPENSUBTITLES_MOCK after credential acquisition. Try primary and normalized queries, target language and any language. Try spaced and stripped variants, Chinese and English aliases, then unrestricted language if strict search is empty. Collect up to five unique candidates, order by descending score then case-insensitive name. Search errors produce an empty list except for errors requiring login. |
+| HTTP | API key, User-Agent and JSON accept headers, POST login for bearer token, base_url override, 60s timeout, GET subtitles, 20 attempts for rate-limited searches with numeric/date Retry-After capped at 120s or increasing delay. HTTP 401/403 and missing token require login. Do not include raw credentials in diagnostics. |
+| Download | CLI checks local file existence, resolves file ID directly or searches by rank using episode-derived query. Prefer POST download with file_id over a transient candidate URL. GET raw bytes without bearer token. Preserve parent directory creation and direct-file-id/search-rank result strategies. |
+| MCP | `McpTools.cs` removes transient URLs, uses fileId and output directly without requiring a local input, and maps auth_relogin_required with login guidance. |
+| Internal workflow | `WorkflowOrchestrator.cs` can prompt a CLI user to adopt candidate 1. Accept y/yes, fall back to local extraction on download failure. This internal workflow has no dedicated .NET CLI command. |
+
+Run `python3 tests/opensub_contract.py /absolute/path/to/executable` for each implementation. Tests use isolated temporary directories and never access the production API. Rust unit tests additionally exercise query derivation, retry boundaries, candidate parsing, error redaction and cache parsing. Real service, platform-specific cache locations and interactive terminal behavior require separate verification.
