@@ -302,3 +302,51 @@ fn group_labels_extend_beyond_single_letters() {
     assert_eq!(symbols(26..=28), "zaaab");
     assert_eq!(symbols(std::iter::empty()), "-");
 }
+
+fn check_numbered_replies(indices: &[i32], starts: &[i64], prompt_order: &[usize]) {
+    let cues: Vec<_> = indices
+        .iter()
+        .enumerate()
+        .map(|(i, &index)| Cue {
+            index,
+            start: starts[i],
+            end: starts[i] + 300 + i as i64,
+            lines: vec![format!("line-{i}")],
+        })
+        .collect();
+    let unit = &units(&cues, indices.len(), 1)[0];
+    let prompt = unit.guide();
+    let sent: Vec<_> = prompt
+        .lines()
+        .filter_map(|line| line.trim().split_once('\t'))
+        .collect();
+    let mut replies = Vec::new();
+    for (slot, &i) in prompt_order.iter().enumerate() {
+        assert_eq!(sent[slot].0, format!("[{}]", slot + 1));
+        assert_eq!(sent[slot].1, format!("line-{i}"));
+        replies.push(format!("translated-{}", sent[slot].1));
+    }
+    let result = unit.rebuild(replies).unwrap();
+    for (i, (cue, original)) in result.iter().zip(cues).enumerate() {
+        assert_eq!(
+            (cue.index, cue.start, cue.end),
+            (original.index, original.start, original.end)
+        );
+        assert_eq!(cue.lines, [format!("translated-line-{i}")]);
+    }
+}
+
+#[test]
+fn numbered_replies_preserve_reversed_cue_times() {
+    check_numbered_replies(&[2, 1], &[1000, 2000], &[1, 0]);
+}
+
+#[test]
+fn numbered_replies_undo_three_way_permutation() {
+    check_numbered_replies(&[30, 10, 20], &[100, 200, 300], &[1, 2, 0]);
+}
+
+#[test]
+fn numbered_replies_are_stable_for_tied_indices_and_times() {
+    check_numbered_replies(&[7, 4, 4, 7], &[50, 50, 50, 70], &[1, 2, 0, 3]);
+}

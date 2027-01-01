@@ -66,3 +66,9 @@ The Linux x64 sweep used the five repository SRTs and the following upstream tes
 | [PGS-Subtitle-Parser](https://github.com/C0bra5/PGS-Subtitle-Parser/tree/fdb4db2018be33f343177dee571f8579669b47ab) | `tests/simple.sup`, `sample/sup1.sup`, `sample/sup2.sup` |
 
 The verifier checks the model path, port and Bearer header, SRT copy bytes, visible frame counts, cue indices, times, ordering and image-to-text associations using deterministic markers. FFprobe rounds timestamps to microseconds and SRT truncates to milliseconds, so the bitmap checks allow one millisecond plus a microsecond of rounding. SRT-to-SRT timing must match exactly. This verifies routing and structure only. The simulated model produces no real transcription or translation.
+
+## Explicit PGS clear events
+
+Read the visible and zero-rectangle frames of `sup1.sup` or `sup2.sup` with FFprobe. Keeping only the first and last display/clear pairs produces a visible start at 0 s, a clear at 2 s and the next display at 8.024 s. The original C# decoder and the initial Rust decoder discarded the empty composition and kept the first subtitle on screen until 8.024 s. The sample verifier dropped the same evidence.
+
+A complete presentation with zero objects ends the active cue at the first later clear. A subsequent display must not extend that cue. Verify a long gap, an explicit final duration and repeated clears including an initial empty screen. Retain the old duration rules if there is no usable clear. Compare SRT ends to FFprobe's clear frames separately from the count of visible images.

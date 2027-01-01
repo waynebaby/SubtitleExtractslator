@@ -162,6 +162,20 @@ class TranslationContract(unittest.TestCase):
         self.assertEqual(payload["model"], "test-model")
         self.assertEqual(payload["messages"][0], {"role": "system", "content": "System"})
 
+    def test_azure_domain_in_query_keeps_explicit_bearer(self):
+        headers, _ = self.check_route("/v1/chat/completions?name=openai.azure.com",
+                                      "/v1/models?name=openai.azure.com", "dummy", LLM_AUTH_TYPE="key")
+        self.assertEqual(headers["Authorization"], "Bearer dummy")
+        self.assertNotIn("api-key", headers)
+
+    def test_azure_domain_in_path_does_not_request_identity(self):
+        headers, _ = self.check_route("/demo.openai.azure.com/v1/chat/completions",
+                                      "/demo.openai.azure.com/v1/models", "fixture",
+                                      IDENTITY_ENDPOINT=f"http://127.0.0.1:{self.server.server_port}/identity",
+                                      IDENTITY_HEADER="local-test-only")
+        self.assertEqual(headers["Authorization"], "Bearer fixture")
+        self.assertNotIn("api-key", headers)
+
     def test_versioned_url_preserves_query_for_health(self):
         headers, _ = self.check_route("/v1/chat/completions?api-version=2025-02-01",
                                       "/v1/models?api-version=2025-02-01", "dummy")

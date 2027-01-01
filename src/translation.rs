@@ -40,6 +40,7 @@ struct Unit<'a> {
     first: usize,
     last: usize,
     body: &'a [Cue],
+    prompt_order: Vec<usize>,
     context: &'a [Cue],
     body_groups: usize,
 }
@@ -55,7 +56,12 @@ fn units(ordered: &[Cue], group_size: usize, body_size: usize) -> Vec<Unit<'_>> 
             let last = (group + body_size).min(groups);
             let context =
                 &ordered[(first - 1) * group_size..(last * group_size).min(ordered.len())];
+            // Prompt positions are stable by subtitle index, while the body is
+            // chronological. Keep the permutation even for duplicate indices.
+            let mut prompt_order: Vec<_> = (0..body.len()).collect();
+            prompt_order.sort_by_key(|&i| body[i].index);
             Unit {
+                prompt_order,
                 group,
                 first,
                 last,
@@ -124,12 +130,11 @@ impl Unit<'_> {
 
     fn guide(&self) -> String {
         let (before, after) = self.sides();
-        let mut main: Vec<_> = self.body.iter().collect();
-        main.sort_by_key(|c| c.index);
-        let numbered = main
-            .into_iter()
+        let numbered = self
+            .prompt_order
+            .iter()
             .enumerate()
-            .map(|(i, c)| format!("[{}]\t{}", i + 1, c.flatten()))
+            .map(|(i, &pos)| format!("[{}]\t{}", i + 1, self.body[pos].flatten()))
             .collect();
         let mut guide = String::from("<translation_context>\n  <instructions>\n    Read all sections for context. Translate only content in <main_section>.\n  </instructions>\n");
         for (tag, lines) in [
@@ -155,10 +160,14 @@ impl Unit<'_> {
             self.body.len() == texts.len(),
             "Translation changed cue count."
         );
+        let mut chronological = vec![String::new(); texts.len()];
+        for (&pos, text) in self.prompt_order.iter().zip(texts) {
+            chronological[pos] = text;
+        }
         Ok(self
             .body
             .iter()
-            .zip(texts)
+            .zip(chronological)
             .map(|(source, text)| Cue {
                 index: source.index,
                 start: source.start,

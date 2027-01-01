@@ -279,3 +279,55 @@ fn real_mux_appends_subtitle_and_preserves_existing_stream() {
     assert!(text.contains("Bonjour"));
     assert!(!text.contains("Test"));
 }
+
+fn display_ends(events: &[(u32, bool)]) -> Vec<i64> {
+    let dir = tempdir().unwrap();
+    let mut data = Vec::new();
+    segment(&mut data, 0, 0x14, &[0, 0, 1, 255, 128, 128, 255]);
+    segment(
+        &mut data,
+        0,
+        0x15,
+        &[0, 0, 0, 0xc0, 0, 0, 9, 0, 2, 0, 1, 0, 0x82, 1, 0, 0],
+    );
+    for &(ms, visible) in events {
+        let mut pcs = vec![0, 2, 0, 1, 0, 0, 0, 0, 0, 0, visible as u8];
+        if visible {
+            pcs.extend_from_slice(&[0; 8]);
+        }
+        segment(&mut data, ms * 90, 0x16, &pcs);
+        segment(&mut data, ms * 90, 0x80, &[]);
+    }
+    pgs::decode(&data, dir.path())
+        .unwrap()
+        .into_iter()
+        .map(|f| f.end / 10_000)
+        .collect()
+}
+
+#[test]
+fn pgs_clear_keeps_the_gap_before_the_next_display() {
+    assert_eq!(
+        display_ends(&[(0, true), (2000, false), (8024, true)]),
+        [2000, 10024]
+    );
+}
+
+#[test]
+fn pgs_final_clear_can_extend_past_default_duration() {
+    assert_eq!(display_ends(&[(300, true), (7047, false)]), [7047]);
+}
+
+#[test]
+fn pgs_initial_and_repeated_clears_do_not_create_or_extend_cues() {
+    assert_eq!(
+        display_ends(&[
+            (0, false),
+            (1000, true),
+            (1100, false),
+            (1200, false),
+            (1500, true)
+        ]),
+        [1100, 3500]
+    );
+}

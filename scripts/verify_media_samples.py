@@ -107,7 +107,16 @@ def validate_bitmap(path, rows, manifest, images):
         "ffprobe", "-v", "error", "-select_streams", "s:0", "-show_frames", "-show_entries",
         "subtitle=pts_time,start_display_time,end_display_time,num_rects", "-of", "json", path
     ], timeout=90)
-    frames = [f for f in json.loads(data)["frames"] if f["num_rects"]]
+    # Count only visible pictures, but use the first subsequent FFprobe clear
+    # event as independent evidence of when each PGS picture disappears.
+    frames, clears = [], {}
+    for frame in json.loads(data)["frames"]:
+        if frame["num_rects"]:
+            frames.append(frame)
+        elif frames and path.suffix.lower() == ".sup":
+            clear = float(frame["pts_time"]) * 1000 + frame["start_display_time"]
+            if clear > float(frames[-1]["pts_time"]) * 1000 + frames[-1]["start_display_time"]:
+                clears.setdefault(len(frames), clear)
     timeline = json.loads(Path(manifest["TimelinePath"]).read_bytes())
     check(len(frames) == len(rows) == len(timeline), "frame / cue count mismatch")
     pgs = path.suffix.lower() == ".sup"
@@ -131,7 +140,9 @@ def validate_bitmap(path, rows, manifest, images):
         pts = starts[i - 1]
         next_pts = starts[i] if i < len(rows) else None
         expected_end = pts + 2000 if next_pts is None else next_pts
-        if pgs and next_pts is not None:
+        if i in clears:
+            expected_end = clears[i]
+        elif pgs and next_pts is not None:
             expected_end = max(pts + 300, next_pts) if next_pts > pts else pts + 400
         if not pgs and 0 < durations[i - 1] < 2**32 - 1:
             expected_end = pts + durations[i - 1]

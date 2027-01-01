@@ -25,6 +25,7 @@ pub(super) fn decode(mut data: &[u8], dir: &Path) -> Result<Vec<Frame>> {
     let mut stream = Stream::default();
     let mut composition = None;
     let mut frames: Vec<Frame> = Vec::new();
+    let mut active: Option<usize> = None;
     while data.len() >= 13 {
         ensure!(
             data.starts_with(b"PG"),
@@ -57,16 +58,25 @@ pub(super) fn decode(mut data: &[u8], dir: &Path) -> Result<Vec<Frame>> {
             }
             0x80 => {
                 if let Some((display, start)) = composition.take() {
-                    if let Some(bitmap) = stream.render(display)? {
+                    // A zero-object PCS clears the display even without a palette.
+                    // A failed rendering of a nonempty composition is not a clear.
+                    if display[10] == 0 {
+                        if let Some(i) = active.filter(|&i| start > frames[i].start) {
+                            frames[i].end = start;
+                            active = None;
+                        }
+                    } else if let Some(bitmap) = stream.render(display)? {
                         let path = dir.join(format!("cue_{:06}.png", frames.len() + 1));
                         bitmap.save(&path)?;
-                        if let Some(last) = frames.last_mut() {
+                        if let Some(i) = active {
+                            let last = &mut frames[i];
                             last.end = if start <= last.start {
                                 last.start + 4 * TICKS / 10
                             } else {
                                 start.max(last.start + 3 * TICKS / 10)
                             };
                         }
+                        active = Some(frames.len());
                         frames.push(Frame {
                             path,
                             start,

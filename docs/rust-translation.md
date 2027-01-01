@@ -62,3 +62,11 @@ With a loopback `LLM_ENDPOINT`, `LLM_AUTH_TYPE=key` and a dummy key, the histori
 ### Models route authority
 
 For an endpoint named `http://chat`, matching the entire URL against the suffix `/chat` would consume the hostname. Only match the parsed path. Verify host-only, IPv6 and escaped-prefix endpoints with nonstandard ports and queries without sending any network requests.
+
+### Matching replies to out-of-order cues
+
+Give one translation unit two cues with increasing times but indices 2 and 1. Have the model prefix each line with a fixed marker. Both the original C# implementation and the initial Rust implementation returned success with the first and second translations swapped. Grouping is chronological, while the prompt numbers a stable sort by cue index. Zipping numbered replies directly with the chronological body loses the association. Preserve prompt order, group order and SRT serialization order, but undo the prompt permutation before rebuilding the cues. Check a reversed pair, a three-way permutation and repeated indices with equal start times.
+
+### Selecting the authentication header by host
+
+Use a local chat endpoint with `?name=openai.azure.com` and explicit key authentication. Both implementations sent an Azure `api-key` header to a non-Azure host. In automatic mode the same substring could select managed identity. Match the parsed hostname, including the DNS label boundary, for both automatic selection and key delivery. Exercise a query parameter, a path with automatic authentication and misleading domain names. Retain Azure headers for genuine Azure hosts and the explicit authentication choices.

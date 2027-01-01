@@ -23,6 +23,15 @@ pub(super) fn key() -> Option<String> {
         .filter(|k| !k.trim().is_empty())
 }
 
+fn is_azure_openai(endpoint: &str) -> bool {
+    reqwest::Url::parse(endpoint.trim()).is_ok_and(|url| {
+        url.host_str().is_some_and(|host| {
+            let host = host.trim_end_matches('.');
+            host == "openai.azure.com" || host.ends_with(".openai.azure.com")
+        })
+    })
+}
+
 pub(super) fn display_url(endpoint: &str) -> String {
     let Ok(mut url) = reqwest::Url::parse(endpoint) else {
         return String::new();
@@ -66,10 +75,7 @@ impl OcrAuth {
             );
             return Ok(Self::Anonymous);
         };
-        let azure = reqwest::Url::parse(endpoint)?
-            .host_str()
-            .is_some_and(|host| host == "openai.azure.com" || host.ends_with(".openai.azure.com"));
-        Ok(if azure {
+        Ok(if is_azure_openai(endpoint) {
             Self::AzureKey(key)
         } else {
             Self::Bearer(key)
@@ -120,7 +126,7 @@ impl Settings {
         let key = key();
         let auth = env::var("LLM_AUTH_TYPE")
             .unwrap_or_else(|_| {
-                if endpoint.to_lowercase().contains("openai.azure.com") {
+                if is_azure_openai(&endpoint) {
                     "azure-rbac"
                 } else if key.is_some() {
                     "key"
@@ -216,7 +222,7 @@ impl Http {
                 "anthropic-version",
                 env::var("LLM_ANTHROPIC_VERSION").unwrap_or_else(|_| "2023-06-01".into()),
             )
-        } else if cfg.endpoint.to_lowercase().contains("openai.azure.com") {
+        } else if is_azure_openai(&cfg.endpoint) {
             request.header("api-key", key)
         } else {
             request.bearer_auth(key)
@@ -673,6 +679,30 @@ mod tests {
             max_tokens: 2048,
             reasoning: String::new(),
             attempts: 1,
+        }
+    }
+
+    #[test]
+    fn azure_keys_require_a_complete_hostname_suffix() {
+        let mut cfg = settings();
+        cfg.auth = "key".into();
+        cfg.key = Some("dummy-only".into());
+        let http = Http {
+            client: Client::new(),
+            azure: None,
+        };
+        for host in ["notopenai.azure.com", "openai.azure.com.example.org"] {
+            cfg.endpoint = format!("https://{host}/v1/chat/completions");
+            let request = http
+                .authorize(http.client.post(&cfg.endpoint), &cfg)
+                .unwrap()
+                .build()
+                .unwrap();
+            assert_eq!(
+                request.headers().get("Authorization").unwrap(),
+                "Bearer dummy-only"
+            );
+            assert!(!request.headers().contains_key("api-key"));
         }
     }
 

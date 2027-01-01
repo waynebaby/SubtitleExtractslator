@@ -82,6 +82,16 @@ Skill packaging rule:
 
 The [beta workflow](../.github/workflows/release-nuget-beta.yml) and [stable workflow](../.github/workflows/release-nuget-stable.yml) test and package the supported RIDs, publish one CLI version per set, then refresh the selected channel's package pages and skill metadata. A CLI release does not change the Loom lock.
 
+### Independent review before release
+
+Before submitting a release change, have two subagents review the same candidate independently. Give each the base revision, the candidate commit or staged diff, the user requirements and the test scope. Keep their initial reports separate until both have finished. Each report should name the affected file and location, the observed and expected behavior, a reproducer or other concrete evidence, and the release impact.
+
+Exchange the reports. Each reviewer should try to disprove the other's findings and describe any missing coverage. Reproduce disputed behavior, compare with the development reference and decide each finding on the evidence. Record accepted issues, rebuttals and remaining limitations outside the skill. Keep user data and credentials out of review materials.
+
+For each distinct unexpected failure in implemented behavior, record the reproduction and cause. Add three relevant regression cases before changing the implementation. Run the focused tests and affected integration checks, then have both reviewers examine the repair and its tests. Repeat for any new issue. Resolve all blocking findings and give both reviewers the final staged tree ID from `git write-tree`. After committing, compare `git rev-parse HEAD^{tree}` with that ID before pushing. If the content changed, review the difference and repeat the affected checks.
+
+For a release to both channels, verify the development beta on all eight RIDs before promoting that revision to main. Check the public NuGet payloads, channel metadata, source tag and a fresh skill restore on each channel. Verify that the automated version commit changed only the skill metadata and the two channel indexes. If a repair changes the released code, repeat the beta checks on the new revision before promotion.
+
 ## 4. Runtime configuration matrix
 
 The following variables are read by the runtime implementation.
