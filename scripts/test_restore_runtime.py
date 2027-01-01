@@ -27,6 +27,15 @@ global.fetch = async (url, options) => {
   const fixture = fixtures[url];
   const item = Array.isArray(fixture) ? fixture.shift() : fixture;
   if (!item) throw Error('Unexpected request: ' + url);
+  if (item.fault) {
+    const cause = Object.assign(Error('private-fixture'), {code: item.fault});
+    const error = new TypeError('fetch failed', item.fault === 'unknown' ? {} : {cause});
+    if (!item.stream) throw error;
+    return { status: 200, headers: new Headers(), body: (async function* () {
+      yield Buffer.from('partial');
+      throw error;
+    })() };
+  }
   if (typeof item === 'number') return new Response('', {status: item});
   const data = typeof item === 'string' ? Buffer.from(item, 'base64') : JSON.stringify(item);
   return new Response(data, {status: 200});
@@ -206,6 +215,79 @@ verifyRid(process.argv[3], process.argv[4], '.', Date.now() + Number(process.arg
         else:
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("Verified public package", result.stdout)
+
+        return result.stderr
+
+    def interrupted_publication(self, stage, code, stream=False):
+        raw = base64.b64decode(self.fixtures[self.cli[0]])
+        endpoint = self.cli[stage]
+        self.fixtures[endpoint] = [dict(fault=code, stream=stream), self.fixtures[endpoint]]
+        log = self.check_release(raw, window=60000)
+        for value in (self.cli_id, CLI, ("package", "registration", "catalog")[stage], code):
+            self.assertIn(value, log)
+        self.assertNotIn("private-fixture", log)
+        calls = (self.root / "requests.log").read_text().splitlines()
+        self.assertEqual(calls, [url for i, url in enumerate(self.cli) for _ in range(2 if i == stage else 1)])
+
+    def test_release_recovers_interrupted_package(self):
+        self.interrupted_publication(0, "ECONNRESET")
+
+    def test_release_recovers_interrupted_registration(self):
+        self.interrupted_publication(1, "UND_ERR_SOCKET")
+
+    def test_release_recovers_interrupted_catalog(self):
+        self.interrupted_publication(2, "ETIMEDOUT")
+
+    def test_release_restarts_interrupted_stream_without_partial_bytes(self):
+        self.interrupted_publication(0, "UND_ERR_SOCKET", stream=True)
+
+    def test_release_budgets_transport_independently_of_visibility(self):
+        raw = base64.b64decode(self.fixtures[self.cli[0]])
+        fault = dict(fault="ECONNRESET")
+        self.fixtures[self.cli[1]] = [404, fault, 404, fault, fault, self.fixtures[self.cli[1]]]
+        log = self.check_release(raw, window=90000, failure="ECONNRESET")
+        self.assertIn("registration", log.strip().splitlines()[-1])
+        self.assertEqual((self.root / "requests.log").read_text().splitlines(), [self.cli[0]] + [self.cli[1]] * 5)
+
+    def test_release_does_not_retry_past_deadline(self):
+        raw = base64.b64decode(self.fixtures[self.cli[0]])
+        self.fixtures[self.cli[0]] = [dict(fault="ETIMEDOUT"), self.fixtures[self.cli[0]]]
+        self.check_release(raw, window=1, failure="ETIMEDOUT")
+        self.assertEqual((self.root / "requests.log").read_text().splitlines(), [self.cli[0]])
+
+    def test_release_rejects_unknown_tls_and_http_errors_immediately(self):
+        raw = base64.b64decode(self.fixtures[self.cli[0]])
+        for fault in (dict(fault="unknown"), dict(fault="CERT_HAS_EXPIRED"), dict(fault="private-fixture"), 503):
+            with self.subTest(fault=fault):
+                self.fixtures[self.cli[2]] = fault
+                path = self.root / "requests.log"
+                path.write_text("")
+                log = self.check_release(raw, window=60000, failure="HTTP 503" if fault == 503 else "catalog")
+                self.assertNotIn("private-fixture", log)
+                self.assertIn(self.cli_id, log)
+                self.assertIn(CLI, log)
+                self.assertEqual(path.read_text().splitlines(), list(self.cli))
+
+    def test_release_reports_multiple_interrupted_workers(self):
+        source = Path(__file__).resolve().parent / "verify_public_beta.cjs"
+        rids = json.loads((source.parents[1] / "release-set.json").read_bytes())["packages"]["runtime"]["rids"]
+        faults = {}
+        for rid in rids:
+            key = "subtitleextractslator.cli." + rid
+            faults[f"{FLAT}{key}/{CLI}/{key}.{CLI}.nupkg"] = dict(fault="unknown")
+        (self.root / "fixtures.json").write_text(json.dumps(faults), encoding="utf-8")
+        result = subprocess.run([NODE, "--require", self.root / "mock.cjs", source, CLI, "."],
+                                cwd=self.root, capture_output=True, text=True, timeout=20)
+        self.assertNotEqual(result.returncode, 0)
+        for rid in rids[:4]:
+            self.assertIn(f"SubtitleExtractslator.Cli.{rid} {CLI} package", result.stderr)
+        self.assertNotIn("private-fixture", result.stderr)
+
+    def test_install_ignores_ci_transport_retry_policy(self):
+        package = self.cli[0]
+        self.fixtures[package] = [dict(fault="ECONNRESET"), self.fixtures[package]]
+        self.invoke(failure="fetch failed")
+        self.assertEqual(self.calls.count(package), 1)
 
     @unittest.skipUnless(shutil.which("unzip"), "the CI candidate reader uses unzip")
     def test_publish_matches_executable_after_repository_signing(self):

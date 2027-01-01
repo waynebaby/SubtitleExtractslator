@@ -196,6 +196,12 @@ Set `SUBTITLE_TEST_CLI` to the absolute executable path for tests against a pack
 
 Verify the actual executable and manifest in each package. A local build alone cannot establish that NuGet publication, skill restore or another platform works. Record real-service and platform coverage separately.
 
+### Diagnose publication downloads
+
+A dropped connection during a package, registration or catalog GET previously surfaced only as `fetch failed` during parallel verification. The release log could not identify the affected RID or stage. Reproduce each case independently with the mock transport in `scripts/test_restore_runtime.py`. Check the package ID, version, stage and a bounded error classification. Avoid logging proxy details or raw exceptions.
+
+For release verification, retry only the interrupted GET, up to twice for `ECONNRESET`, `UND_ERR_SOCKET` or `ETIMEDOUT` within the shared publication deadline. HTTP 404 continues to use the publication wait. Never accept an unverified download or retry a failed identity or digest check. A failure in any RID blocks metadata updates. The installed skill retains its own download and cache behavior.
+
 ### Test a collection of subtitle files
 
 Use the packaged CLI on Linux with FFmpeg, FFprobe and a selection of SRT files, DVD VobSub pairs and PGS streams. Pass each `.idx` once and keep its matching `.sub` beside it. The verifier starts an isolated loopback service, checks the port, Bearer header, request paths and PNG payloads, and compares cue boundaries against FFprobe. Translation uses deterministic markers. This verifies the protocol and timing without measuring language or OCR quality.

@@ -19,7 +19,7 @@ async function download(url, limit) {
     headers: { 'user-agent': 'SubtitleExtractslator-Runtime-Bootstrap/2' },
   });
   if (response.status !== 200) {
-    await response.body?.cancel();
+    try { await response.body?.cancel(); } catch { /* Preserve the HTTP status. */ }
     throw Object.assign(new Error('NuGet HTTP ' + response.status + ' ' + url), { status: response.status });
   }
   check(Number(response.headers.get('content-length')) <= limit, 'NuGet response too large');
@@ -37,33 +37,60 @@ async function metadata(url) {
   return JSON.parse((await download(url, 1024 * 1024)).toString('utf8').replace(/^\uFEFF/, ''));
 }
 
-// Keep the bytes while registration catches up. Only the release job waits
-// for the initial download. An installed skill never retries a missing host.
-async function untilVisible(read, deadline, forVerification) {
-  for (let attempt = 0; ; attempt++) {
+// Publication waits and transport retries have separate budgets per GET.
+// The installed skill supplies no publication context and keeps its original policy.
+const transient = new Set(['ECONNRESET', 'UND_ERR_SOCKET', 'ETIMEDOUT']);
+
+async function untilVisible(read, publication, stage) {
+  const deadline = publication?.deadline;
+  const forVerification = stage !== 'package';
+  const label = publication && [publication.id, publication.version, stage].join(' ');
+  let misses = 0;
+  let retries = 0;
+  for (;;) {
     try {
       return await read();
     } catch (error) {
-      if (error.status !== 404) throw error;
-      const delay = deadline ? Math.min(15000, deadline - Date.now()) :
-        (forVerification && attempt < 2 ? (attempt + 1) * 1000 : 0);
-      if (delay <= 0) {
+      if (error.status === 404) {
+        const delay = deadline ? Math.min(15000, deadline - Date.now()) :
+          (forVerification && misses < 2 ? (misses + 1) * 1000 : 0);
+        if (delay > 0) {
+          if (deadline && misses % 4 === 0) console.error('Waiting for publication:', label, 'HTTP 404');
+          misses++;
+          await wait(delay);
+          if (!deadline || Date.now() < deadline) continue;
+        }
         if (forVerification) error.message += ' (package available, verification pending)';
+      }
+      if (!publication) throw error;
+
+      // Never serialize nested exceptions, request options or proxy addresses.
+      if (error.status) {
+        error.message = label + ' ' + error.message;
         throw error;
       }
-      if (deadline && attempt % 4 === 0) console.error('Waiting for publication:', error.message);
+      const code = error.code ?? error.cause?.code;
+      const retryable = transient.has(code);
+      const reason = retryable ? code :
+        error instanceof SyntaxError ? 'invalid metadata JSON' :
+        error.message === 'NuGet response too large' ? error.message : 'unclassified download failure';
+      const failure = new Error(label + ' ' + reason);
+      const delay = 1000 * (retries + 1);
+      if (!retryable || retries >= 2 || Date.now() + delay >= deadline) throw failure;
+      console.error('Retrying NuGet GET:', failure.message, 'retry', ++retries);
       await wait(delay);
+      if (Date.now() >= deadline) throw failure;
     }
   }
 }
 
-async function catalog(key, version, pin, deadline) {
+async function catalog(key, version, pin, publication) {
   const registration = ORIGIN + '/v3/registration5-gz-semver2/' + key + '/' + version + '.json';
-  const leaf = await untilVisible(() => metadata(registration), deadline, true);
+  const leaf = await untilVisible(() => metadata(registration), publication, 'registration');
   const url = new URL(leaf.catalogEntry);
   check(leaf.listed === true && url.origin === ORIGIN && url.pathname.startsWith('/v3/catalog0/')
         && !url.username && !url.password && !url.search && !url.hash, 'Untrusted NuGet catalog URL or unlisted package');
-  const item = await untilVisible(() => metadata(url.href), deadline, true);
+  const item = await untilVisible(() => metadata(url.href), publication, 'catalog');
   check(item.id?.toLowerCase() === key && item.version === version && item.listed === true,
         'NuGet catalog package ID/version mismatch');
   check(item.packageHashAlgorithm === 'SHA512' && /^[A-Za-z0-9+/]{86}==$/.test(item.packageHash)
@@ -77,11 +104,12 @@ async function catalog(key, version, pin, deadline) {
 }
 
 async function verifiedPackage(id, version, pin, cached, deadline) {
+  const publication = deadline ? { id, version, deadline } : null;
   const key = id.toLowerCase();
   const url = FLAT + key + '/' + version + '/' + key + '.' + version + '.nupkg';
   // For a known version start with the exact package URL, even if index.json is stale.
-  const bytes = cached ?? await untilVisible(() => download(url, PACKAGE_LIMIT), deadline, false);
-  const item = await catalog(key, version, pin, deadline);
+  const bytes = cached ?? await untilVisible(() => download(url, PACKAGE_LIMIT), publication, 'package');
+  const item = await catalog(key, version, pin, publication);
   const matches = data => data.length === item.packageSize &&
     createHash('sha512').update(data).digest('base64') === item.packageHash;
   if (matches(bytes)) return bytes;

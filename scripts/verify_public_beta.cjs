@@ -31,7 +31,10 @@ async function verify(version, directory) {
       await verifyRid(item.value, version, directory, deadline);
     }
   }
-  await Promise.all(Array.from({length: 4}, worker));
+  // Report each failing worker, even when several downloads fail together.
+  const results = await Promise.allSettled(Array.from({length: 4}, worker));
+  const failures = results.filter(result => result.status === 'rejected');
+  if (failures.length) throw new Error(failures.map(result => result.reason.message).join('\n'));
 }
 
 if (require.main === module) {
