@@ -1,10 +1,10 @@
 # SubtitleExtractslator node-to-file map
 
-This map covers the published Rust beta and preserved .NET workflow.
+This map covers the stable Rust workflow and preserved .NET workflow.
 
 Template inspected: `assets/so-workflow/subtitle-extractslator--so-template.lua.json`.
 Rust Lua template present: **yes**; Lua contract present: **yes**.
-Existing .NET JSON template retained: **yes**.
+The .NET JSON template and historical lock are retained for original sessions only.
 Current package lock present: **yes**.
 
 This is an evidence map, not proof of Rust compatibility or execution. Template/contract agreement, exact NuGet package identity, fresh guide, compile, runtime handoffs, and terminal run/resume remain separate checks.
@@ -24,13 +24,15 @@ This is an evidence map, not proof of Rust compatibility or execution. Template/
 | 11 | `references/supervisor.md` (present) | `state.batch_init`, `state.batch_build_queue`, `state.batch_dispatch_check`, `state.batch_cooldown_check`, `state.batch_wait_resume`, `state.emit_batch_summary` | Queue ownership, batching, resume and cooldown policy; confirm batch loop returns to the same single-item flow. |
 | 12 | `references/batching.md` (present) | `state.batch_init`, `state.batch_build_queue`, `state.batch_apply_deltas`, `state.batch_cooldown_check`, `state.batch_wait_resume`, `transition.route_batch_request`, `transition.batch_wait_resume` | Batch sizes, centralized state and serial OpenSubtitles lane; validate item result aggregation and resume route. |
 | 13 | `references/troubleshooting.md` (present) | `state.ffmpeg_preflight`, `state.opensubtitles_auth_check`, `state.opensubtitles_search`, `state.source_subtitle_kind_check`, `state.cli_extract_source`, `state.merge_translation`, `transition.target_track_missing`, `transition.opensubtitles_candidates_missing` | Failure diagnostics and fallback behavior; map each handled branch to its actual state/transition and preserve hard blockers. |
+| 14 | `references/rust-stable.md` | `transition.ensure_cli_runtime`, `transition.merge_translation`, `transition.write_downloaded_output`, `transition.emit_single_summary`, `transition.emit_batch_summary` | Require nonblank evidence and output paths, check the current correlation key and preserve the original session. |
+| 15 | `assets/bootstrap/restore_runtime.cjs` and `nuget.cjs` | `transition.ensure_cli_runtime` | Restore the locked stable Rust host and independently verified Rust subtitle package. Reject managed, wrong-channel and damaged payloads. |
 
-## Unverified or conditional evidence
+## Validation scope
 
 - Do not infer that a missing Lua template, Lua contract, or lock replacement has been completed just because this map lists its expected path.
 - Do not treat a node ID match as proof that its route is reachable, its result contract is valid, or its external action ran. Validate graph edges and guards against the template and contract.
 - Real handoff requirements must be read from each active wait: transition ID, current wait ID, resume output key, required inputs, JSON types, ownership, output path, and bindings. Human approval/adoption decisions remain user-owned.
-- No Loom command was run by this generator. A successful exact-version Rust apphost guide, compile, public run/resume, audit trail, and terminal `Done` are still required where the plan calls for them.
+- Run `scripts/verify_candidate.py` on a Linux x64 candidate to verify startup, resume, replay, SO MCP and a terminal SRT translation using a local provider. Use `scripts/verify_loom_skill.py` after release to exercise the published packages.
 
 ## Media extraction and translation route to inspect
 

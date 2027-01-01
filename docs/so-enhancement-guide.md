@@ -1,16 +1,16 @@
 # Subtitle Extractslator workflow guide
 
-The subtitle CLI package must include `tools/<rid>/runtime.json` identifying the Rust executable and its SHA-512. The bootstrap checks the package against the NuGet catalog and rejects legacy NativeAOT archives and caches. Until a matching Rust package is published and selected in skill metadata, stop startup. Standalone development tests can use `cargo run --locked -- --guide` from the repository root.
+The bootstrap checks the NuGet catalog SHA-512 and verifies the Rust executable against `tools/<rid>/runtime.json`. A missing or incompatible subtitle package stops startup. For standalone development, run `cargo run --locked -- --guide` from the repository root.
 
 ## Runtime ownership
 
-For a new beta session, [Loom Rust](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md) owns the workflow and event history. The [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.17-beta` from NuGet for eight RIDs. The separate Rust subtitle CLI and its MCP server perform the requested subtitle operations. The CLI version and channel come from [SKILL.md](../.github/skills/subtitle-extractslator/SKILL.md).
+For a new session, [Loom Rust](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md) owns the workflow and event history. The [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.28` from NuGet for eight RIDs. The separate Rust subtitle CLI and its MCP server perform the requested subtitle operations. The CLI version and channel come from [SKILL.md](../.github/skills/subtitle-extractslator/SKILL.md).
 
 The [historical lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.released.json) records .NET `0.5.13`. Existing sessions always use the apphost, version, workflow file and binding they started with. Never convert an active session or downgrade on failure.
 
-## Starting a beta session
+## Starting a new session
 
-From the installed skill root, run `node assets/bootstrap/restore_runtime.cjs` with Node.js 20+. Read the returned JSON and substitute the absolute `loom` and `cli` paths below. Confirm both guides, then follow the [version-matched Rust guide](https://github.com/waynebaby/Techne-Loom/blob/development/docs/en/guides/rust-native-runtime-guide.md). Keep outputs, audit files and per-run plans outside the skill folder.
+From the installed skill root, run `node assets/bootstrap/restore_runtime.cjs` with Node.js 20+. Read the returned JSON and substitute the absolute `loom` and `cli` paths below. Confirm both guides, then follow the [version-matched Rust guide](https://github.com/waynebaby/Techne-Loom/blob/main/docs/en/guides/rust-native-runtime-guide.md). Keep outputs, audit files and per-run plans outside the skill folder.
 
 ```bash
 loom --guide
@@ -76,7 +76,7 @@ Read the last `<so_property>` frame. For a resumable boundary, match `payload.ru
 | `mcpCall` | Dispatch the requested subtitle download, extraction or translation through the configured subtitle MCP server. |
 | `modelThink` | Produce the requested translation while preserving timestamps and cue boundaries. |
 
-Follow the [normalization result example](../.github/skills/subtitle-extractslator/references/rust-beta.md#execution-and-handoff). The `transition_id` and `wait_id` are specific to the active wait. The normalization payload requires a real evidence object, `run_id`, `input_extension` with a leading dot, and a Boolean `mux_requested`. Later results must satisfy their own field types. The final subtitle and summary results are absolute path strings.
+Follow the [normalization result example](../.github/skills/subtitle-extractslator/references/rust-stable.md#execution-and-handoff). The `transition_id` and `wait_id` are specific to the active wait. The normalization payload requires a real evidence object, `run_id`, `input_extension` with a leading dot, and a Boolean `mux_requested`. Later results must satisfy their own field types. The final subtitle and summary results are absolute path strings.
 
 ```bash
 loom skill status --workflow-file /absolute/out/subtitle-extractslator--new.json

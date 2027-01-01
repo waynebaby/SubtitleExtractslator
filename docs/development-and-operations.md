@@ -26,9 +26,9 @@ The .NET solution is retained for comparison with the [development baseline](rus
 
 ## 2. Running and validating SO
 
-### New beta sessions
+### New sessions
 
-The [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.17-beta` from the [Loom beta index](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md). The independently versioned Rust subtitle executable performs individual operations. Installation must wait for a published Rust subtitle package with a verified `runtime.json`.
+The [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.28` from the [Loom stable index](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md). The independently versioned Rust subtitle executable performs individual operations. Installation requires a published Rust subtitle package with a verified `runtime.json`.
 
 1. From the installed skill root, run `node assets/bootstrap/restore_runtime.cjs` using Node.js 20+. Read the JSON paths `loom` and `cli`, the two versions and `rid`. Run each executable's `--guide`. Read the version-matched guide and check `loom --version` for `implementation` equal to `rust`.
 2. Use the exact executable paths in the examples. Prepare a fresh external directory and a context file, for example `{"request_kind":"single","mode":"cli","target_language":"zh"}` for a single Chinese translation. Select the real input during normalization.
@@ -38,7 +38,7 @@ loom --guide
 loom skill start --skill-root /absolute/skill/subtitle-extractslator --workflow-file /absolute/out/subtitle-extractslator--new.json --context-file /absolute/out/context.json --operation-id start-001
 ```
 
-3. Follow [the handoff contract](../.github/skills/subtitle-extractslator/references/rust-beta.md#execution-and-handoff). Keep the persisted workflow, binding, run ID and host version unchanged. Provide a new operation ID for each new result.
+3. Follow [the handoff contract](../.github/skills/subtitle-extractslator/references/rust-stable.md#execution-and-handoff). Keep the persisted workflow, binding, run ID and host version unchanged. Provide a new operation ID for each new result.
 
 ```bash
 loom skill status --workflow-file /absolute/out/subtitle-extractslator--new.json
@@ -180,6 +180,14 @@ python3 -B -m unittest discover -s scripts -p 'test_*.py'
 Set `SUBTITLE_TEST_CLI` to the absolute executable path for tests against a packaged apphost. The OpenSubtitles script also accepts that path as a positional argument. Use `python3 scripts/compare_cli.py /absolute/path/to/reference /absolute/path/to/candidate` for the offline CLI comparison. All service fixtures use synthetic data.
 
 Verify the actual executable and manifest in each package. A local build alone cannot establish that NuGet publication, skill restore or another platform works. Record real-service and platform coverage separately.
+
+### Test a collection of subtitle files
+
+Use the packaged CLI on Linux with FFmpeg, FFprobe and a selection of SRT files, DVD VobSub pairs and PGS streams. Pass each `.idx` once and keep its matching `.sub` beside it. The verifier starts an isolated loopback service, checks the port, Bearer header, request paths and PNG payloads, and compares cue boundaries against FFprobe. Translation uses deterministic markers. This verifies the protocol and timing without measuring language or OCR quality.
+
+```bash
+python3 -B scripts/verify_media_samples.py --cli artifacts/publish/linux-x64/SubtitleExtractslator.Cli samples/*.srt /path/to/dvd/*.idx /path/to/pgs/*.sup
+```
 
 ## 7. Common maintenance tasks
 

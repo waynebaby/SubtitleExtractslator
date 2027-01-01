@@ -4,8 +4,8 @@ For new installations, check the [Rust subtitle package requirements](binary-mis
 
 ## Runtime Package Source
 
-1. From the installed skill directory run `node assets/bootstrap/restore_runtime.cjs` with Node.js 20+. Read `cli` and `cli_version` from its JSON output. The command also returns `loom`, `loom_version` and `rid` for [workflow execution](rust-beta.md).
-2. The subtitle executable comes from `SubtitleExtractslator.Cli.<rid>` at the version and channel recorded in `SKILL.md`. The [Loom lock](../assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.17-beta` independently. Use `--update` only when intentionally checking for a newer subtitle CLI.
+1. From the installed skill directory run `node assets/bootstrap/restore_runtime.cjs` with Node.js 20+. Read `cli` and `cli_version` from its JSON output. The command also returns `loom`, `loom_version` and `rid` for [workflow execution](rust-stable.md).
+2. The subtitle executable comes from `SubtitleExtractslator.Cli.<rid>` at the version and channel recorded in `SKILL.md`. The [Loom lock](../assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.28` independently. Use `--update` only when intentionally checking for a newer subtitle CLI.
 3. Keep the verified cache outside the binary-free skill. No .NET installation is needed to run the native CLI. On a download or catalog SHA-512 failure, follow [recovery checks](binary-missing.md) and keep the current run's original host.
 
 ## Runtime Entry
@@ -108,7 +108,7 @@ All variables below are optional; defaults are listed. `--env "KEY=VALUE;..."` o
 
 ### LLM / OCR endpoint
 
-1. `LLM_ENDPOINT`: OpenAI-compatible endpoint used for translation and bitmap OCR. May be a base URL (`http://host:port/v1`) or a full chat-completions URL. Bitmap OCR requires a vision-capable model. The health check derives the models URL by stripping known chat suffixes (`/chat/completions`, `/completions`, `/responses`, `/messages`, `/api/v1/chat`, `/v1/chat`, `/api/chat`, `/chat`, `/generate`) and appending `/models`.
+1. `LLM_ENDPOINT`: OpenAI-compatible endpoint used for translation and bitmap OCR. Set the full POST URL with the correct port, for example `http://127.0.0.1:8080/v1/chat/completions`. The CLI uses this URL as given and preserves the query when deriving the health URL. Bitmap OCR requires a vision-capable model. The health check derives the models URL by stripping known chat suffixes (`/chat/completions`, `/completions`, `/responses`, `/messages`, `/api/v1/chat`, `/v1/chat`, `/api/chat`, `/chat`, `/generate`) and appending `/models`.
 2. `LLM_MODEL`: model id. Default `qwen3.5-9b-uncensored-hauhaucs-aggressive`. Bitmap OCR requires a vision-capable model.
 3. `LLM_API_TYPE`: `openai` (default) or `claude`.
 4. `LLM_AUTH_TYPE`: `none`, `key`, or `azure-rbac`. Inferred from endpoint and key when unset.
@@ -124,13 +124,17 @@ For `azure-rbac`, the Rust SDK supports service principals using a client secret
 
 ### Bitmap OCR (PGS and VOBSub)
 
+For authenticated vision requests set `LLM_ENDPOINT` explicitly. An OpenAI-compatible key uses `Authorization: Bearer` on the configured endpoint. Azure OpenAI key authentication uses `api-key`. Azure RBAC uses an access token. Use `LLM_AUTH_TYPE=none` for anonymous requests. The default and fallback OCR endpoints receive no ambient credentials. MCP sampling stays separate.
+
+DVD streams produce one cue per complete subpicture. Verify any multi-packet unit against decoded frame timing before OCR. Raw PGS SUP files retain their original timestamps. Deduplicate identical images for OCR only.
+
 `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_*` names take precedence; the legacy `SUBTITLEEXTRACTSLATOR_PGS_OCR_*` names keep working as fallbacks.
 
 1. `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_ENDPOINT` (fallback `SUBTITLEEXTRACTSLATOR_PGS_OCR_ENDPOINT`): OCR chat-completions URL, used only when `LLM_ENDPOINT` is unset.
 2. `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_MODEL` (fallback `SUBTITLEEXTRACTSLATOR_PGS_OCR_MODEL`): used only when `LLM_MODEL` is unset.
 3. `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_TIMEOUT_SECONDS` (fallback `SUBTITLEEXTRACTSLATOR_PGS_OCR_TIMEOUT_SECONDS`): per-request timeout. Default 120, clamp 5..600.
 4. `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_BATCH_SIZE` (fallback `SUBTITLEEXTRACTSLATOR_PGS_OCR_BATCH_SIZE`): VOBSub CLI OCR images per request. Default 8, clamp 1..20.
-5. `SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES`: PGS-branch cap on cues sent to OCR. Default 160, clamp 1..2000. The VOBSub branch is NOT capped: its cue count must equal the packet count.
+5. `SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES`: PGS-branch cap on cues sent to OCR. Default 160, clamp 1..2000. VobSub is uncapped. Its cue count must match the number of complete subpictures.
 
 ### Other
 

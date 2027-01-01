@@ -6,7 +6,7 @@ Use this playbook for one bounded batch selected by the supervisor.
 
 ## Responsibility
 
-Finish assigned batch safely and return exact state deltas.
+Finish the assigned batch and return exact state deltas. Count a translated or downloaded file only after validating its SRT and recording the output path and evidence. Return these to the supervisor with the queue changes. Follow [human decisions](../SKILL.md#human-decisions) for any required input. The supervisor uses the active wait’s `correlationKey` as top-level `correlation_key` on resume when present.
 
 Execution mode requirement:
 1. worker contract is the standard execution unit for all batch-processing scenarios

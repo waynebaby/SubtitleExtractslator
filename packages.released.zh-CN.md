@@ -46,7 +46,7 @@ npx skills add waynebaby/SubtitleExtractslator --skill subtitle-extractslator
 
 ## 工作流与旧会话
 
-Loom 与字幕 CLI 分开锁定版本。在 development 版技能中新建 beta 会话时，即使显式选择稳定版字幕 CLI，也使用 [SO 主锁](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) 中的 `Techne.Loom.Runtime.Rust.<rid>` `0.5.17-beta`。从 [Loom beta 包索引](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md) 选择同平台的包。先运行 `loom --guide`，按 [Rust 启动和交接步骤](.github/skills/subtitle-extractslator/references/rust-beta.md) 用 `loom skill start` 从 `subtitle-extractslator--so-template.lua.json` 创建外部实例。
+Loom 与字幕 CLI 分开锁定版本。两个字幕通道的新会话统一使用 [SO 主锁](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) 中的 `Techne.Loom.Runtime.Rust.<rid>` `0.5.28`。从 [Loom 正式版包索引](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md) 选择同平台的包。先运行 `loom --guide`，按 [Rust 启动和交接步骤](.github/skills/subtitle-extractslator/references/rust-stable.md) 用 `loom skill start` 从 `subtitle-extractslator--so-template.lua.json` 创建外部实例。
 
 已有会话保留原可执行文件、绑定、版本和实例。旧版 .NET `0.5.13` 的记录见 [历史锁](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.released.json)。校验失败时停止并查看 [恢复指南](.github/skills/subtitle-extractslator/references/binary-missing.md)，不自动切换渠道、主机或版本。
 

@@ -165,12 +165,19 @@ async function restore({ channel, update = false, cacheRoot = defaultCache() } =
   const loomVersion = lock.resolved_version;
   const pin = lock.runtime_restore?.packages?.[rid];
   const selection = lock.runtime_implementation_selection;
-  check(selection?.beta_new_cli_and_mcp === 'rust-only' && selection.rust_absence_fallback === 'disabled' &&
-        selection.new_beta_so_workflow?.runtime_binding === 'rust-so' && lock.runtime_restore?.allow_fallback === false,
-        'The Loom lock must require Rust for both CLI and MCP with no fallback');
-  check(lock.package_id === 'Techne.Loom.Runtime.Rust.<rid>' && lock.channel === 'beta' &&
-        channelOf(loomVersion) === 'beta' && lock.runtime_restore?.source === 'nuget' && pin?.package_id === loomId,
-        'Missing or invalid public Rust Loom lock for ' + rid);
+  // Loom 0.5.28 uses the same new_beta_so_workflow field on stable and beta.
+  const workflow = selection?.new_beta_so_workflow;
+  check(selection?.new_cli_and_mcp === 'rust-only' && selection.beta_new_cli_and_mcp === 'rust-only' &&
+        selection.rust_package_id_template === 'Techne.Loom.Runtime.Rust.{rid}' &&
+        selection.rust_absence_fallback === 'disabled' && selection.failure_is_absence === false &&
+        workflow?.runtime_binding === 'rust-so' && workflow.expression_language === 'lua' &&
+        workflow.expression_language_version === '5.4' &&
+        workflow.template === 'assets/so-workflow/subtitle-extractslator--so-template.lua.json' &&
+        workflow.contract === 'assets/so-workflow/contract.lua.json' && lock.runtime_restore?.allow_fallback === false,
+        'The Loom lock must require Rust and Lua 5.4 for both CLI and MCP with no fallback');
+  check(lock.package_id === 'Techne.Loom.Runtime.Rust.<rid>' && lock.channel === 'stable' &&
+        channelOf(loomVersion) === 'stable' && lock.runtime_restore?.source === 'nuget' && pin?.package_id === loomId,
+        'Missing or invalid public stable Rust Loom lock for ' + rid);
 
   const source = fs.readFileSync(path.join(DEFAULT_SKILL, 'SKILL.md'), 'utf8').replace(/^\uFEFF/, '').replaceAll('\r\n', '\n');
   const front = /^---\n([\s\S]+?)\n---(?:\n|$)/.exec(source)?.[1] ?? '';

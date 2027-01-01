@@ -21,16 +21,14 @@ Use one verified Rust subtitle executable for CLI commands and subtitle MCP. Loo
 ## Select the Rust subtitle executable
 
 1. Use [the bootstrap](assets/bootstrap/restore_runtime.cjs) from the installed skill. Its `cli` field supplies the absolute executable path for both transports. Use `--mode cli` for commands and `--mode mcp` for the subtitle server.
-2. Require the catalog SHA-512 and `tools/<rid>/runtime.json`. The bootstrap verifies `implementation=rust`, package ID, version, RID, entry point and executable SHA-512 on downloads and cache hits. Legacy packages share the filename. The term `NativeAOT` in older workflow descriptions is historical and never authorizes a legacy subtitle binary. Never reuse a binary based on its name or version alone.
+2. Require the catalog SHA-512 and `tools/<rid>/runtime.json`. The bootstrap verifies `implementation=rust`, package ID, version, RID, entry point and executable SHA-512 on downloads and cache hits. Legacy packages share the filename. A legacy package cannot substitute for a verified Rust executable. Never reuse a binary based on its name or version alone.
 3. If verification fails or the selected version has no Rust package, stop and report the package, RID and version. Follow [recovery checks](references/binary-missing.md). Do not switch channels, launch a .NET subtitle program or use a local Cargo build as a skill fallback.
 
 ## Select the Loom SO runtime
 
-**Upgrade an installed skill directly from .NET Loom to Rust Loom.** Update the complete skill from `development`, including its bootstrap, lock, Lua template and contract. Follow [Restore and start](#restore-and-start) with a fresh workflow file. The first new session uses Rust even when a .NET package is cached. The old host belongs only to its own unfinished runs. The bootstrap's `--update` flag checks for a newer subtitle CLI and cannot upgrade the installed skill itself.
+Both stable and beta subtitle packages use the same stable Rust Loom `0.5.28` for new sessions. Restore `Techne.Loom.Runtime.Rust.<rid>` from the [SO lock](assets/so-workflow/so-package-lock.json) for the host RID. The [Lua template](assets/so-workflow/subtitle-extractslator--so-template.lua.json) and [contract](assets/so-workflow/contract.lua.json) require `rust-so` and Lua 5.4. Never fall back to another host.
 
-Use Rust Loom throughout beta skill enhancement, Lua authoring, compilation, execution, resume and SO MCP. Check the restored `loom --version` JSON for `implementation: "rust"` and the locked version. Launch `skill mcp stdio` from that same absolute executable. A missing Rust package blocks a new session. Never switch to .NET Loom. The Rust subtitle utility handles media operations and its own MCP tools separately.
-
-For a **new beta session**, use the [SO lock](assets/so-workflow/so-package-lock.json), [Lua template](assets/so-workflow/subtitle-extractslator--so-template.lua.json) and [Lua contract](assets/so-workflow/contract.lua.json). The lock pins `Techne.Loom.Runtime.Rust.<rid>` `0.5.17-beta` from public NuGet for eight RIDs. Loom governs execution. The Rust subtitle CLI and its MCP server supply individual operations. Their package `SubtitleExtractslator.Cli.<rid>` uses this skill's `metadata.version` and `metadata.channel` independently.
+Keep the entire skill directory together when upgrading. Only the separate subtitle package follows `metadata.channel` and `metadata.version`. The bootstrap's `--update` checks the subtitle CLI alone.
 
 For an **existing session**, preserve its exact apphost, binding, version, workflow file and run ID. The [released lock](assets/so-workflow/so-package-lock.released.json) records .NET `Techne.Loom.Runtime.<rid>` `0.5.13` for the [legacy template](assets/so-workflow/subtitle-extractslator--so-template.json). Retain each session's original host even if older. Never reinterpret a template ID as a runtime version, replace a live instance or switch hosts on failure.
 
@@ -42,10 +40,16 @@ From the installed skill root, run the [bootstrap](assets/bootstrap/restore_runt
 node assets/bootstrap/restore_runtime.cjs
 ```
 
-Read the single JSON object `{loom, cli, loom_version, cli_version, rid}`. Use its absolute `loom` and `cli` paths in place of the command names below, including the Windows `.exe` suffix. Run each executable's `--guide` separately. Confirm the subtitle guide says `Rust executable`, `--version` matches `cli_version` and `--capabilities` lists the expected [subtitle tools](references/mcp.md#mcp-tools). Read the version-matched Loom guide, then follow [Rust setup and handoff](references/rust-beta.md). A verification error stops startup.
+Read the single JSON object `{loom, cli, loom_version, cli_version, rid}`. Use its absolute `loom` and `cli` paths in place of the command names below, including the Windows `.exe` suffix. Run each executable's `--guide` separately. Confirm the subtitle guide says `Rust executable`, `--version` matches `cli_version` and `--capabilities` lists the expected [subtitle tools](references/mcp.md#mcp-tools). Follow [Rust setup and handoff](references/rust-stable.md). A verification error stops startup.
+
+Use the same absolute Loom apphost for design, compile, execution and SO MCP. For machine reads put `--no-compat-hint` before the command. Verify Rust, version 0.5.28 and Lua 5.4.
+
+**Runtime documentation references** The skill and local agents use the verified apphost’s successful `--guide` JSON. Check the exact version, absolute readable `docs_root` and absolute `guide_path` inside that root. Read the returned guide first and use English pages only. Use a validated `referencePackManifest` or a bounded parent handoff with these verified files for delegated work. Never infer runtime paths from the skill folder, copied docs or a checkout. Translations are reading aids. Stop if identity or files disagree.
 
 ```bash
-loom --guide
+loom --no-compat-hint --guide
+loom --no-compat-hint --version
+loom --no-compat-hint --capabilities
 SubtitleExtractslator.Cli --guide
 SubtitleExtractslator.Cli --version
 SubtitleExtractslator.Cli --capabilities
@@ -56,28 +60,34 @@ Replace sample paths with real absolute paths. Use a fresh output filename and a
 
 ## Installation and Release Links
 
-For beta installs, select the complete skill from `development` once its metadata identifies a published Rust subtitle package. The source is binary-free.
+Use the complete skill from `main` for stable subtitles or `development` for beta. Both use the same stable Loom lock.
 
 - Project URL: [waynebaby/SubtitleExtractslator](https://github.com/waynebaby/SubtitleExtractslator)
 - Stable package index: [packages.released.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.md)
 - Stable package index (zh-CN): [packages.released.zh-CN.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.zh-CN.md)
 - Beta package index: [packages.beta.md](https://github.com/waynebaby/SubtitleExtractslator/blob/development/packages.beta.md)
 - Beta package index (zh-CN): [packages.beta.zh-CN.md](https://github.com/waynebaby/SubtitleExtractslator/blob/development/packages.beta.zh-CN.md)
-- [Loom beta packages](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md) and [Rust runtime guide](https://github.com/waynebaby/Techne-Loom/blob/development/docs/en/guides/rust-native-runtime-guide.md)
+- [Loom stable packages](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md) and [Rust runtime guide](https://github.com/waynebaby/Techne-Loom/blob/main/docs/en/guides/rust-native-runtime-guide.md)
 - [Missing binary or failed verification](references/binary-missing.md)
 
 ### Maintainer validation
 
 1. Write the plan outside the skill folder. Review the [node map](assets/so-workflow/node-to-file-map.md), Lua template and contract together.
-2. Use the locked guide and builder. Run `loom skill compile` against an external copy with the correct skill binding. Keep the audit root outside the installed skill.
+2. Use the locked guide and Lua builder. For all current and future changes, use `Build(input)` for new workflows and `Edit(workflow, input)` for revisions via `loom skill --workflow-script`. Compile the external candidate with the owning skill root. Keep the audit outside the skill.
 3. Inspect workflow analysis, diagrams and backup. Revise and revalidate any changed routes or external handoffs before accepting a template or updating this skill.
-4. Keep template changes on the governed path. A minimal direct workaround requires a complete blocker and explicit user permission, followed immediately by recompilation.
+4. Keep template changes on the governed path. Never edit template JSON or a live external instance directly. A minimal workaround needs a documented blocker and explicit permission, then immediate revalidation with the owning apphost.
 
-Primary goals:
-1. Keep timeline and subtitle structure stable.
-2. Prioritize existing subtitle resources before extraction.
-3. Use grouped rolling context for better semantic consistency.
-4. Keep skill behavior consistent across agent (MCP) and script (CLI) execution paths.
+For JSON larger than 16 KiB (16,384 UTF-8 bytes), use search or regex only to locate a key, read a bounded line window and expand as needed. Use JSON Pointer or a structured parser for minified JSON or unsafe line slices. Read the full JSON only for whole-document validation or an explicit user request. Read each assigned `.agent.md` contract in full.
+
+## Human decisions
+
+Keep ordinary interactive AskUser decisions with the user. Only when the host explicitly declares autopilot or unattended mode, avoid blocking input, browser launch and waiting. Apply this to workers too. Before starting an ask, note the lack of user input only in a supported writable additional-context or question-context field. Never mutate a live question, invent a field or start another session.
+
+For an active decision that requires no human approval, use only its runtime-returned `ask_user.endpoints`, keep endpoint credentials private and follow the HTTP contract for the same session. Submit type-valid, evidence-backed answers, using unknown only when allowed. Clearly label suggestions as agent-generated and user-unconfirmed. If evidence or an endpoint is unavailable, warn and leave the step pending. Never fabricate a receipt, submit an agent approval or consume a session requiring genuine human approval. Resume only with a valid receipt and any required human decision.
+
+## Subtitle acceptance
+
+Before accepting a generated or downloaded SRT, verify nonempty text, cue order, valid times and the final path. For translation, compare cue count, indices and both timestamps with the source. Keep validation evidence with the result outside the skill. See [the handoff contract](references/rust-stable.md#execution-and-handoff).
 
 ## Trigger Guidance
 
@@ -127,7 +137,7 @@ Loom owns deterministic execution and official history. For new instances prefer
 loom skill compile --workflow-file /absolute/out/subtitle-extractslator--check.json --audit-output /absolute/out/audit
 ```
 
-For a waiting run, read the [handoff rules](references/rust-beta.md#execution-and-handoff). Verify the live transition, wait ID, required fields and context/output policy before submitting real evidence. Keep the same file and apphost. Give each new submission its own operation ID.
+For a waiting run, read the [handoff rules](references/rust-stable.md#execution-and-handoff). Verify the live transition, wait ID, required fields and context/output policy before submitting real evidence. Keep the same file and apphost. Give each new submission its own operation ID.
 
 ```bash
 loom skill status --workflow-file /absolute/out/subtitle-extractslator--new.json

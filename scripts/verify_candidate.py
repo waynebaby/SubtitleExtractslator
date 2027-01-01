@@ -35,7 +35,7 @@ def check(candidate, version, root):
     restored = json.loads(subprocess.check_output(cmd, cwd=root, timeout=300))
     assert Path(restored["cli"]).read_bytes() == expected
     assert restored["cli_version"] == version
-    verify(root, restored)
+    verify(root, restored, skill)
     print("Local CLI candidate passed with fixture NuGet metadata and public Rust Loom")
 
 

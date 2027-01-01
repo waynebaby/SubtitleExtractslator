@@ -25,18 +25,25 @@ def expressions(value):
 
 class LoomProfilesTests(unittest.TestCase):
     def setUp(self):
-        self.beta = load("assets/so-workflow/so-package-lock.json")
-        profiles = self.beta["runtime_implementation_selection"]
+        self.lock = load("assets/so-workflow/so-package-lock.json")
+        profiles = self.lock["runtime_implementation_selection"]
         self.new = profiles["new_beta_so_workflow"]
         self.legacy = profiles["legacy_sessions"]
         self.workflow = load(self.new["template"])
 
     def test_exact_public_rust_packages(self):
-        self.assertEqual(self.beta["package_id"], "Techne.Loom.Runtime.Rust.<rid>")
-        self.assertEqual(self.beta["channel"], "beta")
-        self.assertTrue(self.beta["published"])
-        self.assertRegex(self.beta["resolved_version"], r"^\d+\.\d+\.\d+-beta$")
-        source = self.beta["runtime_restore"]
+        self.assertEqual(self.lock["package_id"], "Techne.Loom.Runtime.Rust.<rid>")
+        self.assertEqual(self.lock["channel"], "stable")
+        self.assertTrue(self.lock["published"])
+        self.assertGreaterEqual(tuple(map(int, self.lock["resolved_version"].split("."))), (0, 5, 26))
+        self.assertEqual(self.lock["runtime_restore"]["package_index"],
+                         "https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md")
+        self.assertEqual(self.lock["runtime_implementation_selection"]["new_cli_and_mcp"], "rust-only")
+        self.assertEqual(self.new["contract"], self.workflow["contractBinding"]["path"])
+        self.assertEqual(self.new["expression_language_version"], "5.4")
+        self.assertEqual(self.new["expression_language"], "lua")
+        self.assertRegex(self.lock["resolved_version"], r"^\d+\.\d+\.\d+$")
+        source = self.lock["runtime_restore"]
         self.assertEqual(source["source"], "nuget")
         self.assertFalse(source["allow_fallback"])
         self.assertTrue(source["never_float_to_latest"])
@@ -51,15 +58,15 @@ class LoomProfilesTests(unittest.TestCase):
                 self.assertGreater(item["size_bytes"], 0)
 
     def test_upgrade_instructions_and_download_example_use_the_locked_version(self):
-        version = self.beta["resolved_version"]
-        for relative in ("SKILL.md", "references/rust-beta.md", "references/binary-missing.md",
+        version = self.lock["resolved_version"]
+        for relative in ("SKILL.md", "references/rust-stable.md", "references/binary-missing.md",
                          "references/cli.md", "references/mcp.md"):
             with self.subTest(relative=relative):
                 self.assertIn(version, (SKILL / relative).read_text(encoding="utf-8"))
-        key = self.beta["runtime_restore"]["packages"]["linux-x64"]["package_id"].lower()
+        key = self.lock["runtime_restore"]["packages"]["linux-x64"]["package_id"].lower()
         expected = f"https://api.nuget.org/v3-flatcontainer/{key}/{version}/{key}.{version}.nupkg"
         self.assertIn(expected, (SKILL / "references/binary-missing.md").read_text(encoding="utf-8"))
-        self.assertRegex(self.beta["runtime_restore"]["publication"],
+        self.assertRegex(self.lock["runtime_restore"]["publication"],
                          r"^https://github\.com/waynebaby/Techne-Loom/actions/runs/[0-9]+$")
 
     def test_legacy_binding_is_preserved_but_never_selected_for_new_runs(self):
@@ -73,11 +80,11 @@ class LoomProfilesTests(unittest.TestCase):
         self.assertEqual(old["runtimeVersion"], self.legacy["runtime_version"])
         self.assertNotEqual(old["contractBinding"]["path"], self.workflow["contractBinding"]["path"])
 
-    def test_beta_template_uses_its_own_contract(self):
+    def test_stable_template_uses_its_own_contract(self):
         workflow = self.workflow
         self.assertEqual(workflow["runtimeBinding"], "rust-so")
         self.assertEqual(workflow["runtimeBinding"], self.new["runtime_binding"])
-        self.assertEqual(workflow["runtimeVersion"], self.beta["resolved_version"])
+        self.assertEqual(workflow["runtimeVersion"], self.lock["resolved_version"])
         self.assertEqual(workflow["runId"], "template:" + SKILL.name)
         self.assertEqual(workflow["ownerSkillSlug"], SKILL.name)
         self.assertEqual(workflow["expressionBinding"]["language"], "lua")

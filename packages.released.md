@@ -48,7 +48,7 @@ npx skills add waynebaby/SubtitleExtractslator --skill subtitle-extractslator
 
 ## Workflow and existing sessions
 
-Loom and the subtitle CLI are versioned independently. New beta sessions in the development skill, even when the stable subtitle CLI is selected, use the [SO lock](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) for `Techne.Loom.Runtime.Rust.<rid>` `0.5.17-beta` from the [Loom beta index](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md). Run `loom --guide` first. Follow the [Rust handoff procedure](.github/skills/subtitle-extractslator/references/rust-beta.md) to create an external instance from `subtitle-extractslator--so-template.lua.json` with `loom skill start`.
+Loom and the subtitle CLI are versioned independently. New sessions on both subtitle channels use the [SO lock](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) for `Techne.Loom.Runtime.Rust.<rid>` `0.5.28` from the [Loom stable index](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md). Run `loom --guide` first. Follow the [Rust handoff procedure](.github/skills/subtitle-extractslator/references/rust-stable.md) to create an external instance from `subtitle-extractslator--so-template.lua.json` with `loom skill start`.
 
 Keep each active session's original executable, binding, version and instance. The [historical lock](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.released.json) records .NET `0.5.13`. On verification failure stop and use the [recovery guide](.github/skills/subtitle-extractslator/references/binary-missing.md). Never switch channels, hosts or versions automatically.
 

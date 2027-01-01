@@ -7,9 +7,9 @@
 
 In either case, stop and check [the package identity](binary-missing.md). Do not edit the archive, remove files from it or launch a cached executable directly. If only a historical package is published, wait for a verified Rust release in the selected channel.
 
-## Rust beta checks
+## stable Rust checks
 
-Follow the [Rust beta setup](rust-beta.md). For a waiting workflow, check `loom skill status` on the original file. Keep the apphost, version and binding unchanged. The [subtitle MCP preflight](mcp.md) is independent of Loom.
+Follow the [stable Rust setup](rust-stable.md). For a waiting workflow, check `loom skill status` on the original file. Keep the apphost, version and binding unchanged. The [subtitle MCP preflight](mcp.md) is independent of Loom.
 
 ## Skill does not run commands
 

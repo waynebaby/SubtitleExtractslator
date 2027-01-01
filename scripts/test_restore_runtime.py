@@ -16,7 +16,7 @@ BOOTSTRAP = SKILL / "assets/bootstrap"
 NODE = shutil.which("node")
 API = "https://api.nuget.org/"
 FLAT = API + "v3-flatcontainer/"
-LOOM = "0.5.17-beta"
+LOOM = "0.5.28"
 CLI = "0.2.7-beta"
 MOCK = """
 const fs = require('node:fs');
@@ -148,10 +148,14 @@ class RuntimeResolutionTests(unittest.TestCase):
                                       packageHash=digest, packageSize=len(raw))
         if loom:
             pin = dict(package_id=name, sha512=digest, size_bytes=len(raw))
-            lock = dict(package_id="Techne.Loom.Runtime.Rust.<rid>", channel="beta", resolved_version=version,
+            lock = dict(package_id="Techne.Loom.Runtime.Rust.<rid>", channel="stable", resolved_version=version,
                         runtime_implementation_selection=dict(
-                            beta_new_cli_and_mcp="rust-only", rust_absence_fallback="disabled",
-                            new_beta_so_workflow=dict(runtime_binding="rust-so")),
+                            new_cli_and_mcp="rust-only", beta_new_cli_and_mcp="rust-only",
+                            rust_absence_fallback="disabled", failure_is_absence=False,
+                            rust_package_id_template="Techne.Loom.Runtime.Rust.{rid}",
+                            new_beta_so_workflow=dict(runtime_binding="rust-so", expression_language="lua",
+                                expression_language_version="5.4", contract="assets/so-workflow/contract.lua.json",
+                                template="assets/so-workflow/subtitle-extractslator--so-template.lua.json")),
                         runtime_restore=dict(source="nuget", allow_fallback=False, packages={self.rid: pin}))
             self.lock.write_text(json.dumps(lock), encoding="utf-8")
         return package, leaf, catalog
@@ -456,7 +460,9 @@ verifyRid(process.argv[3], process.argv[4], '.', Date.now() + Number(process.arg
                     self.cache / "nuget" / self.cli_id.lower() / CLI / "runtime/runtime.json"])
 
     def test_no_loom_downgrade_even_when_policy_in_lock_drifts(self):
-        for key, value in (("beta_new_cli_and_mcp", "dotnet"),
+        for key, value in (("new_cli_and_mcp", "dotnet"),
+                           ("failure_is_absence", True),
+                           ("beta_new_cli_and_mcp", "dotnet"),
                            ("rust_absence_fallback", "dotnet"),
                            ("new_beta_so_workflow", {"runtime_binding": "dotnet-so"}),
                            ("allow_fallback", True)):
@@ -468,6 +474,22 @@ verifyRid(process.argv[3], process.argv[4], '.', Date.now() + Number(process.arg
                 self.lock.write_text(json.dumps(lock))
                 self.invoke(failure="must require Rust")
                 self.assertEqual(self.calls, [])
+
+    def test_rejects_loom_beta_even_for_beta_subtitle_install(self):
+        self.package(self.loom_id, "0.5.29-beta")
+        for channel in ("stable", "beta"):
+            lock = json.loads(self.lock.read_text())
+            lock["channel"] = channel
+            self.lock.write_text(json.dumps(lock))
+            self.invoke(failure="stable Rust Loom lock")
+            self.assertEqual(self.calls, [])
+
+    def test_pinned_lua_abi_is_mandatory(self):
+        lock = json.loads(self.lock.read_text())
+        lock["runtime_implementation_selection"]["new_beta_so_workflow"]["expression_language_version"] = "5.3"
+        self.lock.write_text(json.dumps(lock))
+        self.invoke(failure="must require Rust")
+        self.assertEqual(self.calls, [])
 
     def test_missing_rust_never_requests_managed_loom(self):
         for url in self.loom:

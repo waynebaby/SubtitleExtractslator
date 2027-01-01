@@ -1,6 +1,6 @@
 # SubtitleExtractslator Skill Build and Installation
 
-The subtitle CLI package must include `tools/<rid>/runtime.json` identifying the Rust executable and its SHA-512. The bootstrap checks the package against the NuGet catalog and rejects legacy NativeAOT archives and caches. Until a matching Rust package is published and selected in skill metadata, stop startup. Standalone development tests can use `cargo run --locked -- --guide` from the repository root.
+The bootstrap checks the NuGet catalog SHA-512 and verifies the Rust executable against `tools/<rid>/runtime.json`. A missing or incompatible subtitle package stops startup. For standalone development, run `cargo run --locked -- --guide` from the repository root.
 
 This document follows the repository skill layout and runtime packaging contract.
 
@@ -38,14 +38,14 @@ Required file:
 
 - `.github/skills/subtitle-extractslator/SKILL.md`
 
-Keep the installed skill tree intact. New beta sessions need these assets under the skill root.
+Keep the installed skill tree intact. New sessions need these assets under the skill root.
 
 - [Bootstrap and supporting modules](../.github/skills/subtitle-extractslator/assets/bootstrap/)
 - [Runtime references](../.github/skills/subtitle-extractslator/references/)
 - [Lua template](../.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.lua.json) and [contract](../.github/skills/subtitle-extractslator/assets/so-workflow/contract.lua.json)
-- [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) for the public NuGet package `Techne.Loom.Runtime.Rust.<rid>` `0.5.17-beta`
+- [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) for the public NuGet package `Techne.Loom.Runtime.Rust.<rid>` `0.5.28`
 
-The [Loom beta index](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md) and [Rust setup and handoff](../.github/skills/subtitle-extractslator/references/rust-beta.md) describe the host. Preserve the [historical .NET lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.released.json) and legacy template. Continue existing sessions with their original apphost and files.
+The [Loom stable index](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md) and [Rust setup and handoff](../.github/skills/subtitle-extractslator/references/rust-stable.md) describe the host. Preserve the [historical .NET lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.released.json) and legacy template. Continue existing sessions with their original apphost and files.
 
 No README is placed inside the skill folder.
 

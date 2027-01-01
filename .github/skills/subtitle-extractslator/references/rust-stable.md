@@ -2,22 +2,26 @@
 
 For new installations, check the [Rust subtitle package requirements](binary-missing.md) before startup.
 
-## Restore a new beta session
+## Restore a new session
 
-This procedure applies to upgrades as well as first installs. Update the whole skill from `development` before restoring packages. A prior .NET installation or cached apphost does not affect new sessions. Select a new workflow file, then verify `runtimeBinding` is `rust-so` and `runtimeVersion` matches the current lock. Use the original binding only when resuming the original file.
+This procedure applies to upgrades as well as first installs. Update the whole skill from the chosen subtitle branch before restoring packages. A prior .NET installation or cached apphost does not affect new sessions. Select a new workflow file, then verify `runtimeBinding` is `rust-so` and `runtimeVersion` matches the current lock. Use the original binding only when resuming the original file.
 
-1. Install the skill from the `development` branch. From its root run `node assets/bootstrap/restore_runtime.cjs` with Node.js 20+ and HTTPS access to NuGet. Use a writable cache outside the skill. To choose a different location pass `--cache-root /absolute/cache`.
+1. Install the complete skill from `main` or `development` for the desired subtitle channel. From its root run `node assets/bootstrap/restore_runtime.cjs` with Node.js 20+ and HTTPS access to NuGet. Use a writable cache outside the skill. To choose a different location pass `--cache-root /absolute/cache`.
 2. Read the JSON fields `loom`, `cli`, `loom_version`, `cli_version` and `rid`. Use the returned absolute paths for the commands below. On Windows they end in `.exe`. Never pick a different executable from `PATH`.
-3. Check that `loom_version` is `0.5.17-beta` and the [main lock](../assets/so-workflow/so-package-lock.json) lists `Techne.Loom.Runtime.Rust.<rid>` for the detected host. The [Loom beta index](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md) covers `win-x64`, `win-arm64`, `osx-x64`, `osx-arm64`, `linux-x64`, `linux-arm64`, `linux-musl-x64` and `linux-musl-arm64`. Use the musl packages on musl Linux.
+3. Check that `loom_version` is `0.5.28` and the [main lock](../assets/so-workflow/so-package-lock.json) lists `Techne.Loom.Runtime.Rust.<rid>` for the detected host. The [Loom stable index](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md) covers `win-x64`, `win-arm64`, `osx-x64`, `osx-arm64`, `linux-x64`, `linux-arm64`, `linux-musl-x64` and `linux-musl-arm64`. Use the musl packages on musl Linux.
 4. The subtitle package `SubtitleExtractslator.Cli.<rid>` uses the installed [skill metadata](../SKILL.md) version and channel. Only request `--update` for an intentional subtitle CLI update. Specifying another CLI channel never selects another Loom host.
-5. Verify both guides. Read the version-matched documentation and Lua builder returned by Loom before using workflow commands. The [upstream guide](https://github.com/waynebaby/Techne-Loom/blob/development/docs/en/guides/rust-native-runtime-guide.md) explains `skill start`. See [acquisition checks](binary-missing.md) if a package or guide is missing.
+5. Verify both guides. Read the version-matched documentation and Lua builder returned by Loom before using workflow commands. The [upstream guide](https://github.com/waynebaby/Techne-Loom/blob/main/docs/en/guides/rust-native-runtime-guide.md) explains `skill start`. See [acquisition checks](binary-missing.md) if a package or guide is missing.
 
 ```bash
-loom --guide
+loom --no-compat-hint --guide
+loom --no-compat-hint --version
+loom --no-compat-hint --capabilities
 SubtitleExtractslator.Cli --guide
 ```
 
 Use `loom skill mcp stdio` for Loom tools. For [subtitle MCP](mcp.md) use the separate `cli` executable with `--mode mcp`. Confirm initialization and tool discovery before dispatch. A failure in the subtitle server does not authorize changing the Loom host.
+
+For scripts, place `--no-compat-hint` before the Loom subcommand. The normal compatibility message on stdout precedes the JSON or property frames. MCP stdio is already protocol-only. When resuming an older session, keep its exact host and set `LOOM_NO_COMPAT_HINT=1` on that child process.
 
 ## Execution and handoff
 
@@ -58,6 +62,14 @@ loom skill resume --workflow-file /absolute/out/subtitle-extractslator--new.json
 
 4. Keep the same workflow file, run ID, `rust-so` binding, apphost and runtime version. Give each different submission a new operation ID. Reuse an ID only to replay the identical submission. After a rejection, check `loom skill status` and correct the current input before resuming. Never replace the waiting file with a new start.
 5. Confirm terminal success and verify both files. Check cue numbers, timestamps, dialogue turns and line breaks. When looking for Chinese tracks, also check `chi` and `zho` if `zh` alone misses the embedded track.
+
+### Evidence required before delivery
+
+- For `transition.ensure_cli_runtime`, return a nonblank `result.evidence` path to the recorded package versions, RID and verified programs.
+- For `transition.merge_translation`, return the absolute final SRT path in `result` and the validation record in `single_result.evidence`. Compare each source index, timestamp and position with the translated cue. Reject missing text or extra cues.
+- For `transition.write_downloaded_output`, return the validation record in `result.evidence` and the verified destination in `final_subtitle_path`. Check the language, timing policy and completeness before accepting the file.
+- Return the readable summary path in `result` for either summary step. Embedded track reuse needs a summary even when it produces no new file.
+- When the active group has a non-null `correlationKey`, copy it unchanged to top-level `correlation_key` alongside `transition_id`, `wait_id` and `payload`. A rejected handoff stays on the current wait. Inspect the failure and correct the evidence before resuming.
 
 ## Existing sessions
 

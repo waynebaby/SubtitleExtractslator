@@ -4,7 +4,7 @@
 
 SubtitleExtractslator is a subtitle translation skill project.
 
-In the beta skill, Loom Rust runs the workflow. The separate SubtitleExtractslator Rust executable handles subtitle operations through its CLI or MCP server.
+Both subtitle channels use stable Rust Loom for new workflows. The separate SubtitleExtractslator Rust executable handles subtitle operations through its CLI or MCP server.
 
 Runtime forms in this repository:
 
@@ -25,18 +25,18 @@ cargo run --locked -- probe --input samples/demo.en.srt --lang zh
 
 The Rust CLI and MCP server share the `subtitle-extractslator` binary. The NuGet package installs it as `SubtitleExtractslator.Cli` (`.exe` on Windows). The .NET sources remain available for [behavior comparisons](docs/rust-migration.md).
 
-**Package transition**
+**Package compatibility**
 
-Stable `0.2.6` and beta `0.2.9-beta` contain the historical NativeAOT CLI. The new bootstrap rejects those packages, including cached copies. Use Cargo for standalone tests until the chosen channel publishes a Rust package and the skill metadata selects it. The following restore and SO startup instructions require that release.
+Use a Rust release listed in the [stable](packages.released.md) or [beta](packages.beta.md) index. Historical NativeAOT archives including `0.2.6` and `0.2.9-beta` cannot be reused. If a channel has no verified Rust release yet, use Cargo for standalone tests.
 
 [Local candidate verification](docs/skill-installation-and-build.md#local-rust-candidate) checks the unpacked Rust executable, CLI, MCP and skill restore in a temporary directory. It requires no NuGet publication. Only a verified package with a Rust manifest is eligible for skill use.
 
-## Install the skill after a Rust package is published
+## Install the skill
 
-Install the beta skill from `development`. Stable installation instructions are in the [stable package index](packages.released.md). The skill contains no binaries and does not require a release ZIP.
+The skill contains no binaries. Install the stable skill from `main`. For the beta subtitle CLI, replace `main` with `development`. Both select the same stable Loom host.
 
 ```bash
-git clone --branch development https://github.com/waynebaby/SubtitleExtractslator.git
+git clone --branch main https://github.com/waynebaby/SubtitleExtractslator.git
 npx skills add ./SubtitleExtractslator/.github/skills/subtitle-extractslator
 ```
 
@@ -46,13 +46,15 @@ From the installed skill directory, restore the native programs with Node.js 20+
 node assets/bootstrap/restore_runtime.cjs
 ```
 
-The JSON result contains the absolute `loom` and `cli` paths, `loom_version`, `cli_version` and `rid`. The subtitle CLI uses `SubtitleExtractslator.Cli.<rid>` at the version in [SKILL.md](.github/skills/subtitle-extractslator/SKILL.md). Use `--update` only to request a newer subtitle CLI. NuGet packages are verified with catalog SHA-512 values. The CLI needs no .NET runtime. Media operations require FFmpeg.
+The bootstrap JSON contains the absolute `loom` and `cli` paths, `loom_version`, `cli_version` and `rid`. The subtitle CLI uses `SubtitleExtractslator.Cli.<rid>` at the version in [SKILL.md](.github/skills/subtitle-extractslator/SKILL.md). Use `--update` only to request a newer subtitle CLI. NuGet packages are verified with catalog SHA-512 values. The CLI needs no .NET runtime. Media operations require FFmpeg.
 
 ## SkillOrchestrator (SO) Deterministic Orchestration
 
-**Upgrading from a .NET Loom skill installation is supported.** Update the whole skill directory from `development`, restore its packages and use `loom skill start` with a fresh workflow file. The first new session and SO MCP use Rust Loom even if .NET Loom remains cached. Only `resume` on an existing workflow retains that run's original host. The bootstrap's `--update` flag checks for a newer subtitle CLI independently.
+Use `loom --no-compat-hint --guide` for machine-readable output. Read the returned English `guide_path` and use the same host for every step.
 
-New beta sessions use `Techne.Loom.Runtime.Rust.<rid>` `0.5.17-beta` from the [Loom beta index](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md). The [SO lock](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) supports x64 and arm64 on Windows, macOS and Linux (glibc or musl). It is independent of the subtitle CLI version.
+**Upgrading from a .NET Loom skill installation is supported.** Update the whole skill directory from the selected subtitle channel, restore its packages and use `loom skill start` with a fresh workflow file. The first new session and SO MCP use Rust Loom even if .NET Loom remains cached. Only `resume` on an existing workflow retains that run's original host. The bootstrap's `--update` flag checks for a newer subtitle CLI independently.
+
+New sessions use `Techne.Loom.Runtime.Rust.<rid>` `0.5.28` from the [Loom stable index](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md). The [SO lock](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) supports x64 and arm64 on Windows, macOS and Linux (glibc or musl). It is independent of the subtitle CLI version.
 
 Keep an existing session's original host, version, binding and external workflow file. The [historical .NET lock](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.released.json) records Loom 0.5.13. If verification fails, stop and follow [recovery steps](.github/skills/subtitle-extractslator/references/binary-missing.md).
 
@@ -64,7 +66,7 @@ Keep an existing session's original host, version, binding and external workflow
 - **Audit Artifacts**: Mermaid visualizations, HTML diagrams, and event logs for transparency
 - **Transparent Weave-Outs**: Explicit external action points (AskUser, McpCall, SubagentCall, WaitResume)
 - **VOBSub (dvd_subtitle) bitmap extraction**: native subunit decoder ported from ffmpeg `dvdsubdec` semantics (command chain, 2-bit/8-bit RLE, interlaced even/odd field reconstruction, palette inference); replaces the legacy route that sent VOBSub through the SUP muxer, which ffmpeg rejects for `dvd_subtitle` streams
-- **Packet-accurate timeline**: cue start/end taken directly from ffprobe packet `pts_time`/`duration_time`; output cue count equals packet count; identical frames are deduped for OCR cost only
+- **DVD and PGS timing** preserves one cue per complete DVD subpicture, including verified multi-packet frames. Raw SUP inputs retain their original display timestamps. Only OCR requests are deduplicated.
 - **Validated batch OCR**: multi-image chat-completions requests with strict "output blocks == input images" validation and `LLM_RETRY_COUNT` retries; persistent mismatch hard-fails with evidence artifacts instead of writing a misaligned or partial SRT
 - CLI translation checks reachability of the models endpoint. Bitmap OCR also checks HTTP status, model ID and any reported loading state and vision support.
 - **Bitmap OCR env generalization**: `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_*` takes precedence with legacy `SUBTITLEEXTRACTSLATOR_PGS_OCR_*` fallback; new `BITMAP_OCR_BATCH_SIZE` controls images per request
@@ -80,7 +82,7 @@ SubtitleExtractslator.Cli --guide
 loom skill start --skill-root /absolute/skill/subtitle-extractslator --workflow-file /absolute/out/subtitle-extractslator--new.json --context-file /absolute/out/context.json --operation-id start-001
 ```
 
-For each external wait, follow the [handoff guide](.github/skills/subtitle-extractslator/references/rust-beta.md#execution-and-handoff). Save real evidence and the active wait identifiers in the result file. Resume the same instance with a new operation ID for each different submission.
+For each external wait, follow the [handoff guide](.github/skills/subtitle-extractslator/references/rust-stable.md#execution-and-handoff). Save real evidence and the active wait identifiers in the result file. Resume the same instance with a new operation ID for each different submission.
 
 ```bash
 loom skill status --workflow-file /absolute/out/subtitle-extractslator--new.json
@@ -92,7 +94,7 @@ For MCP, use `loom skill mcp stdio` for workflow tools and `SubtitleExtractslato
 ### Documentation
 
 - [SO Enhancement Guide](docs/so-enhancement-guide.md) — Comprehensive SO integration documentation
-- [Loom Rust runtime guide](https://github.com/waynebaby/Techne-Loom/blob/development/docs/en/guides/rust-native-runtime-guide.md)
+- [Loom Rust runtime guide](https://github.com/waynebaby/Techne-Loom/blob/main/docs/en/guides/rust-native-runtime-guide.md)
 - [Skill SKILL.md](.github/skills/subtitle-extractslator/SKILL.md) — Skill contract and guardrails
 
 <!-- release-links:start -->

@@ -4,7 +4,7 @@
 
 SubtitleExtractslator 是一个以 skill 为主体的字幕翻译项目。
 
-Beta 版由 Loom Rust 推进工作流，独立的 SubtitleExtractslator Rust 程序通过 CLI 或 MCP 执行字幕操作。
+两个字幕通道都由正式版 Rust Loom 推进工作流，独立的 SubtitleExtractslator Rust 程序通过 CLI 或 MCP 执行字幕操作。
 
 仓库中的运行形态：
 
@@ -25,16 +25,16 @@ cargo run --locked -- probe --input samples/demo.en.srt --lang zh
 
 字幕 CLI 和 MCP 共用 Rust 程序 `subtitle-extractslator`，在 NuGet 包中仍名为 `SubtitleExtractslator.Cli`（Windows 带 `.exe`）。保留的 .NET 源码用于[行为对照](docs/rust-migration.md)。
 
-**发布过渡期**　稳定版 `0.2.6` 和 beta 版 `0.2.9-beta` 仍包含原 NativeAOT 字幕程序。新版引导程序会拒绝这些包，包括已有缓存。目标通道发布 Rust 字幕包且技能元数据更新前，可用 Cargo 单独验证字幕工具。下文的依赖恢复与 SO 启动步骤需等到该版本发布后执行。
+**软件包兼容性**　请选用[稳定版](packages.released.zh-CN.md)或[测试版](packages.beta.zh-CN.md)索引中的 Rust 字幕包。引导程序拒绝旧版 NativeAOT 包及其缓存，包括 `0.2.6` 和 `0.2.9-beta`。若目标通道尚无通过验证的 Rust 版本，可通过 Cargo 单独测试。
 
 [本地候选包验收](docs/skill-installation-and-build.md#local-rust-candidate)会检查解包后的 Rust 二进制、CLI、MCP 和技能恢复。它使用临时目录，无须发布 NuGet 包。只有实际包含 Rust 清单并且通过校验的版本才能用于技能。
 
-## Rust 字幕包发布后安装技能
+## 安装技能
 
-从 `development` 分支安装 beta 版技能。稳定版安装方式见[稳定版包索引](packages.released.zh-CN.md)。技能目录只含源文件，无需下载 ZIP。
+默认从 `main` 安装稳定版。需要测试版字幕 CLI 时，将分支改为 `development`。两条通道的新会话都使用同一正式版 Rust Loom。技能目录只含源文件。
 
 ```bash
-git clone --branch development https://github.com/waynebaby/SubtitleExtractslator.git
+git clone --branch main https://github.com/waynebaby/SubtitleExtractslator.git
 npx skills add ./SubtitleExtractslator/.github/skills/subtitle-extractslator
 ```
 
@@ -55,11 +55,13 @@ node assets/bootstrap/restore_runtime.cjs
 
 ## 使用 Loom Rust 启动工作流
 
-**已安装 .NET Loom 版技能的用户可以直接升级。** 用 `development` 的完整技能目录更新原安装，按下方步骤恢复依赖，再用新的工作流文件执行 `loom skill start`。从第一个新会话起，工作流和 SO MCP 就使用 Rust Loom，无须卸载旧包或清空缓存。单独运行 `--update` 只会检查字幕 CLI 更新。
+**已安装 .NET Loom 版技能的用户可以直接升级。** 用所选字幕通道的完整技能目录更新原安装，按下方步骤恢复依赖，再用新的工作流文件执行 `loom skill start`。从第一个新会话起，工作流和 SO MCP 就使用 Rust Loom，无须卸载旧包或清空缓存。单独运行 `--update` 只会检查字幕 CLI 更新。
 
 只有在继续某个旧任务、对原工作流文件执行 `resume` 时，才沿用该任务原来的 Loom 主机。字幕 CLI 和 MCP 均使用 Rust。
 
-新建 beta 会话时，[SO 主锁](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) 从 [Loom beta 包索引](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md) 选择 `Techne.Loom.Runtime.Rust.<rid>` `0.5.17-beta`。该版本与字幕 CLI 独立，支持 Windows、macOS、Linux（glibc 和 musl）的 x64 和 arm64，共八个 RID。
+脚本读取 Loom 输出时，在子命令前添加 `--no-compat-hint`，例如 `loom --no-compat-hint --guide`。先阅读它返回的 `guide_path` 指向的英文指南。
+
+新建会话时，[SO 主锁](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) 从 [Loom 正式版包索引](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md) 选择 `Techne.Loom.Runtime.Rust.<rid>` `0.5.28`。该版本与字幕 CLI 独立，支持 Windows、macOS、Linux（glibc 和 musl）的 x64 和 arm64，共八个 RID。
 
 先用返回的绝对路径分别运行 `--guide`，阅读与版本匹配的指南。以 CLI 模式将单个 SRT 翻译成中文为例，在技能目录外的输出目录中创建 `context.json`，内容为 `{"request_kind":"single","mode":"cli","target_language":"zh"}`。将命令中的程序和路径换成实际绝对路径，使用新的工作流文件名与操作 ID。
 
@@ -69,7 +71,7 @@ SubtitleExtractslator.Cli --guide
 loom skill start --skill-root /absolute/skill/subtitle-extractslator --workflow-file /absolute/out/subtitle-extractslator--new.json --context-file /absolute/out/context.json --operation-id start-001
 ```
 
-遇到外部等待时，按[交接步骤](.github/skills/subtitle-extractslator/references/rust-beta.md#execution-and-handoff)提供真实证据和当前等待标识。每份新结果使用独立的操作 ID，始终恢复同一个工作流文件。
+遇到外部等待时，按[交接步骤](.github/skills/subtitle-extractslator/references/rust-stable.md#execution-and-handoff)提供真实证据和当前等待标识。每份新结果使用独立的操作 ID，始终恢复同一个工作流文件。
 
 ```bash
 loom skill status --workflow-file /absolute/out/subtitle-extractslator--new.json
@@ -425,7 +427,7 @@ flowchart TD
 ## What's New（新功能）
 
 - **VOBSub（dvd_subtitle）位图字幕提取**：原生 subunit 解码器（按 ffmpeg `dvdsubdec` 语义移植：命令链、2-bit/8-bit RLE、交错奇偶场重建、调色板推断）；取代旧的把 VOBSub 送进 SUP muxer 的路线（ffmpeg 对 `dvd_subtitle` 流会拒收）
-- **packet 级时间轴**：cue 起止直接取 ffprobe packet 的 `pts_time`/`duration_time`；输出 cue 数等于 packet 数；相同帧仅做去重省 OCR 成本
+- **DVD 和 PGS 时间轴**　每帧完整的 DVD 字幕对应一条记录。跨包字幕按解码后的帧数与时间核对，原始 SUP 保留显示时间戳。仅在 OCR 请求中复用重复画面。
 - **校验式批量 OCR**：多图 chat-completions 请求带严格“输出块数 == 输入图数”校验与 `LLM_RETRY_COUNT` 重试；持续不齐即硬失败并保留证据工件，绝不产出错位或残缺 SRT
 - **端点健康检查**　CLI 翻译只确认模型列表接口可达。位图 OCR 还检查 HTTP 状态、模型名称，以及服务返回的加载状态和视觉能力。
 - **位图 OCR 环境变量泛化**：`SUBTITLEEXTRACTSLATOR_BITMAP_OCR_*` 优先，旧 `SUBTITLEEXTRACTSLATOR_PGS_OCR_*` 回退；新增 `BITMAP_OCR_BATCH_SIZE` 控制单请求图片数

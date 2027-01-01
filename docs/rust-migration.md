@@ -44,4 +44,4 @@ Restore from a verified Linux x64 cache populated with the original 0.2.9-beta p
 
 The former build-version check queried the reference project's assembly properties. The Rust check now runs the compiled CLI under the same stable, beta, rollover and conflicting metadata scenarios. Only the selected release version overrides Cargo's source version. The package check independently tests the unpacked binary on each RID.
 
-Two descriptions in the protected Lua workflow still say NativeAOT. Their bootstrap command and the verified absolute path remain valid. The old wording identifies the previous implementation and must never select a subtitle binary. Update the descriptions through the governed authoring process when workflow changes resume. Leave historical sessions bound to their original SO hosts.
+The original workflow described NativeAOT. The stable Rust upgrade revises the governed Lua workflow through the exact apphost. Historical sessions retain their original bindings.

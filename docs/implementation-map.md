@@ -49,7 +49,7 @@ When adding a command or tool, update its help text or schema, capability list, 
 ## 10. SO workflow artifacts
 
 - Per-run plan outside the skill folder: Supporting context for governed workflow updates and workflow authoring review.
-- [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json), `subtitle-extractslator--so-template.lua.json` and `contract.lua.json` select `Techne.Loom.Runtime.Rust.<rid>` `0.5.17-beta` for a fresh `loom skill start`. See [Rust setup and handoff](../.github/skills/subtitle-extractslator/references/rust-beta.md).
+- [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json), `subtitle-extractslator--so-template.lua.json` and `contract.lua.json` select `Techne.Loom.Runtime.Rust.<rid>` `0.5.28` for a fresh `loom skill start`. See [Rust setup and handoff](../.github/skills/subtitle-extractslator/references/rust-stable.md).
 - [Bootstrap](../.github/skills/subtitle-extractslator/assets/bootstrap/restore_runtime.cjs) restores the locked Loom and independently versioned Rust subtitle CLI from NuGet.
 - `so-package-lock.released.json` and `subtitle-extractslator--so-template.json` preserve historical .NET details. Resume existing instances using their original runtime and external files.
 - External audit output root

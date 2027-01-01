@@ -1,6 +1,6 @@
 # Skill Runtime Maintainer Notes
 
-The subtitle CLI package must include `tools/<rid>/runtime.json` identifying the Rust executable and its SHA-512. The bootstrap checks the package against the NuGet catalog and rejects legacy NativeAOT archives and caches. Until a matching Rust package is published and selected in skill metadata, stop startup. Standalone development tests can use `cargo run --locked -- --guide` from the repository root.
+The bootstrap checks the NuGet catalog SHA-512 and verifies the Rust executable against `tools/<rid>/runtime.json`. A missing or incompatible subtitle package stops startup. For standalone development, run `cargo run --locked -- --guide` from the repository root.
 
 ## Scope
 
@@ -37,9 +37,9 @@ Cross-platform command path rule:
 
 ## Detailed Governed Runtime Entry
 
-1. The [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.17-beta` for new beta workflows. Check `loom_version` and `rid` against the lock. Check `cli_version` against the skill metadata separately.
+1. The [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.28` for new workflows. Check `loom_version` and `rid` against the lock. Check `cli_version` against the skill metadata separately.
 2. Run `loom --guide` and `SubtitleExtractslator.Cli --guide` using the two absolute paths. Use the matching guide and [Lua template](../.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.lua.json).
-3. For new sessions follow [Rust setup and handoff](../.github/skills/subtitle-extractslator/references/rust-beta.md). Use `loom skill start` with the absolute skill root, new external workflow path, context file and operation ID. Keep plans and audit outputs external. A maintainer plan is outside the `compile` input contract.
+3. For new sessions follow [Rust setup and handoff](../.github/skills/subtitle-extractslator/references/rust-stable.md). Use `loom skill start` with the absolute skill root, new external workflow path, context file and operation ID. Keep plans and audit outputs external. A maintainer plan is outside the `compile` input contract.
 4. For resumes preserve the same workflow file, apphost, binding and version. The [historical lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.released.json) records released .NET 0.5.13. Never switch runtime implementations to bypass a failure.
 
 ## Bitmap Subtitle Branch Internals (CLI)
@@ -59,10 +59,10 @@ The old "VOBSub -> sup muxer" route is gone: ffmpeg's `sup` muxer only accepts `
 
 1. ffprobe packet timeline: `-select_streams s:<n> -show_entries packet=pts_time,duration_time,size`
 2. Raw subunit dump: `ffmpeg -map 0:s:<n> -c copy -f data subunits.bin` (packets concatenated; total size verified against ffprobe)
-3. Native subunit decode (`src/media/vobsub.rs`, a faithful port of ffmpeg `libavcodec/dvdsubdec.c` semantics: BE16 size prefix, command chain, 2-bit/8-bit RLE, guess_palette) -> one PNG per packet. The bitmap is field-based: offset1 carries even rows, offset2 odd rows, recombined row-interleaved.
-4. Identical frames are SHA-256-deduped for OCR only; cue count stays packet-accurate
+3. Native subunit decode (`src/media/vobsub.rs`, a faithful port of ffmpeg `libavcodec/dvdsubdec.c` semantics: BE16 size prefix, command chain, 2-bit/8-bit RLE, guess_palette) -> one PNG per complete subpicture. The bitmap is field-based: offset1 carries even rows, offset2 odd rows, recombined row-interleaved.
+4. Identical frames are SHA-256-deduped for OCR only; cue count matches complete subpictures
 5. OCR (endpoint health check first, CLI mode only): batched multi-image chat-completions requests with strict "output blocks == input images" validation and `LLM_RETRY_COUNT` retries; MCP mode uses per-image sampling with retry
-6. SRT emit: start = packet `pts_time`, end = `pts_time + duration_time` (or next packet start); monotonic, never merged/split/re-timed
+6. Emit cues in presentation order. For ordinary units use packet timestamps and duration. If a DVD subpicture spans packets, reconstruct it in demux order and require exact byte boundaries, decoded frame counts and matching presentation timestamps. See [media regressions](rust-media.md).
 
 Any decode failure, empty OCR text, or persistent count mismatch is a hard failure with evidence artifacts (`timeline.json`, `manifest.json`, PNG frames) under the vobsub artifact directory; no misaligned or partial SRT is ever written.
 

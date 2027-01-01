@@ -38,7 +38,7 @@ Use the canonical terms below across `README*.md`, `docs/*.md`, and `.github/ski
 | run-to-completion | Continue processing until queue is empty or only hard blockers remain. | per-batch permission loop |
 | hard blocker | Real unresolved item-level blocker recorded in `failed.txt`. | transient error treated as blocker |
 | planning source | Per-run maintainer-facing orchestration intent outside the skill folder, reviewed alongside the workflow template but not a public `compile` CLI input. | compile input, canonical runtime contract |
-| [Rust beta workflow](../.github/skills/subtitle-extractslator/references/rust-beta.md) | New sessions use `subtitle-extractslator--so-template.lua.json`, `contract.lua.json` and `so-package-lock.json` for `Techne.Loom.Runtime.Rust.<rid>` `0.5.17-beta` across eight RIDs. | switching hosts during a run |
+| [stable Rust workflow](../.github/skills/subtitle-extractslator/references/rust-stable.md) | New sessions use `subtitle-extractslator--so-template.lua.json`, `contract.lua.json` and `so-package-lock.json` for `Techne.Loom.Runtime.Rust.<rid>` `0.5.28` across eight RIDs. | switching hosts during a run |
 | historical .NET workflow | `subtitle-extractslator--so-template.json` and `so-package-lock.released.json` preserve prior workflow information. Keep each active instance on its original exact host. | automatic downgrade |
 
 ## Suggested reading order

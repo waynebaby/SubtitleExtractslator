@@ -2,7 +2,7 @@
 
 ## 1. Scope
 
-Two independently versioned programs serve the beta skill. Rust Loom manages the SO workflow. The Rust subtitle executable handles CLI and MCP operations. The .NET sources and tests in the solution remain a comparison baseline.
+Two independently versioned programs serve both skill channels. Rust Loom manages the SO workflow. The Rust subtitle executable handles CLI and MCP operations. The .NET sources and tests in the solution remain a comparison baseline.
 
 The skill contains no binaries. The [bootstrap](../.github/skills/subtitle-extractslator/assets/bootstrap/restore_runtime.cjs) verifies NuGet archives before installing either program outside the skill. It rejects legacy subtitle packages without a Rust manifest. A valid Loom package alone cannot start the complete skill.
 
@@ -227,6 +227,6 @@ Design points:
 ## 11. SO Template Ownership
 
 1. The per-run plan is supporting maintainer context outside the skill folder, not a compile input.
-2. The [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.17-beta`. New beta sessions use `subtitle-extractslator--so-template.lua.json` and `contract.lua.json`. See [Rust setup and handoff](../.github/skills/subtitle-extractslator/references/rust-beta.md).
+2. The [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.28`. New sessions use `subtitle-extractslator--so-template.lua.json` and `contract.lua.json`. See [Rust setup and handoff](../.github/skills/subtitle-extractslator/references/rust-stable.md).
 3. Existing sessions retain their original binding, version and apphost. The preserved .NET template and `so-package-lock.released.json` contain historical information.
 4. Keep plans, workflow instances, results and compile/run/resume audits outside the skill folder.
