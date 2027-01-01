@@ -7,7 +7,7 @@
 ## 版本规则
 
 <!-- package-version-block:start -->
-- 历史版本 `0.2.6` 使用 NativeAOT，无法用于 Rust 字幕技能。
+- 当前最新已发布的 stable Rust runtime 版本是 `0.2.14`。
 - Stable 使用全部 stable/Beta RID 包中的最高数值版本递增 patch；`main` 输出纯数字版本，不加预发布后缀。
 <!-- package-version-block:end -->
 
