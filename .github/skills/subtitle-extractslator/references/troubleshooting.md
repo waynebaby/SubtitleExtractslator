@@ -1,13 +1,21 @@
 # Troubleshooting
 
+## Rust subtitle startup
+
+- `Unexpected Rust subtitle payload` means the archive has an extra entry under `tools/`. The historical Linux x64 package includes a `.dbg` file and fails this check before manifest validation.
+- `Expected a verified Rust subtitle CLI package` means the Rust manifest is missing or its identity or executable digest does not match.
+
+In either case, stop and check [the package identity](binary-missing.md). Do not edit the archive, remove files from it or launch a cached executable directly. If only a historical package is published, wait for a verified Rust release in the selected channel.
+
+## stable Rust checks
+
+Follow the [stable Rust setup](rust-stable.md). For a waiting workflow, check `loom skill status` on the original file. Keep the apphost, version and binding unchanged. The [subtitle MCP preflight](mcp.md) is independent of Loom.
+
 ## Skill does not run commands
 
-Check:
-
-1. Python 3 is available and the network can reach `api.nuget.org`.
-2. `SKILL.md` has the intended `metadata.channel` value.
-3. The host maps to a supported RID and the corresponding `SubtitleExtractslator.Cli.<rid>` package exists in that channel.
-4. Run `assets/bootstrap/restore_runtime.py --channel <metadata.channel>` and use its absolute executable path; do not look for DLLs in the skill folder.
+1. Check Node.js 20+, NuGet HTTPS access and a writable external cache. From the skill root run `node assets/bootstrap/restore_runtime.cjs`.
+2. Check `loom_version` against the lock and `cli_version` against the skill metadata. Verify the returned `rid`. See [binary recovery](binary-missing.md) for exact package and catalog integrity checks.
+3. Run the absolute `loom` and `cli` executables from the returned JSON, each with `--guide`. Do not search for executables in the installed skill.
 
 ## No subtitle tracks found
 
@@ -59,7 +67,7 @@ Checks:
 
 Actions:
 
-1. Validate current node, result ID, and context/output-policy snapshot together before `so.exe resume`.
+1. Validate current node, result ID, and context/output-policy snapshot together before `loom skill resume`.
 2. Do not reuse stale auth seam artifacts from an earlier waiting state.
 3. If one of the three surfaces drifted, regenerate the resume result for the current waiting seam instead of patching only one file.
 
@@ -84,12 +92,14 @@ Expected invariant:
 1. Cue count remains stable.
 2. Cue index remains stable.
 3. Start and end timestamps remain stable.
-4. Per-cue line count remains stable.
+4. Every nonblank source cue has visible translated text. A timed cue with empty dialogue may remain empty. A file with no parsed cues fails translation.
+
+The model supplies one numbered entry per target cue. The CLI may wrap a translated entry onto multiple physical lines at 32 display cells. A line break alone does not indicate a missing cue.
 
 If invariant fails:
 
 1. Stop output.
-2. Inspect provider output for line count mismatch.
+2. Inspect the numbered entries for missing cues, empty translations and incorrect ordering.
 3. Retry with conservative provider settings.
 
 ## MCP mode appears idle

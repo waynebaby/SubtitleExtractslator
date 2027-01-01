@@ -1,0 +1,22 @@
+{
+  "package_id": "Techne.Loom.Runtime.<rid>",
+  "channel": "released",
+  "resolved_version": "0.5.13",
+  "runtime_restore": {
+    "source": "nuget",
+    "fresh_download": true,
+    "allow_local_cache_when_exact_version_matches": true,
+    "fallback_source": "github-release-asset"
+  },
+  "enhancement": {
+    "resolved_at_utc": "2026-10-08T00:00:00Z",
+    "selected_language": "zh-cn"
+  },
+  "notes": [
+    "Resolve the exact host-RID Loom runtime package from NuGet first; use the released package index for acquisition and verification.",
+    "Reuse the local cache only when it holds the exact same version and host-RID package.",
+    "Ask for explicit human approval before using the GitHub release fallback.",
+    "Keep runtime workflow copies and audit outputs outside the skill folder.",
+    "Run the extracted apphost directly: loom.exe on Windows, loom on Unix. Use the skill subcommand for SO operations."
+  ]
+}

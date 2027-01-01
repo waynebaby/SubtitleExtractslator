@@ -2,11 +2,20 @@
 
 This folder contains maintainer-facing project design and implementation documentation.
 
+## Rust subtitle CLI and MCP
+
+- [Run or test from source](development-and-operations.md#1-local-development-workflow)
+- [Verify a local Rust candidate without publishing](skill-installation-and-build.md#local-rust-candidate)
+- [Migration baseline and CLI contracts](rust-migration.md)
+- [Media, decoding and OCR](rust-media.md)
+- [Translation, sampling and Azure credentials](rust-translation.md)
+- [OpenSubtitles authentication and HTTP](rust-opensub.md)
+
 ## Documentation boundaries
 
 - `docs/`: design decisions, architecture, implementation mapping, maintenance guidance.
 - `.github/skills/subtitle-extractslator/references/`: runtime-facing skill contract and execution references used by agent workflows.
-- `.github/skills/subtitle-extractslator/assets/so-workflow/`: checked-in planning source, canonical workflow template, and runtime lock; compile/run audit artifacts stay external.
+- `.github/skills/subtitle-extractslator/assets/so-workflow/` holds the templates, contracts and locks. Per-run plans, instances and audits remain external.
 - `README.md` and `README.zh-CN.md`: repository overview and quick-start usage.
 
 This separation keeps runtime contract docs stable while allowing implementation notes to evolve.
@@ -28,14 +37,16 @@ Use the canonical terms below across `README*.md`, `docs/*.md`, and `.github/ski
 | queue state files | `queue.txt`, `completed.txt`, `failed.txt`, `in-progress.txt`, `run-notes.md`. | custom filename set |
 | run-to-completion | Continue processing until queue is empty or only hard blockers remain. | per-batch permission loop |
 | hard blocker | Real unresolved item-level blocker recorded in `failed.txt`. | transient error treated as blocker |
-| planning source | `assets/so-workflow/skill-plan.md`; maintainer-facing orchestration intent, reviewed alongside the workflow template but not a public `compile` CLI input. | compile input, canonical runtime contract |
-| workflow template | `assets/so-workflow/subtitle-extractslator--so-template.json`; canonical deterministic execution basis after SO enhancement. | plan markdown, draft note |
+| planning source | Per-run maintainer-facing orchestration intent outside the skill folder, reviewed alongside the workflow template but not a public `compile` CLI input. | compile input, canonical runtime contract |
+| [stable Rust workflow](../.github/skills/subtitle-extractslator/references/rust-stable.md) | New sessions use `subtitle-extractslator--so-template.lua.json`, `contract.lua.json` and `so-package-lock.json` for `Techne.Loom.Runtime.Rust.<rid>` `0.5.28` across eight RIDs. | switching hosts during a run |
+| historical .NET workflow | `subtitle-extractslator--so-template.json` and `so-package-lock.released.json` preserve prior workflow information. Keep each active instance on its original exact host. | automatic downgrade |
 
 ## Suggested reading order
 
 1. [System Architecture](./system-architecture.md)
 2. [Implementation Map](./implementation-map.md)
 3. [Development and Operations](./development-and-operations.md)
+4. [Loom Rust workflow and evidence](./so-enhancement-guide.md)
 
 ## Existing deep-dive documents in this folder
 
@@ -45,7 +56,7 @@ Use the canonical terms below across `README*.md`, `docs/*.md`, and `.github/ski
 
 ## Source code landmarks
 
-- `SubtitleExtractslator.Cli/`: runtime host and core workflow implementation.
-- `SubtitleExtractslator.Tests/`: test suite.
+- `src/` contains the Rust CLI and MCP runtime. Refer to the [migration inventory](rust-migration.md) for comparison with the retained .NET sources.
+- `tests/` contains contract tests. Unit tests are colocated with their Rust modules.
 - `scripts/`: helper scripts, including external CLI runtime staging outside the skill folder.
 - `.github/workflows/`: CI and release automation.

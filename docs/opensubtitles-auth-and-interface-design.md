@@ -1,10 +1,8 @@
 # OpenSubtitles Auth And Interface Design
 
-Last updated: 2026-03-28
-
 ## Scope
 
-This document records implementation-level design decisions for OpenSubtitles auth flow, CLI/MCP interfaces, and error contracts. It is intended for maintainers, not for skill prompt runtime.
+The Rust [OpenSubtitles module](../src/opensub.rs) serves both the CLI and subtitle MCP. See [the contract tests and migration notes](rust-opensub.md) for HTTP behavior, retries and platform differences.
 
 ## Design Goals
 
@@ -31,7 +29,7 @@ Behavior:
 2. `aquire`
 - no arguments
 - reads and validates auth state for current operation
-- no disk write
+- may migrate the legacy working-directory cache
 3. `status`
 - no arguments
 - reports whether auth cache is present and complete
@@ -41,9 +39,9 @@ Behavior:
 - deletes auth cache
 
 Mutation rule:
-1. only `login` writes
+1. only `login` updates credentials
 2. only `clear` deletes
-3. `aquire/status` and OpenSubtitles search/download are read-only
+3. `status` is read-only. Credential acquisition can copy an existing legacy cache to the platform-specific location.
 
 ### Auth command mutation decision tree
 
@@ -64,7 +62,9 @@ flowchart TD
 ## Credential Storage
 
 Auth cache file:
-1. `%LOCALAPPDATA%/SubtitleExtractslator/opensubtitles.auth.json`
+1. Windows uses `%LOCALAPPDATA%/SubtitleExtractslator/opensubtitles.auth.json`.
+2. Linux uses `$XDG_DATA_HOME` or `~/.local/share`, and macOS uses `~/Library/Application Support`, followed by the same relative path.
+3. When the platform base directory is absent, the reference resolves a working-directory cache. Keep credential files private and outside version control.
 
 Stored fields:
 1. api key
@@ -126,7 +126,7 @@ MCP error payload:
 5. `error.timeUtc`
 
 CLI behavior:
-1. auth failures raise `OpenSubtitlesAuthException`
+1. auth failures return `opensub::AuthError`
 2. message includes explicit relogin guidance text
 
 ## Auth Failure Mapping
@@ -140,11 +140,8 @@ The following must map to relogin-required behavior:
 
 ## Implementation Index
 
-Core files:
-1. `SubtitleExtractslator.Cli/OpenSubtitlesAuthStore.cs`
-2. `SubtitleExtractslator.Cli/CliCommandRunner.cs`
-3. `SubtitleExtractslator.Cli/McpTools.cs`
-4. `SubtitleExtractslator.Cli/OpenSubtitlesAccessor.cs`
-5. `SubtitleExtractslator.Cli/AppModels.cs`
+`src/opensub.rs` coordinates CLI and MCP requests. `src/opensub/auth.rs` stores credentials and migrates the legacy cache. `src/opensub/query.rs` normalizes queries and parses metadata. `src/opensub/service.rs` handles login, retries, downloads and diagnostic redaction.
+
+The Rust implementation omits API credentials for files hosted outside the active API origin. See the [OpenSubtitles contracts](rust-opensub.md) for the reference comparison.
 
 Skill-facing docs intentionally omit internal rationale and focus on runtime contract.

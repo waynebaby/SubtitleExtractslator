@@ -1,0 +1,3809 @@
+{
+  "activeWaitGroups": [],
+  "caseId": "subtitle-extractslator",
+  "context": {
+    "target_skill_path": "."
+  },
+  "contractBinding": {
+    "assetRootInput": "target_skill_path",
+    "format": "json",
+    "path": "assets/so-workflow/contract.lua.json"
+  },
+  "currentNodeId": "state.start",
+  "endNodeId": "state.done",
+  "expressionBinding": {
+    "compileFeedbackContract": "detailedCompileFeedbackV1",
+    "contractId": "loom.expression.lua",
+    "contractVersion": "1",
+    "language": "lua",
+    "languageVersion": "5.4",
+    "requiredExpressionCapabilities": [
+      "loom.expression.context.get",
+      "loom.expression.context.has"
+    ]
+  },
+  "fanoutCancellationSignals": [],
+  "history": [],
+  "instanceId": "subtitle-extractslator--rust-so-template",
+  "nodes": {
+    "state.adoption_decision": {
+      "$kind": "state",
+      "description": "Respect the explicit adoption choice and route to download or local extraction.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.adoption_decision",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.adopt_candidate_yes",
+            "transition.adopt_candidate_no"
+          ]
+        }
+      ],
+      "id": "state.adoption_decision",
+      "name": "CK35 - Route Adoption Decision",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "state.advance_candidate_rank": {
+      "$kind": "state",
+      "description": "Move to the next candidate without stopping the whole run when one candidate mismatches.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.advance_candidate_rank",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.advance_candidate_rank"
+          ]
+        }
+      ],
+      "id": "state.advance_candidate_rank",
+      "name": "CK42 - Advance Candidate Rank",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "state.apply_ffmpeg_path": {
+      "$kind": "state",
+      "description": "Apply the chosen FFmpeg bin directory and persist it for later runs when requested.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.apply_ffmpeg_path",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.apply_ffmpeg_path"
+          ]
+        }
+      ],
+      "id": "state.apply_ffmpeg_path",
+      "name": "CK25 - Apply FFmpeg Path",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "04 Media and FFmpeg checks"
+    },
+    "state.apply_mcp_setup": {
+      "$kind": "state",
+      "description": "Delegate MCP config creation or update to the outer agent, preserving unrelated server entries.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.apply_mcp_setup",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.apply_mcp_setup"
+          ]
+        }
+      ],
+      "id": "state.apply_mcp_setup",
+      "name": "CK20 - Apply MCP Setup",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "03 Mode, MCP, and CLI runtime"
+    },
+    "state.ask_candidate_adoption": {
+      "$kind": "state",
+      "description": "Ask whether to adopt the highest-ranked OpenSubtitles candidate before falling back to local extraction.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.ask_candidate_adoption",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.ask_candidate_adoption"
+          ]
+        }
+      ],
+      "id": "state.ask_candidate_adoption",
+      "name": "CK34 - Ask Candidate Adoption",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "state.ask_execution_profile": {
+      "$kind": "state",
+      "description": "Collect the missing execution profile before routing into single-file or batch processing.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.ask_execution_profile",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.ask_execution_profile"
+          ]
+        }
+      ],
+      "id": "state.ask_execution_profile",
+      "name": "CK04 - Ask Execution Profile",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "01 Intake and routing"
+    },
+    "state.ask_ffmpeg_path": {
+      "$kind": "state",
+      "description": "Ask for an FFmpeg bin directory when media operations need runtime tools that are not yet configured.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.ask_ffmpeg_path",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.ask_ffmpeg_path"
+          ]
+        }
+      ],
+      "id": "state.ask_ffmpeg_path",
+      "name": "CK24 - Ask FFmpeg Path",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "04 Media and FFmpeg checks"
+    },
+    "state.ask_mcp_setup": {
+      "$kind": "state",
+      "description": "Ask whether the workflow may create or update MCP configuration in the current workspace.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.ask_mcp_setup",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.ask_mcp_setup"
+          ]
+        }
+      ],
+      "id": "state.ask_mcp_setup",
+      "name": "CK19 - Ask MCP Setup Permission",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "03 Mode, MCP, and CLI runtime"
+    },
+    "state.ask_opensubtitles_auth_relogin": {
+      "$kind": "state",
+      "description": "Pause for an external OpenSubtitles auth login when cached credentials are missing or expired.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.ask_opensubtitles_auth_relogin",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.ask_opensubtitles_auth_relogin"
+          ]
+        }
+      ],
+      "id": "state.ask_opensubtitles_auth_relogin",
+      "name": "CK31 - Request OpenSubtitles Relogin",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "state.batch_apply_deltas": {
+      "$kind": "state",
+      "correlationKeyPath": "run_id",
+      "description": "Apply Completed/Failed/Notes deltas back into the centralized queue files before continuing.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.batch_apply_deltas",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.batch_apply_deltas"
+          ]
+        }
+      ],
+      "id": "state.batch_apply_deltas",
+      "name": "CK12 - Apply Worker Deltas",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "02 Batch queue"
+    },
+    "state.batch_build_queue": {
+      "$kind": "state",
+      "correlationKeyPath": "run_id",
+      "description": "Populate queue.txt, completed.txt, failed.txt, in-progress.txt, and run-notes.md.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.batch_build_queue",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.batch_build_queue"
+          ]
+        }
+      ],
+      "id": "state.batch_build_queue",
+      "name": "CK07 - Build Or Reconcile Queue",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "02 Batch queue"
+    },
+    "state.batch_cooldown_check": {
+      "$kind": "state",
+      "correlationKeyPath": "run_id",
+      "description": "Gate delayed serial retries for rate-limited lanes without abandoning the rest of the queue.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.batch_cooldown_check",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.batch_wait_for_resume",
+            "transition.batch_continue"
+          ]
+        }
+      ],
+      "id": "state.batch_cooldown_check",
+      "name": "CK13 - Check Cooldown Or Resume",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "02 Batch queue"
+    },
+    "state.batch_dispatch_check": {
+      "$kind": "state",
+      "correlationKeyPath": "run_id",
+      "description": "Continue until queue.txt is empty or only hard blockers remain. Each pending item re-enters the same single-item workflow path.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.batch_dispatch_check",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.batch_finished",
+            "transition.batch_has_work"
+          ]
+        }
+      ],
+      "id": "state.batch_dispatch_check",
+      "name": "CK08 - Check Pending Batch Work",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "02 Batch queue"
+    },
+    "state.batch_init": {
+      "$kind": "state",
+      "correlationKeyPath": "run_id",
+      "description": "Create or resume the centralized queue workspace under <temp-root>/agent-runs/<run-id>/.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.batch_init",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.batch_init"
+          ]
+        }
+      ],
+      "id": "state.batch_init",
+      "name": "CK06 - Initialize Batch Run",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "02 Batch queue"
+    },
+    "state.batch_inline_worker": {
+      "$kind": "state",
+      "correlationKeyPath": "run_id",
+      "description": "Execute the same bounded worker contract inside the main agent loop when subagents are unavailable.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.batch_inline_worker",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.batch_inline_worker"
+          ]
+        }
+      ],
+      "id": "state.batch_inline_worker",
+      "name": "CK11 - Run Inline Worker",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "02 Batch queue"
+    },
+    "state.batch_select_worker": {
+      "$kind": "state",
+      "description": "Choose the bounded-batch worker route from platform capability: subagent route when subagents are supported, otherwise inline.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.batch_select_worker",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.batch_use_subagent",
+            "transition.batch_use_inline_worker"
+          ]
+        }
+      ],
+      "id": "state.batch_select_worker",
+      "name": "CK - Choose Worker Route",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "02 Batch queue"
+    },
+    "state.batch_subagent_worker": {
+      "$kind": "state",
+      "correlationKeyPath": "run_id",
+      "description": "Delegate the bounded batch to a worker subagent while preserving centralized queue state semantics.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.batch_subagent_worker",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.batch_subagent_worker"
+          ]
+        }
+      ],
+      "id": "state.batch_subagent_worker",
+      "name": "CK10 - Run Worker Subagent",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "02 Batch queue"
+    },
+    "state.batch_wait_resume": {
+      "$kind": "state",
+      "correlationKeyPath": "run_id",
+      "description": "Pause only the affected lane until an external resume signal or cooldown completion arrives.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.batch_wait_resume",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.batch_wait_resume"
+          ]
+        }
+      ],
+      "id": "state.batch_wait_resume",
+      "name": "CK14 - Wait For Resume",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "02 Batch queue"
+    },
+    "state.check_mode": {
+      "$kind": "state",
+      "description": "Route CLI and MCP execution according to the explicit execution profile.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.check_mode",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.route_cli_mode",
+            "transition.route_mcp_mode"
+          ]
+        }
+      ],
+      "id": "state.check_mode",
+      "name": "CK16 - Check Operating Mode",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "03 Mode, MCP, and CLI runtime"
+    },
+    "state.cli_download_candidate": {
+      "$kind": "state",
+      "description": "Use deterministic CLI download flow with auth-aquire semantics and ranked fallback strategy.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.cli_download_candidate",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.cli_download_candidate"
+          ]
+        }
+      ],
+      "id": "state.cli_download_candidate",
+      "name": "CK38 - Download Candidate Via CLI",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "state.cli_extract_source": {
+      "$kind": "state",
+      "description": "Run deterministic local extraction with preferred source-language selection.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.cli_extract_source",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.cli_extract_source"
+          ]
+        }
+      ],
+      "id": "state.cli_extract_source",
+      "name": "CK52 - Extract Source Via CLI",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "06 Embedded and bitmap sources"
+    },
+    "state.decode_bitmap_subtitle_frames": {
+      "$kind": "state",
+      "description": "Check timestamped frame evidence produced by the Rust PGS or VobSub decoder.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.decode_bitmap_subtitle_frames",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.decode_bitmap_subtitle_frames"
+          ]
+        }
+      ],
+      "id": "state.decode_bitmap_subtitle_frames",
+      "name": "CK48 - Decode Bitmap Subtitle Frames",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "06 Embedded and bitmap sources"
+    },
+    "state.done": {
+      "$kind": "state",
+      "description": "Explicit workflow terminus.",
+      "groups": [],
+      "id": "state.done",
+      "name": "CK62 - Done",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "08 Delivery and completion"
+    },
+    "state.downloaded_language_check": {
+      "$kind": "state",
+      "description": "When the downloaded subtitle already matches the target language, skip translation and emit output directly.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.downloaded_language_check",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.downloaded_is_target_language",
+            "transition.downloaded_needs_translation"
+          ]
+        }
+      ],
+      "id": "state.downloaded_language_check",
+      "name": "CK43 - Check Downloaded Subtitle Language",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "state.emit_batch_summary": {
+      "$kind": "state",
+      "correlationKeyPath": "run_id",
+      "description": "Emit final queue state, completed outputs, blockers, and resume-relevant notes.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.emit_batch_summary",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.emit_batch_summary"
+          ]
+        }
+      ],
+      "id": "state.emit_batch_summary",
+      "name": "CK15 - Emit Batch Summary",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "02 Batch queue"
+    },
+    "state.emit_single_summary": {
+      "$kind": "state",
+      "description": "Emit final output paths, selected branch, and relevant summary artifacts for the current input. Batch requests reuse this per-item summary before queue continuation.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.emit_single_summary",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.emit_single_summary"
+          ]
+        }
+      ],
+      "id": "state.emit_single_summary",
+      "name": "CK61 - Emit Single-Run Summary",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "08 Delivery and completion"
+    },
+    "state.ensure_cli_runtime": {
+      "$kind": "state",
+      "description": "Run node assets/bootstrap/restore_runtime.cjs from the installed skill. Use the verified Rust subtitle executable for CLI and subtitle MCP. Keep the selected stable Rust Loom host for this run.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.ensure_cli_runtime",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.ensure_cli_runtime"
+          ]
+        }
+      ],
+      "id": "state.ensure_cli_runtime",
+      "name": "CK63 - Restore Native CLI Runtime",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "03 Mode, MCP, and CLI runtime"
+    },
+    "state.execution_profile_gate": {
+      "$kind": "state",
+      "description": "Only ask for execution profile fields when required routing inputs are still missing.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.execution_profile_gate",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.execution_profile_missing_request_kind",
+            "transition.execution_profile_missing_mode",
+            "transition.execution_profile_missing_target_language",
+            "transition.execution_profile_ready"
+          ]
+        }
+      ],
+      "id": "state.execution_profile_gate",
+      "name": "CK03 - Check Execution Profile",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "01 Intake and routing"
+    },
+    "state.export_bitmap_subtitle_stream": {
+      "$kind": "state",
+      "description": "Use Rust extraction once. For PGS use SUP. For DVD VobSub preserve the packet stream and FFprobe timeline.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.export_bitmap_subtitle_stream",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.export_bitmap_subtitle_stream"
+          ]
+        }
+      ],
+      "id": "state.export_bitmap_subtitle_stream",
+      "name": "CK47 - Export Bitmap Subtitle Stream",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "06 Embedded and bitmap sources"
+    },
+    "state.ffmpeg_path_check": {
+      "$kind": "state",
+      "description": "Route directly to media probing when FFmpeg is ready, or ask for a bin directory when runtime tools are still missing.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.ffmpeg_path_check",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.ffmpeg_ready",
+            "transition.ffmpeg_missing"
+          ]
+        }
+      ],
+      "id": "state.ffmpeg_path_check",
+      "name": "CK23 - Check FFmpeg Readiness",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "04 Media and FFmpeg checks"
+    },
+    "state.ffmpeg_preflight": {
+      "$kind": "state",
+      "description": "Check whether FFmpeg and ffprobe are already reachable before media probing or extraction.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.ffmpeg_preflight",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.ffmpeg_preflight"
+          ]
+        }
+      ],
+      "id": "state.ffmpeg_preflight",
+      "name": "CK22 - Validate FFmpeg Path",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "04 Media and FFmpeg checks"
+    },
+    "state.group_translation_input": {
+      "$kind": "state",
+      "description": "Load SRT, group cues, and build translation units from grouped timeline objects.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.group_translation_input",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.group_translation_input"
+          ]
+        }
+      ],
+      "id": "state.group_translation_input",
+      "name": "CK53 - Build Translation Groups",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "07 Translation"
+    },
+    "state.local_extract_route": {
+      "$kind": "state",
+      "description": "Use CLI tool flow or MCP-owned extract flow for text-based embedded subtitle tracks.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.local_extract_route",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.extract_via_mcp",
+            "transition.extract_via_cli"
+          ]
+        }
+      ],
+      "id": "state.local_extract_route",
+      "name": "CK50 - Route Local Extraction",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "06 Embedded and bitmap sources"
+    },
+    "state.mcp_download_candidate": {
+      "$kind": "state",
+      "description": "Delegate MCP-owned OpenSubtitles download with explicit fileId and output path contract.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.mcp_download_candidate",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.mcp_download_candidate"
+          ]
+        }
+      ],
+      "id": "state.mcp_download_candidate",
+      "name": "CK37 - Download Candidate Via MCP",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "state.mcp_extract_source": {
+      "$kind": "state",
+      "description": "Delegate MCP-owned extract flow, including bitmap OCR path when applicable.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.mcp_extract_source",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.mcp_extract_source"
+          ]
+        }
+      ],
+      "id": "state.mcp_extract_source",
+      "name": "CK51 - Extract Source Via MCP",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "06 Embedded and bitmap sources"
+    },
+    "state.mcp_preflight": {
+      "$kind": "state",
+      "description": "Apply MCP-first policy, check server configuration, and reuse remembered FFmpeg path when available.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.mcp_preflight",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.mcp_preflight"
+          ]
+        }
+      ],
+      "id": "state.mcp_preflight",
+      "name": "CK17 - Validate MCP Prerequisites",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "03 Mode, MCP, and CLI runtime"
+    },
+    "state.mcp_setup_check": {
+      "$kind": "state",
+      "description": "When MCP is selected, verify whether the current workspace already has a usable subtitle-extractslator MCP entry.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.mcp_setup_check",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.mcp_ready",
+            "transition.mcp_needs_setup"
+          ]
+        }
+      ],
+      "id": "state.mcp_setup_check",
+      "name": "CK18 - Check MCP Setup",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "03 Mode, MCP, and CLI runtime"
+    },
+    "state.mcp_translate": {
+      "$kind": "state",
+      "description": "Delegate translation-only MCP tool calls in strict agent-driven sequence.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.mcp_translate",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.mcp_translate"
+          ]
+        }
+      ],
+      "id": "state.mcp_translate",
+      "name": "CK56 - Translate Via MCP",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "07 Translation"
+    },
+    "state.merge_translation": {
+      "$kind": "state",
+      "description": "Verify the Rust translation against its source and record the final SRT path and validation evidence.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.merge_translation",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.merge_translation"
+          ]
+        }
+      ],
+      "id": "state.merge_translation",
+      "name": "CK58 - Merge And Write Final SRT",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "07 Translation"
+    },
+    "state.model_translate": {
+      "$kind": "state",
+      "description": "Use the verified Rust subtitle CLI and the configured translation provider for grouped translation.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.model_translate",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.model_translate"
+          ]
+        }
+      ],
+      "id": "state.model_translate",
+      "name": "CK57 - Translate Via Rust CLI",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "07 Translation"
+    },
+    "state.mux_check": {
+      "$kind": "state",
+      "description": "Optionally mux the final subtitle into the source media when muxOutputPath is requested.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.mux_check",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.need_mux_output",
+            "transition.skip_mux_output"
+          ]
+        }
+      ],
+      "id": "state.mux_check",
+      "name": "CK59 - Check Optional Mux Output",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "08 Delivery and completion"
+    },
+    "state.mux_output": {
+      "$kind": "state",
+      "description": "Persist optional mux output after the final subtitle file has been written.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.mux_output",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.mux_output"
+          ]
+        }
+      ],
+      "id": "state.mux_output",
+      "name": "CK60 - Mux Subtitle Into Media",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "08 Delivery and completion"
+    },
+    "state.ocr_bitmap_subtitle_frames": {
+      "$kind": "state",
+      "description": "Check the source SRT returned by Rust extraction against its image timeline.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.ocr_bitmap_subtitle_frames",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.ocr_bitmap_subtitle_frames"
+          ]
+        }
+      ],
+      "id": "state.ocr_bitmap_subtitle_frames",
+      "name": "CK49 - OCR Bitmap Subtitle Frames",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "06 Embedded and bitmap sources"
+    },
+    "state.opensubtitles_auth_check": {
+      "$kind": "state",
+      "description": "Branch between continuing to OpenSubtitles and pausing for an external relogin.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.opensubtitles_auth_check",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.opensubtitles_auth_ready",
+            "transition.opensubtitles_auth_missing"
+          ]
+        }
+      ],
+      "id": "state.opensubtitles_auth_check",
+      "name": "CK30 - Check OpenSubtitles Auth",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "state.opensubtitles_candidate_check": {
+      "$kind": "state",
+      "description": "Choose between candidate adoption flow and local extraction fallback.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.opensubtitles_candidate_check",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.opensubtitles_candidates_found",
+            "transition.opensubtitles_candidates_missing"
+          ]
+        }
+      ],
+      "id": "state.opensubtitles_candidate_check",
+      "name": "CK33 - Check OpenSubtitles Candidates",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "state.opensubtitles_download_route": {
+      "$kind": "state",
+      "description": "Use CLI tool flow or MCP-owned call flow for the actual candidate download.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.opensubtitles_download_route",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.download_via_mcp",
+            "transition.download_via_cli"
+          ]
+        }
+      ],
+      "id": "state.opensubtitles_download_route",
+      "name": "CK36 - Route Download Execution",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "state.opensubtitles_search": {
+      "$kind": "state",
+      "description": "Search candidates in strict serial order using primary and normalized query fallbacks.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.opensubtitles_search",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.opensubtitles_search"
+          ]
+        }
+      ],
+      "id": "state.opensubtitles_search",
+      "name": "CK32 - Search OpenSubtitles",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "state.opensubtitles_timing_gate": {
+      "$kind": "state",
+      "description": "Only run subtitle timing check when the candidate confidence or request policy requires it.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.opensubtitles_timing_gate",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.need_timing_check",
+            "transition.skip_timing_check"
+          ]
+        }
+      ],
+      "id": "state.opensubtitles_timing_gate",
+      "name": "CK39 - Check Whether Timing Validation Is Required",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "state.probe_media": {
+      "$kind": "state",
+      "description": "Probe embedded subtitle tracks and detect whether the requested target language already exists.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.probe_media",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.probe_media"
+          ]
+        }
+      ],
+      "id": "state.probe_media",
+      "name": "CK26 - Probe Media",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "04 Media and FFmpeg checks"
+    },
+    "state.read_localpaths": {
+      "$kind": "state",
+      "description": "Load skill-side local path memory before runtime resolution.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.read_localpaths",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.read_localpaths"
+          ]
+        }
+      ],
+      "id": "state.read_localpaths",
+      "name": "CK02 - Read Local Paths",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "01 Intake and routing"
+    },
+    "state.route_request_kind": {
+      "$kind": "state",
+      "description": "Branch between direct single-file orchestration and queue-driven repetition of the same single-item pipeline.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.route_request_kind",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.route_single_request",
+            "transition.route_batch_request"
+          ]
+        }
+      ],
+      "id": "state.route_request_kind",
+      "name": "CK05 - Route Request Kind",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "01 Intake and routing"
+    },
+    "state.route_translation_engine": {
+      "$kind": "state",
+      "description": "Choose MCP translation tool routing or model-owned reasoning depending on the selected mode.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.route_translation_engine",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.translate_via_mcp",
+            "transition.translate_via_model"
+          ]
+        }
+      ],
+      "id": "state.route_translation_engine",
+      "name": "CK55 - Route Translation Engine",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "07 Translation"
+    },
+    "state.select_source_subtitle_track": {
+      "$kind": "state",
+      "description": "Pick the best embedded fallback subtitle track and classify whether it is text or bitmap-based.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.select_source_subtitle_track",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.select_source_subtitle_track"
+          ]
+        }
+      ],
+      "id": "state.select_source_subtitle_track",
+      "name": "CK45 - Select Embedded Source Track",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "06 Embedded and bitmap sources"
+    },
+    "state.single_check_input_kind": {
+      "$kind": "state",
+      "description": "Distinguish subtitle-only translation from media-driven extraction/search workflow.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.single_check_input_kind",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.single_is_srt",
+            "transition.single_is_media"
+          ]
+        }
+      ],
+      "id": "state.single_check_input_kind",
+      "name": "CK21 - Check Input Kind",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "04 Media and FFmpeg checks"
+    },
+    "state.source_subtitle_kind_check": {
+      "$kind": "state",
+      "description": "Decide whether the embedded fallback subtitle can be extracted as text directly or must be reconstructed from bitmap images.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.source_subtitle_kind_check",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.source_subtitle_is_bitmap",
+            "transition.source_subtitle_is_text"
+          ]
+        }
+      ],
+      "id": "state.source_subtitle_kind_check",
+      "name": "CK46 - Check Embedded Source Subtitle Type",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "06 Embedded and bitmap sources"
+    },
+    "state.start": {
+      "$kind": "state",
+      "description": "Enter the explicit SubtitleExtractslator SO graph.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.start",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.normalize_request"
+          ]
+        }
+      ],
+      "id": "state.start",
+      "name": "CK01 - Start",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "01 Intake and routing"
+    },
+    "state.subtitle_timing_check": {
+      "$kind": "state",
+      "description": "Compare video duration and subtitle last cue end before accepting a low-confidence candidate.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.subtitle_timing_check",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.subtitle_timing_check"
+          ]
+        }
+      ],
+      "id": "state.subtitle_timing_check",
+      "name": "CK40 - Run Subtitle Timing Check",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "state.target_track_check": {
+      "$kind": "state",
+      "description": "Exit early when probe shows that the target subtitle already exists.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.target_track_check",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.target_track_exists",
+            "transition.target_track_missing"
+          ]
+        }
+      ],
+      "id": "state.target_track_check",
+      "name": "CK27 - Check Existing Target Subtitle",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "04 Media and FFmpeg checks"
+    },
+    "state.timing_check_result": {
+      "$kind": "state",
+      "description": "Accept a candidate with acceptable timing; otherwise advance to the next candidate.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.timing_check_result",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.timing_ok",
+            "transition.timing_bad"
+          ]
+        }
+      ],
+      "id": "state.timing_check_result",
+      "name": "CK41 - Evaluate Timing Result",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "state.update_translation_memory": {
+      "$kind": "state",
+      "description": "Persist grouped context and translation policy state before invoking the translation engine.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.update_translation_memory",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.update_translation_memory"
+          ]
+        }
+      ],
+      "id": "state.update_translation_memory",
+      "name": "CK54 - Update Rolling Translation Memory",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "07 Translation"
+    },
+    "state.validate_opensubtitles_auth": {
+      "$kind": "state",
+      "description": "Check whether cached OpenSubtitles credentials are still usable before search or download.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.validate_opensubtitles_auth",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.opensubtitles_auth_check"
+          ]
+        }
+      ],
+      "id": "state.validate_opensubtitles_auth",
+      "name": "CK29 - Validate OpenSubtitles Auth",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "state.write_downloaded_output": {
+      "$kind": "state",
+      "description": "Validate the downloaded target-language SRT and record the final file and verification result.",
+      "groups": [
+        {
+          "cancelLosers": true,
+          "id": "group.write_downloaded_output",
+          "strategy": "firstPass",
+          "transitionIds": [
+            "transition.write_downloaded_output"
+          ]
+        }
+      ],
+      "id": "state.write_downloaded_output",
+      "name": "CK44 - Accept Downloaded Target Subtitle",
+      "waitBehavior": "blockUntilComplete",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "transition.adopt_candidate_no": {
+      "$kind": "expr",
+      "description": "Use embedded subtitle extraction instead of the OpenSubtitles candidate.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (not ctx:has(\"use_opensubtitles_candidate\") or ctx:get(\"use_opensubtitles_candidate\") ~= true) == true"
+      },
+      "id": "transition.adopt_candidate_no",
+      "name": "Reject Candidate",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 90,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.select_source_subtitle_track",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "transition.adopt_candidate_yes": {
+      "$kind": "expr",
+      "description": "Use the selected OpenSubtitles candidate.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"use_opensubtitles_candidate\") and ctx:get(\"use_opensubtitles_candidate\") == true) == true"
+      },
+      "id": "transition.adopt_candidate_yes",
+      "name": "Adopt Candidate",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 100,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.opensubtitles_download_route",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "transition.advance_candidate_rank": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.advance_candidate_rank",
+        "parameters": {
+          "outputBindings": {
+            "candidate_rank_state": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Move to the next OpenSubtitles candidate after a failed timing validation. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.advance_candidate_rank",
+      "maxRetries": 1,
+      "name": "Advance Candidate Rank",
+      "outputPath": "candidate_rank_state",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"candidate_rank_state\") and ctx:get(\"candidate_rank_state\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.opensubtitles_download_route",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "transition.apply_ffmpeg_path": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.apply_ffmpeg_path",
+        "parameters": {
+          "outputBindings": {
+            "ffmpeg_path_state": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Apply and optionally persist the chosen FFmpeg bin directory before resuming media operations. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.apply_ffmpeg_path",
+      "maxRetries": 1,
+      "name": "Apply FFmpeg Path",
+      "outputPath": "ffmpeg_path_state",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"ffmpeg_path_state\") and ctx:get(\"ffmpeg_path_state\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.probe_media",
+      "workflowPhase": "04 Media and FFmpeg checks"
+    },
+    "transition.apply_mcp_setup": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.apply_mcp_setup",
+        "parameters": {
+          "outputBindings": {
+            "mcp_setup_result": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Delegate MCP configuration update to the outer agent. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.apply_mcp_setup",
+      "maxRetries": 1,
+      "name": "Apply MCP Setup",
+      "outputPath": "mcp_setup_result",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"mcp_setup_result\") and ctx:get(\"mcp_setup_result\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.single_check_input_kind",
+      "workflowPhase": "03 Mode, MCP, and CLI runtime"
+    },
+    "transition.ask_candidate_adoption": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "user.ask.ask_candidate_adoption",
+        "parameters": {
+          "hostStepKind": "askUser",
+          "outputBindings": {
+            "candidate_adoption": "$result",
+            "use_opensubtitles_candidate": "$payload:use_opensubtitles_candidate"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "candidate_adoption_choice",
+            "use_opensubtitles_candidate"
+          ],
+          "resumeOutputKey": "candidate_adoption_choice",
+          "skillHint": "Ask whether to use this subtitle candidate before downloading it. Follow SKILL.md. In host-identified autopilot or unattended mode, do not open a browser, call a blocking user-input tool or wait for interactive input. Use only this active ask's runtime-returned endpoint and supported HTTP session and submission flow. Keep URLs, pairing fragments and credentials private. Use only context-supported typed answers. Mark unknown only when permitted. Otherwise leave unresolved fields open. With no usable endpoint, give the best supported answer directly where allowed and warn that it is agent-generated and user-unconfirmed. Explain absence in writable additional context or existing question context before session start. Never change an active contract, invent wire fields, fabricate a receipt or submit an agent-generated approval. If human approval is required, do not consume the session. Keep the step pending for a required receipt or human decision. In interactive mode, ask in the user's language and preserve normal routing. Use only the same wait's SO ask_user endpoints. In an embedded browser, select reachable loopback or an approved host HTTPS reverse route. Never rewrite the URL or use a desktop launcher. Hand off a reachable approved route if embedding is unavailable. If no approved route works, explain and leave the ask pending."
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Ask whether to use this subtitle candidate before downloading it. Follow SKILL.md. In host-identified autopilot or unattended mode, do not open a browser, call a blocking user-input tool or wait for interactive input. Use only this active ask's runtime-returned endpoint and supported HTTP session and submission flow. Keep URLs, pairing fragments and credentials private. Use only context-supported typed answers. Mark unknown only when permitted. Otherwise leave unresolved fields open. With no usable endpoint, give the best supported answer directly where allowed and warn that it is agent-generated and user-unconfirmed. Explain absence in writable additional context or existing question context before session start. Never change an active contract, invent wire fields, fabricate a receipt or submit an agent-generated approval. If human approval is required, do not consume the session. Keep the step pending for a required receipt or human decision. In interactive mode, ask in the user's language and preserve normal routing. Use only the same wait's SO ask_user endpoints. In an embedded browser, select reachable loopback or an approved host HTTPS reverse route. Never rewrite the URL or use a desktop launcher. Hand off a reachable approved route if embedding is unavailable. If no approved route works, explain and leave the ask pending.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.ask_candidate_adoption",
+      "maxRetries": 1,
+      "name": "Ask To Adopt Candidate",
+      "outputPath": "candidate_adoption",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"candidate_adoption\") and ctx:get(\"candidate_adoption\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "waitResume",
+      "targetNodeId": "state.adoption_decision",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "transition.ask_execution_profile": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "user.ask.ask_execution_profile",
+        "parameters": {
+          "hostStepKind": "askUser",
+          "outputBindings": {
+            "execution_profile": "$result",
+            "mode": "$payload:mode",
+            "request_kind": "$payload:request_kind",
+            "target_language": "$payload:target_language"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "execution_profile_answer",
+            "request_kind",
+            "mode",
+            "target_language"
+          ],
+          "resumeOutputKey": "execution_profile_answer",
+          "skillHint": "Ask only for the missing input type, execution mode or target language. Follow SKILL.md. In host-identified autopilot or unattended mode, do not open a browser, call a blocking user-input tool or wait for interactive input. Use only this active ask's runtime-returned endpoint and supported HTTP session and submission flow. Keep URLs, pairing fragments and credentials private. Use only context-supported typed answers. Mark unknown only when permitted. Otherwise leave unresolved fields open. With no usable endpoint, give the best supported answer directly where allowed and warn that it is agent-generated and user-unconfirmed. Explain absence in writable additional context or existing question context before session start. Never change an active contract, invent wire fields, fabricate a receipt or submit an agent-generated approval. If human approval is required, do not consume the session. Keep the step pending for a required receipt or human decision. In interactive mode, ask in the user's language and preserve normal routing. Use only the same wait's SO ask_user endpoints. In an embedded browser, select reachable loopback or an approved host HTTPS reverse route. Never rewrite the URL or use a desktop launcher. Hand off a reachable approved route if embedding is unavailable. If no approved route works, explain and leave the ask pending."
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Ask only for the missing input type, execution mode or target language. Follow SKILL.md. In host-identified autopilot or unattended mode, do not open a browser, call a blocking user-input tool or wait for interactive input. Use only this active ask's runtime-returned endpoint and supported HTTP session and submission flow. Keep URLs, pairing fragments and credentials private. Use only context-supported typed answers. Mark unknown only when permitted. Otherwise leave unresolved fields open. With no usable endpoint, give the best supported answer directly where allowed and warn that it is agent-generated and user-unconfirmed. Explain absence in writable additional context or existing question context before session start. Never change an active contract, invent wire fields, fabricate a receipt or submit an agent-generated approval. If human approval is required, do not consume the session. Keep the step pending for a required receipt or human decision. In interactive mode, ask in the user's language and preserve normal routing. Use only the same wait's SO ask_user endpoints. In an embedded browser, select reachable loopback or an approved host HTTPS reverse route. Never rewrite the URL or use a desktop launcher. Hand off a reachable approved route if embedding is unavailable. If no approved route works, explain and leave the ask pending.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.ask_execution_profile",
+      "maxRetries": 1,
+      "name": "Collect Execution Profile",
+      "outputPath": "execution_profile",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"execution_profile\") and ctx:get(\"execution_profile\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "waitResume",
+      "targetNodeId": "state.route_request_kind",
+      "workflowPhase": "01 Intake and routing"
+    },
+    "transition.ask_ffmpeg_path": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "user.ask.ask_ffmpeg_path",
+        "parameters": {
+          "hostStepKind": "askUser",
+          "outputBindings": {
+            "ffmpeg_path_input": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "ffmpeg_path"
+          ],
+          "resumeOutputKey": "ffmpeg_path",
+          "skillHint": "Ask for the directory containing ffmpeg and ffprobe. Follow SKILL.md. In host-identified autopilot or unattended mode, do not open a browser, call a blocking user-input tool or wait for interactive input. Use only this active ask's runtime-returned endpoint and supported HTTP session and submission flow. Keep URLs, pairing fragments and credentials private. Use only context-supported typed answers. Mark unknown only when permitted. Otherwise leave unresolved fields open. With no usable endpoint, give the best supported answer directly where allowed and warn that it is agent-generated and user-unconfirmed. Explain absence in writable additional context or existing question context before session start. Never change an active contract, invent wire fields, fabricate a receipt or submit an agent-generated approval. If human approval is required, do not consume the session. Keep the step pending for a required receipt or human decision. In interactive mode, ask in the user's language and preserve normal routing. Use only the same wait's SO ask_user endpoints. In an embedded browser, select reachable loopback or an approved host HTTPS reverse route. Never rewrite the URL or use a desktop launcher. Hand off a reachable approved route if embedding is unavailable. If no approved route works, explain and leave the ask pending."
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Ask for the directory containing ffmpeg and ffprobe. Follow SKILL.md. In host-identified autopilot or unattended mode, do not open a browser, call a blocking user-input tool or wait for interactive input. Use only this active ask's runtime-returned endpoint and supported HTTP session and submission flow. Keep URLs, pairing fragments and credentials private. Use only context-supported typed answers. Mark unknown only when permitted. Otherwise leave unresolved fields open. With no usable endpoint, give the best supported answer directly where allowed and warn that it is agent-generated and user-unconfirmed. Explain absence in writable additional context or existing question context before session start. Never change an active contract, invent wire fields, fabricate a receipt or submit an agent-generated approval. If human approval is required, do not consume the session. Keep the step pending for a required receipt or human decision. In interactive mode, ask in the user's language and preserve normal routing. Use only the same wait's SO ask_user endpoints. In an embedded browser, select reachable loopback or an approved host HTTPS reverse route. Never rewrite the URL or use a desktop launcher. Hand off a reachable approved route if embedding is unavailable. If no approved route works, explain and leave the ask pending.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.ask_ffmpeg_path",
+      "maxRetries": 1,
+      "name": "Ask For FFmpeg Path",
+      "outputPath": "ffmpeg_path_input",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"ffmpeg_path_input\") and ctx:get(\"ffmpeg_path_input\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "waitResume",
+      "targetNodeId": "state.apply_ffmpeg_path",
+      "workflowPhase": "04 Media and FFmpeg checks"
+    },
+    "transition.ask_mcp_setup": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "user.ask.ask_mcp_setup",
+        "parameters": {
+          "hostStepKind": "askUser",
+          "outputBindings": {
+            "mcp_setup_permission": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "mcp_setup_choice"
+          ],
+          "resumeOutputKey": "mcp_setup_choice",
+          "skillHint": "Ask whether to configure subtitle MCP for this workspace. A refusal does not authorize editing configuration. Follow SKILL.md. In host-identified autopilot or unattended mode, do not open a browser, call a blocking user-input tool or wait for interactive input. Use only this active ask's runtime-returned endpoint and supported HTTP session and submission flow. Keep URLs, pairing fragments and credentials private. Use only context-supported typed answers. Mark unknown only when permitted. Otherwise leave unresolved fields open. With no usable endpoint, give the best supported answer directly where allowed and warn that it is agent-generated and user-unconfirmed. Explain absence in writable additional context or existing question context before session start. Never change an active contract, invent wire fields, fabricate a receipt or submit an agent-generated approval. If human approval is required, do not consume the session. Keep the step pending for a required receipt or human decision. In interactive mode, ask in the user's language and preserve normal routing. Use only the same wait's SO ask_user endpoints. In an embedded browser, select reachable loopback or an approved host HTTPS reverse route. Never rewrite the URL or use a desktop launcher. Hand off a reachable approved route if embedding is unavailable. If no approved route works, explain and leave the ask pending."
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Ask whether to configure subtitle MCP for this workspace. A refusal does not authorize editing configuration. Follow SKILL.md. In host-identified autopilot or unattended mode, do not open a browser, call a blocking user-input tool or wait for interactive input. Use only this active ask's runtime-returned endpoint and supported HTTP session and submission flow. Keep URLs, pairing fragments and credentials private. Use only context-supported typed answers. Mark unknown only when permitted. Otherwise leave unresolved fields open. With no usable endpoint, give the best supported answer directly where allowed and warn that it is agent-generated and user-unconfirmed. Explain absence in writable additional context or existing question context before session start. Never change an active contract, invent wire fields, fabricate a receipt or submit an agent-generated approval. If human approval is required, do not consume the session. Keep the step pending for a required receipt or human decision. In interactive mode, ask in the user's language and preserve normal routing. Use only the same wait's SO ask_user endpoints. In an embedded browser, select reachable loopback or an approved host HTTPS reverse route. Never rewrite the URL or use a desktop launcher. Hand off a reachable approved route if embedding is unavailable. If no approved route works, explain and leave the ask pending.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.ask_mcp_setup",
+      "maxRetries": 1,
+      "name": "Ask To Configure MCP",
+      "outputPath": "mcp_setup_permission",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"mcp_setup_permission\") and ctx:get(\"mcp_setup_permission\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "waitResume",
+      "targetNodeId": "state.apply_mcp_setup",
+      "workflowPhase": "03 Mode, MCP, and CLI runtime"
+    },
+    "transition.ask_opensubtitles_auth_relogin": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "user.ask.ask_opensubtitles_auth_relogin",
+        "parameters": {
+          "hostStepKind": "askUser",
+          "outputBindings": {
+            "opensubtitles_auth_resume": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "opensubtitles_relogin_choice"
+          ],
+          "resumeOutputKey": "opensubtitles_relogin_choice",
+          "skillHint": "Ask the user to complete local OpenSubtitles login. Never collect credentials in chat. Follow SKILL.md. In host-identified autopilot or unattended mode, do not open a browser, call a blocking user-input tool or wait for interactive input. Use only this active ask's runtime-returned endpoint and supported HTTP session and submission flow. Keep URLs, pairing fragments and credentials private. Use only context-supported typed answers. Mark unknown only when permitted. Otherwise leave unresolved fields open. With no usable endpoint, give the best supported answer directly where allowed and warn that it is agent-generated and user-unconfirmed. Explain absence in writable additional context or existing question context before session start. Never change an active contract, invent wire fields, fabricate a receipt or submit an agent-generated approval. If human approval is required, do not consume the session. Keep the step pending for a required receipt or human decision. In interactive mode, ask in the user's language and preserve normal routing. Use only the same wait's SO ask_user endpoints. In an embedded browser, select reachable loopback or an approved host HTTPS reverse route. Never rewrite the URL or use a desktop launcher. Hand off a reachable approved route if embedding is unavailable. If no approved route works, explain and leave the ask pending."
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Ask the user to complete local OpenSubtitles login. Never collect credentials in chat. Follow SKILL.md. In host-identified autopilot or unattended mode, do not open a browser, call a blocking user-input tool or wait for interactive input. Use only this active ask's runtime-returned endpoint and supported HTTP session and submission flow. Keep URLs, pairing fragments and credentials private. Use only context-supported typed answers. Mark unknown only when permitted. Otherwise leave unresolved fields open. With no usable endpoint, give the best supported answer directly where allowed and warn that it is agent-generated and user-unconfirmed. Explain absence in writable additional context or existing question context before session start. Never change an active contract, invent wire fields, fabricate a receipt or submit an agent-generated approval. If human approval is required, do not consume the session. Keep the step pending for a required receipt or human decision. In interactive mode, ask in the user's language and preserve normal routing. Use only the same wait's SO ask_user endpoints. In an embedded browser, select reachable loopback or an approved host HTTPS reverse route. Never rewrite the URL or use a desktop launcher. Hand off a reachable approved route if embedding is unavailable. If no approved route works, explain and leave the ask pending.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.ask_opensubtitles_auth_relogin",
+      "maxRetries": 1,
+      "name": "Request OpenSubtitles Relogin",
+      "outputPath": "opensubtitles_auth_resume",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"opensubtitles_auth_resume\") and ctx:get(\"opensubtitles_auth_resume\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "waitResume",
+      "targetNodeId": "state.validate_opensubtitles_auth",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "transition.batch_apply_deltas": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.batch_apply_deltas",
+        "parameters": {
+          "outputBindings": {
+            "batch_state_update": "$result",
+            "cooldown_required": "$payload:cooldown_required",
+            "queue_empty": "$payload:queue_empty"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result",
+            "cooldown_required",
+            "queue_empty"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Check each worker handoff against references/worker.md. Count only verified subtitle deliveries or confirmed reuse as completed. Keep incomplete items in the retry or failure records. Apply Completed, Failed and Notes to the central queue before deciding whether to wait or continue. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker. Set correlation_key in the result envelope to the exact correlationKey of this pending group. Preserve run_id, wait_id and transition_id.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.batch_apply_deltas",
+      "maxRetries": 1,
+      "name": "Apply Worker Deltas",
+      "outputPath": "batch_state_update",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"batch_state_update\") and ctx:get(\"batch_state_update\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.batch_cooldown_check",
+      "workflowPhase": "02 Batch queue"
+    },
+    "transition.batch_build_queue": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.batch_build_queue",
+        "parameters": {
+          "outputBindings": {
+            "queue_state": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Create queue state files and reconcile resume state before worker dispatch. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker. Set correlation_key in the result envelope to the exact correlationKey of this pending group. Preserve run_id, wait_id and transition_id.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.batch_build_queue",
+      "maxRetries": 1,
+      "name": "Build Or Reconcile Queue",
+      "outputPath": "queue_state",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"queue_state\") and ctx:get(\"queue_state\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.batch_dispatch_check",
+      "workflowPhase": "02 Batch queue"
+    },
+    "transition.batch_continue": {
+      "$kind": "expr",
+      "description": "Return to pending-queue dispatch when no cooldown gate is active.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (not ctx:has(\"cooldown_required\") or ctx:get(\"cooldown_required\") ~= true) == true"
+      },
+      "id": "transition.batch_continue",
+      "name": "Continue Batch",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 90,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.batch_dispatch_check",
+      "workflowPhase": "02 Batch queue"
+    },
+    "transition.batch_finished": {
+      "$kind": "expr",
+      "description": "Batch run can finish when queue.txt is empty after reconciliation.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"queue_empty\") and ctx:get(\"queue_empty\") == true) == true"
+      },
+      "id": "transition.batch_finished",
+      "name": "Batch Queue Empty",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 100,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.emit_batch_summary",
+      "workflowPhase": "02 Batch queue"
+    },
+    "transition.batch_has_work": {
+      "$kind": "expr",
+      "description": "Continue by binding the next pending item into the shared single-item workflow path.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (not ctx:has(\"queue_empty\") or ctx:get(\"queue_empty\") ~= true) == true"
+      },
+      "id": "transition.batch_has_work",
+      "name": "Batch Has Pending Work",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 90,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.batch_select_worker",
+      "workflowPhase": "02 Batch queue"
+    },
+    "transition.batch_init": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.batch_init",
+        "parameters": {
+          "outputBindings": {
+            "batch_workspace": "$result",
+            "subagent_supported": "$payload:subagent_supported"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result",
+            "subagent_supported"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Resolve centralized temp state root and initialize or resume the batch run workspace. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker. Set correlation_key in the result envelope to the exact correlationKey of this pending group. Preserve run_id, wait_id and transition_id.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.batch_init",
+      "maxRetries": 1,
+      "name": "Initialize Batch Workspace",
+      "outputPath": "batch_workspace",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"batch_workspace\") and ctx:get(\"batch_workspace\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.batch_build_queue",
+      "workflowPhase": "02 Batch queue"
+    },
+    "transition.batch_inline_worker": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.batch_inline_worker",
+        "parameters": {
+          "outputBindings": {
+            "worker_batch_result": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Execute the bounded worker batch inline while preserving the same delta contract. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker. Set correlation_key in the result envelope to the exact correlationKey of this pending group. Preserve run_id, wait_id and transition_id.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.batch_inline_worker",
+      "maxRetries": 1,
+      "name": "Run Inline Worker",
+      "outputPath": "worker_batch_result",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"worker_batch_result\") and ctx:get(\"worker_batch_result\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.batch_apply_deltas",
+      "workflowPhase": "02 Batch queue"
+    },
+    "transition.batch_subagent_worker": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.batch_subagent_worker",
+        "parameters": {
+          "outputBindings": {
+            "worker_batch_result": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Run the selected bounded batch through a worker subagent. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker. Set correlation_key in the result envelope to the exact correlationKey of this pending group. Preserve run_id, wait_id and transition_id.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.batch_subagent_worker",
+      "maxRetries": 1,
+      "name": "Delegate Worker Batch",
+      "outputPath": "worker_batch_result",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"worker_batch_result\") and ctx:get(\"worker_batch_result\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.batch_apply_deltas",
+      "workflowPhase": "02 Batch queue"
+    },
+    "transition.batch_use_inline_worker": {
+      "$kind": "expr",
+      "description": "Fallback bounded-batch execution path when subagents are unavailable.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (not ctx:has(\"subagent_supported\") or ctx:get(\"subagent_supported\") ~= true) == true"
+      },
+      "id": "transition.batch_use_inline_worker",
+      "name": "Use Inline Worker",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 90,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.batch_inline_worker",
+      "workflowPhase": "02 Batch queue"
+    },
+    "transition.batch_use_subagent": {
+      "$kind": "expr",
+      "description": "Preferred bounded-batch execution path when the platform supports subagents.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"subagent_supported\") and ctx:get(\"subagent_supported\") == true) == true"
+      },
+      "id": "transition.batch_use_subagent",
+      "name": "Use Worker Subagent",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 100,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.batch_subagent_worker",
+      "workflowPhase": "02 Batch queue"
+    },
+    "transition.batch_wait_for_resume": {
+      "$kind": "expr",
+      "description": "Enter delayed serial mode for a rate-limited lane.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"cooldown_required\") and ctx:get(\"cooldown_required\") == true) == true"
+      },
+      "id": "transition.batch_wait_for_resume",
+      "name": "Need Cooldown",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 100,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.batch_wait_resume",
+      "workflowPhase": "02 Batch queue"
+    },
+    "transition.batch_wait_resume": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "batch.wait.batch_wait_resume",
+        "parameters": {
+          "outputBindings": {
+            "resume_signal": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Pause the affected lane until an external signal allows the batch to continue. Wait for the external signal and resume with its result. Set correlation_key in the result envelope to the exact correlationKey of this pending group. Preserve run_id, wait_id and transition_id.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.batch_wait_resume",
+      "maxRetries": 1,
+      "name": "Wait For Cooldown Or Resume Signal",
+      "outputPath": "resume_signal",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"resume_signal\") and ctx:get(\"resume_signal\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "waitResume",
+      "targetNodeId": "state.batch_dispatch_check",
+      "workflowPhase": "02 Batch queue"
+    },
+    "transition.cli_download_candidate": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.cli_download_candidate",
+        "parameters": {
+          "outputBindings": {
+            "downloaded_is_target_language": "$payload:downloaded_is_target_language",
+            "downloaded_subtitle": "$result",
+            "timing_check_required": "$payload:timing_check_required"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result",
+            "downloaded_is_target_language",
+            "timing_check_required"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Run deterministic CLI OpenSubtitles download for the selected candidate. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.cli_download_candidate",
+      "maxRetries": 1,
+      "name": "Download Candidate Through CLI",
+      "outputPath": "downloaded_subtitle",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"downloaded_subtitle\") and ctx:get(\"downloaded_subtitle\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.opensubtitles_timing_gate",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "transition.cli_extract_source": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.cli_extract_source",
+        "parameters": {
+          "outputBindings": {
+            "source_subtitle": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Extract the preferred source subtitle locally through CLI runtime. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.cli_extract_source",
+      "maxRetries": 1,
+      "name": "Extract Source Through CLI",
+      "outputPath": "source_subtitle",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"source_subtitle\") and ctx:get(\"source_subtitle\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.group_translation_input",
+      "workflowPhase": "06 Embedded and bitmap sources"
+    },
+    "transition.decode_bitmap_subtitle_frames": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.decode_bitmap_subtitle_frames",
+        "parameters": {
+          "outputBindings": {
+            "bitmap_frame_artifacts": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Inspect the decoded images and timeline from that extraction. Verify PGS display intervals or VobSub packet times. Preserve every cue when repeated images share OCR text. Stop on incomplete frame evidence. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.decode_bitmap_subtitle_frames",
+      "maxRetries": 1,
+      "name": "Decode Bitmap Subtitle Frames",
+      "outputPath": "bitmap_frame_artifacts",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"bitmap_frame_artifacts\") and ctx:get(\"bitmap_frame_artifacts\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.ocr_bitmap_subtitle_frames",
+      "workflowPhase": "06 Embedded and bitmap sources"
+    },
+    "transition.download_via_cli": {
+      "$kind": "expr",
+      "description": "CLI-owned OpenSubtitles download path.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (not ctx:has(\"mode\") or ctx:get(\"mode\") ~= \"mcp\") == true"
+      },
+      "id": "transition.download_via_cli",
+      "name": "Download Via CLI",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 90,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.cli_download_candidate",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "transition.download_via_mcp": {
+      "$kind": "expr",
+      "description": "MCP-owned OpenSubtitles download path.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"mode\") and ctx:get(\"mode\") == \"mcp\") == true"
+      },
+      "id": "transition.download_via_mcp",
+      "name": "Download Via MCP",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 100,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.mcp_download_candidate",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "transition.downloaded_is_target_language": {
+      "$kind": "expr",
+      "description": "Downloaded subtitle can be emitted directly without translation.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"downloaded_is_target_language\") and ctx:get(\"downloaded_is_target_language\") == true) == true"
+      },
+      "id": "transition.downloaded_is_target_language",
+      "name": "Downloaded Subtitle Already Target Language",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 100,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.write_downloaded_output",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "transition.downloaded_needs_translation": {
+      "$kind": "expr",
+      "description": "Continue into grouped translation when the downloaded subtitle is not already the target language.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (not ctx:has(\"downloaded_is_target_language\") or ctx:get(\"downloaded_is_target_language\") ~= true) == true"
+      },
+      "id": "transition.downloaded_needs_translation",
+      "name": "Downloaded Subtitle Needs Translation",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 90,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.group_translation_input",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "transition.emit_batch_summary": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.emit_batch_summary",
+        "parameters": {
+          "outputBindings": {
+            "run_summary_path": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Emit the final batch result payload and relevant artifacts. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker. Set correlation_key in the result envelope to the exact correlationKey of this pending group. Preserve run_id, wait_id and transition_id.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.emit_batch_summary",
+      "maxRetries": 1,
+      "name": "Emit Batch Summary",
+      "outputPath": "run_summary_path",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:nonblank(\"run_summary_path\")) == true"
+      },
+      "priority": 100,
+      "publishesOutputFamilies": [
+        "run_summary_path"
+      ],
+      "satisfiesGateIds": [
+        "gate.run_summary"
+      ],
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.done",
+      "terminalRoutes": [
+        "success"
+      ],
+      "workflowPhase": "02 Batch queue"
+    },
+    "transition.emit_single_summary": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.emit_single_summary",
+        "parameters": {
+          "outputBindings": {
+            "run_summary_path": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Emit the current single-item result payload and related artifacts before final completion or batch continuation. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.emit_single_summary",
+      "maxRetries": 1,
+      "name": "Emit Single Summary",
+      "outputPath": "run_summary_path",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:nonblank(\"run_summary_path\")) == true"
+      },
+      "priority": 100,
+      "publishesOutputFamilies": [
+        "run_summary_path"
+      ],
+      "satisfiesGateIds": [
+        "gate.run_summary"
+      ],
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.done",
+      "terminalRoutes": [
+        "success"
+      ],
+      "workflowPhase": "08 Delivery and completion"
+    },
+    "transition.ensure_cli_runtime": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.ensure_cli_runtime",
+        "parameters": {
+          "outputBindings": {
+            "runtime_host": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Read SKILL.md and references/binary-missing.md. Restore the exact subtitle package for the current RID and skill channel. Check catalog SHA-512, Rust manifest, executable hash, version and capabilities. Verify the locked stable Loom version separately using --no-compat-hint --version. Return result.evidence pointing to the verification record with both paths, versions and RID. Stop on any mismatch. Never switch or rebind an existing session. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.ensure_cli_runtime",
+      "maxRetries": 1,
+      "name": "Restore Native CLI Runtime",
+      "outputPath": "runtime_host",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:nonblank(\"runtime_host.evidence\")) == true"
+      },
+      "priority": 100,
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.read_localpaths",
+      "workflowPhase": "03 Mode, MCP, and CLI runtime"
+    },
+    "transition.execution_profile_missing_mode": {
+      "$kind": "expr",
+      "description": "Ask for execution profile details when operating mode is still missing.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return ((ctx:has(\"request_kind\") and ctx:get(\"request_kind\") ~= \"\") and (not ctx:has(\"mode\") or ctx:get(\"mode\") == \"\")) == true"
+      },
+      "id": "transition.execution_profile_missing_mode",
+      "name": "Missing Mode",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 95,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.ask_execution_profile",
+      "workflowPhase": "01 Intake and routing"
+    },
+    "transition.execution_profile_missing_request_kind": {
+      "$kind": "expr",
+      "description": "Ask for execution profile details when request kind is still missing.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return ((not ctx:has(\"request_kind\") or ctx:get(\"request_kind\") == \"\")) == true"
+      },
+      "id": "transition.execution_profile_missing_request_kind",
+      "name": "Missing Request Kind",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 100,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.ask_execution_profile",
+      "workflowPhase": "01 Intake and routing"
+    },
+    "transition.execution_profile_missing_target_language": {
+      "$kind": "expr",
+      "description": "Ask for execution profile details when target language is still missing.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return ((ctx:has(\"request_kind\") and ctx:get(\"request_kind\") ~= \"\") and (ctx:has(\"mode\") and ctx:get(\"mode\") ~= \"\") and (not ctx:has(\"target_language\") or ctx:get(\"target_language\") == \"\")) == true"
+      },
+      "id": "transition.execution_profile_missing_target_language",
+      "name": "Missing Target Language",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 90,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.ask_execution_profile",
+      "workflowPhase": "01 Intake and routing"
+    },
+    "transition.execution_profile_ready": {
+      "$kind": "expr",
+      "description": "Continue once the minimum routing profile is already available.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return ((ctx:has(\"request_kind\") and ctx:get(\"request_kind\") ~= \"\") and (ctx:has(\"mode\") and ctx:get(\"mode\") ~= \"\") and (ctx:has(\"target_language\") and ctx:get(\"target_language\") ~= \"\")) == true"
+      },
+      "id": "transition.execution_profile_ready",
+      "name": "Execution Profile Ready",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 80,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.route_request_kind",
+      "workflowPhase": "01 Intake and routing"
+    },
+    "transition.export_bitmap_subtitle_stream": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.export_bitmap_subtitle_stream",
+        "parameters": {
+          "outputBindings": {
+            "bitmap_sup_artifact": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Use the verified Rust extract command or the subtitle MCP extract tool once. Record the codec and actual artifact paths in result.evidence. Preserve the PGS SUP or raw VobSub packet stream. Do not mux DVD packets as SUP. Reuse the same extraction evidence at the frame and OCR steps. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.export_bitmap_subtitle_stream",
+      "maxRetries": 1,
+      "name": "Export Bitmap Subtitle Stream",
+      "outputPath": "bitmap_sup_artifact",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"bitmap_sup_artifact\") and ctx:get(\"bitmap_sup_artifact\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.decode_bitmap_subtitle_frames",
+      "workflowPhase": "06 Embedded and bitmap sources"
+    },
+    "transition.extract_via_cli": {
+      "$kind": "expr",
+      "description": "CLI-owned extraction route.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (not ctx:has(\"mode\") or ctx:get(\"mode\") ~= \"mcp\") == true"
+      },
+      "id": "transition.extract_via_cli",
+      "name": "Extract Via CLI",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 90,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.cli_extract_source",
+      "workflowPhase": "06 Embedded and bitmap sources"
+    },
+    "transition.extract_via_mcp": {
+      "$kind": "expr",
+      "description": "MCP-owned extraction route.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"mode\") and ctx:get(\"mode\") == \"mcp\") == true"
+      },
+      "id": "transition.extract_via_mcp",
+      "name": "Extract Via MCP",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 100,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.mcp_extract_source",
+      "workflowPhase": "06 Embedded and bitmap sources"
+    },
+    "transition.ffmpeg_missing": {
+      "$kind": "expr",
+      "description": "Ask for an FFmpeg bin directory when runtime tools are not ready.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (not ctx:has(\"ffmpeg_ready\") or ctx:get(\"ffmpeg_ready\") ~= true) == true"
+      },
+      "id": "transition.ffmpeg_missing",
+      "name": "FFmpeg Missing",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 90,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.ask_ffmpeg_path",
+      "workflowPhase": "04 Media and FFmpeg checks"
+    },
+    "transition.ffmpeg_preflight": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.ffmpeg_preflight",
+        "parameters": {
+          "outputBindings": {
+            "ffmpeg_preflight": "$result",
+            "ffmpeg_ready": "$payload:ffmpeg_ready"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result",
+            "ffmpeg_ready"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Check whether media tooling is ready before probing or extracting subtitles from video. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.ffmpeg_preflight",
+      "maxRetries": 1,
+      "name": "Validate FFmpeg Path",
+      "outputPath": "ffmpeg_preflight",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"ffmpeg_preflight\") and ctx:get(\"ffmpeg_preflight\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.ffmpeg_path_check",
+      "workflowPhase": "04 Media and FFmpeg checks"
+    },
+    "transition.ffmpeg_ready": {
+      "$kind": "expr",
+      "description": "Continue when FFmpeg and ffprobe are already available.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"ffmpeg_ready\") and ctx:get(\"ffmpeg_ready\") == true) == true"
+      },
+      "id": "transition.ffmpeg_ready",
+      "name": "FFmpeg Ready",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 100,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.probe_media",
+      "workflowPhase": "04 Media and FFmpeg checks"
+    },
+    "transition.group_translation_input": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.group_translation_input",
+        "parameters": {
+          "outputBindings": {
+            "translation_groups": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Load SRT, group cues, and build translation units for deterministic merging later. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.group_translation_input",
+      "maxRetries": 1,
+      "name": "Build Translation Groups",
+      "outputPath": "translation_groups",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"translation_groups\") and ctx:get(\"translation_groups\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.update_translation_memory",
+      "workflowPhase": "07 Translation"
+    },
+    "transition.mcp_download_candidate": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "mcp.call.mcp_download_candidate",
+        "parameters": {
+          "outputBindings": {
+            "downloaded_is_target_language": "$payload:downloaded_is_target_language",
+            "downloaded_subtitle": "$result",
+            "timing_check_required": "$payload:timing_check_required"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result",
+            "downloaded_is_target_language",
+            "timing_check_required"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Delegate OpenSubtitles candidate download to MCP tool execution. The external tool result returns through the resume payload.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.mcp_download_candidate",
+      "maxRetries": 1,
+      "name": "Download Candidate Through MCP",
+      "outputPath": "downloaded_subtitle",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"downloaded_subtitle\") and ctx:get(\"downloaded_subtitle\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "mcpCall",
+      "targetNodeId": "state.opensubtitles_timing_gate",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "transition.mcp_extract_source": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "mcp.call.mcp_extract_source",
+        "parameters": {
+          "outputBindings": {
+            "source_subtitle": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Delegate source subtitle extraction to MCP tool flow. The external tool result returns through the resume payload.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.mcp_extract_source",
+      "maxRetries": 1,
+      "name": "Extract Source Through MCP",
+      "outputPath": "source_subtitle",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"source_subtitle\") and ctx:get(\"source_subtitle\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "mcpCall",
+      "targetNodeId": "state.group_translation_input",
+      "workflowPhase": "06 Embedded and bitmap sources"
+    },
+    "transition.mcp_needs_setup": {
+      "$kind": "expr",
+      "description": "Workspace MCP configuration must be created or updated.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (not ctx:has(\"mcp_configured\") or ctx:get(\"mcp_configured\") ~= true) == true"
+      },
+      "id": "transition.mcp_needs_setup",
+      "name": "MCP Needs Setup",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 90,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.ask_mcp_setup",
+      "workflowPhase": "03 Mode, MCP, and CLI runtime"
+    },
+    "transition.mcp_preflight": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.mcp_preflight",
+        "parameters": {
+          "outputBindings": {
+            "mcp_configured": "$payload:mcp_configured",
+            "mcp_preflight": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result",
+            "mcp_configured"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Check the MCP setup contract and remembered FFmpeg path before continuing. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.mcp_preflight",
+      "maxRetries": 1,
+      "name": "Validate MCP Prerequisites",
+      "outputPath": "mcp_preflight",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"mcp_preflight\") and ctx:get(\"mcp_preflight\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.mcp_setup_check",
+      "workflowPhase": "03 Mode, MCP, and CLI runtime"
+    },
+    "transition.mcp_ready": {
+      "$kind": "expr",
+      "description": "Existing MCP configuration is usable.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"mcp_configured\") and ctx:get(\"mcp_configured\") == true) == true"
+      },
+      "id": "transition.mcp_ready",
+      "name": "MCP Ready",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 100,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.single_check_input_kind",
+      "workflowPhase": "03 Mode, MCP, and CLI runtime"
+    },
+    "transition.mcp_translate": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "mcp.call.mcp_translate",
+        "parameters": {
+          "outputBindings": {
+            "translated_groups": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Invoke the subtitle MCP translate tool once using client sampling. Check the tool response and return evidence of the completed translation. Stop on a sampling error without an HTTP fallback.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.mcp_translate",
+      "maxRetries": 1,
+      "name": "Translate Through MCP",
+      "outputPath": "translated_groups",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"translated_groups\") and ctx:get(\"translated_groups\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "mcpCall",
+      "targetNodeId": "state.merge_translation",
+      "workflowPhase": "07 Translation"
+    },
+    "transition.merge_translation": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.merge_translation",
+        "parameters": {
+          "outputBindings": {
+            "final_subtitle_path": "$result",
+            "single_result": "$payload:single_result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result",
+            "single_result"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Use the completed translation without a second model request. Compare the final SRT with the chosen source before delivery. Check cue count, indices, order, timestamps, nonempty text and requested language. Preserve segmentation unless explicitly authorized. Withhold malformed or partial output. Write the validation record outside the skill. For media requests verify the requested sidecar copy. Return the absolute SRT path in result and the validation record path in single_result.evidence. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.merge_translation",
+      "maxRetries": 1,
+      "name": "Merge Translated Groups",
+      "outputPath": "final_subtitle_path",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:nonblank(\"final_subtitle_path\") and ctx:nonblank(\"single_result.evidence\")) == true"
+      },
+      "priority": 100,
+      "publishesOutputFamilies": [
+        "final_subtitle_path"
+      ],
+      "satisfiesGateIds": [
+        "gate.final_subtitle"
+      ],
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.mux_check",
+      "workflowPhase": "07 Translation"
+    },
+    "transition.model_translate": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "model.review.model_translate",
+        "parameters": {
+          "outputBindings": {
+            "translated_groups": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Run translate once using the verified Rust subtitle CLI and the full configured provider URL. Wait for all units and retries. Retain original cue order regardless of completion order. Return evidence of the completed translation for final checks. Keep authentication headers private.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.model_translate",
+      "maxRetries": 1,
+      "name": "Translate Via Rust CLI",
+      "outputPath": "translated_groups",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"translated_groups\") and ctx:get(\"translated_groups\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "modelThink",
+      "targetNodeId": "state.merge_translation",
+      "workflowPhase": "07 Translation"
+    },
+    "transition.mux_output": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.mux_output",
+        "parameters": {
+          "outputBindings": {
+            "mux_result": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Persist the optional muxed media artifact. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.mux_output",
+      "maxRetries": 1,
+      "name": "Mux Subtitle Into Media",
+      "outputPath": "mux_result",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"mux_result\") and ctx:get(\"mux_result\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.emit_single_summary",
+      "workflowPhase": "08 Delivery and completion"
+    },
+    "transition.need_mux_output": {
+      "$kind": "expr",
+      "description": "Optional mux output path has been requested.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"mux_requested\") and ctx:get(\"mux_requested\") == true) == true"
+      },
+      "id": "transition.need_mux_output",
+      "name": "Mux Requested",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 100,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.mux_output",
+      "workflowPhase": "08 Delivery and completion"
+    },
+    "transition.need_timing_check": {
+      "$kind": "expr",
+      "description": "Timing validation is required before accepting the downloaded subtitle.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"timing_check_required\") and ctx:get(\"timing_check_required\") == true) == true"
+      },
+      "id": "transition.need_timing_check",
+      "name": "Need Timing Check",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 100,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.subtitle_timing_check",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "transition.normalize_request": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.normalize_request",
+        "parameters": {
+          "outputBindings": {
+            "input_extension": "$payload:input_extension",
+            "mux_requested": "$payload:mux_requested",
+            "normalized_request": "$result",
+            "run_id": "$payload:run_id"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result",
+            "run_id",
+            "input_extension",
+            "mux_requested"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Normalize input, target language, output naming policy, and run-id seed. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.normalize_request",
+      "maxRetries": 1,
+      "name": "Normalize Request",
+      "outputPath": "normalized_request",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"normalized_request\") and ctx:get(\"normalized_request\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.ensure_cli_runtime",
+      "workflowPhase": "01 Intake and routing"
+    },
+    "transition.ocr_bitmap_subtitle_frames": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.ocr_bitmap_subtitle_frames",
+        "parameters": {
+          "outputBindings": {
+            "source_subtitle": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Verify the source SRT from the same extraction. CLI uses the configured vision endpoint after its health check. MCP uses client sampling. Require a complete cue mapping, valid times and nonempty text. Never retry a dispatched operation through the other transport. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.ocr_bitmap_subtitle_frames",
+      "maxRetries": 1,
+      "name": "OCR Bitmap Subtitle Frames",
+      "outputPath": "source_subtitle",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"source_subtitle\") and ctx:get(\"source_subtitle\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.group_translation_input",
+      "workflowPhase": "06 Embedded and bitmap sources"
+    },
+    "transition.opensubtitles_auth_check": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.opensubtitles_auth_check",
+        "parameters": {
+          "outputBindings": {
+            "opensubtitles_auth_ready": "$payload:opensubtitles_auth_ready",
+            "opensubtitles_auth_state": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result",
+            "opensubtitles_auth_ready"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Check whether cached OpenSubtitles credentials are ready before continuing. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.opensubtitles_auth_check",
+      "maxRetries": 1,
+      "name": "Validate OpenSubtitles Auth",
+      "outputPath": "opensubtitles_auth_state",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"opensubtitles_auth_state\") and ctx:get(\"opensubtitles_auth_state\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.opensubtitles_auth_check",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "transition.opensubtitles_auth_missing": {
+      "$kind": "expr",
+      "description": "Pause for an external auth login when cached OpenSubtitles credentials are missing or expired.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (not ctx:has(\"opensubtitles_auth_ready\") or ctx:get(\"opensubtitles_auth_ready\") ~= true) == true"
+      },
+      "id": "transition.opensubtitles_auth_missing",
+      "name": "OpenSubtitles Relogin Required",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 90,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.ask_opensubtitles_auth_relogin",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "transition.opensubtitles_auth_ready": {
+      "$kind": "expr",
+      "description": "Continue to OpenSubtitles search when cached credentials are still usable.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"opensubtitles_auth_ready\") and ctx:get(\"opensubtitles_auth_ready\") == true) == true"
+      },
+      "id": "transition.opensubtitles_auth_ready",
+      "name": "OpenSubtitles Auth Ready",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 100,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.opensubtitles_search",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "transition.opensubtitles_candidates_found": {
+      "$kind": "expr",
+      "description": "Proceed to explicit adoption decision when candidates exist.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"opensubtitles_candidate_count\") and ctx:get(\"opensubtitles_candidate_count\") > 0) == true"
+      },
+      "id": "transition.opensubtitles_candidates_found",
+      "name": "Candidates Found",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 100,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.ask_candidate_adoption",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "transition.opensubtitles_candidates_missing": {
+      "$kind": "expr",
+      "description": "Fall back to embedded subtitle extraction when OpenSubtitles returns no usable candidate.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (not ctx:has(\"opensubtitles_candidate_count\") or ctx:get(\"opensubtitles_candidate_count\") == 0) == true"
+      },
+      "id": "transition.opensubtitles_candidates_missing",
+      "name": "No Candidates",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 90,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.select_source_subtitle_track",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "transition.opensubtitles_search": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.opensubtitles_search",
+        "parameters": {
+          "outputBindings": {
+            "opensubtitles_candidate_count": "$payload:opensubtitles_candidate_count",
+            "opensubtitles_search_result": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result",
+            "opensubtitles_candidate_count"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Search OpenSubtitles in strict serial order using deterministic query fallbacks. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.opensubtitles_search",
+      "maxRetries": 1,
+      "name": "Search OpenSubtitles",
+      "outputPath": "opensubtitles_search_result",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"opensubtitles_search_result\") and ctx:get(\"opensubtitles_search_result\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.opensubtitles_candidate_check",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "transition.probe_media": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.probe_media",
+        "parameters": {
+          "outputBindings": {
+            "has_target_subtitle": "$payload:has_target_subtitle",
+            "probe_result": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result",
+            "has_target_subtitle"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Probe embedded subtitles and detect whether the target language already exists. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.probe_media",
+      "maxRetries": 1,
+      "name": "Probe Media",
+      "outputPath": "probe_result",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"probe_result\") and ctx:get(\"probe_result\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.target_track_check",
+      "workflowPhase": "04 Media and FFmpeg checks"
+    },
+    "transition.read_localpaths": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.read_localpaths",
+        "parameters": {
+          "outputBindings": {
+            "localpaths_memory": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Load remembered local runtime paths before probing or extraction. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.read_localpaths",
+      "maxRetries": 1,
+      "name": "Read Local Paths",
+      "outputPath": "localpaths_memory",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"localpaths_memory\") and ctx:get(\"localpaths_memory\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.execution_profile_gate",
+      "workflowPhase": "01 Intake and routing"
+    },
+    "transition.route_batch_request": {
+      "$kind": "expr",
+      "description": "Queue-driven repetition of the same single-item subtitle pipeline for folder, season, series, or library processing.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"request_kind\") and ctx:get(\"request_kind\") == \"batch\") == true"
+      },
+      "id": "transition.route_batch_request",
+      "name": "Batch Request",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 100,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.batch_init",
+      "workflowPhase": "01 Intake and routing"
+    },
+    "transition.route_cli_mode": {
+      "$kind": "expr",
+      "description": "Use CLI fallback policy when mode is not mcp.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (not ctx:has(\"mode\") or ctx:get(\"mode\") ~= \"mcp\") == true"
+      },
+      "id": "transition.route_cli_mode",
+      "name": "CLI Mode",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 90,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.single_check_input_kind",
+      "workflowPhase": "03 Mode, MCP, and CLI runtime"
+    },
+    "transition.route_mcp_mode": {
+      "$kind": "expr",
+      "description": "Use MCP-first policy when mode is explicitly mcp.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"mode\") and ctx:get(\"mode\") == \"mcp\") == true"
+      },
+      "id": "transition.route_mcp_mode",
+      "name": "MCP Mode",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 100,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.mcp_preflight",
+      "workflowPhase": "03 Mode, MCP, and CLI runtime"
+    },
+    "transition.route_single_request": {
+      "$kind": "expr",
+      "description": "Single input orchestration path.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (not ctx:has(\"request_kind\") or ctx:get(\"request_kind\") ~= \"batch\") == true"
+      },
+      "id": "transition.route_single_request",
+      "name": "Single Request",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 90,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.check_mode",
+      "workflowPhase": "01 Intake and routing"
+    },
+    "transition.select_source_subtitle_track": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.select_source_subtitle_track",
+        "parameters": {
+          "outputBindings": {
+            "selected_source_is_bitmap": "$payload:selected_source_is_bitmap",
+            "selected_source_track": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result",
+            "selected_source_is_bitmap"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Choose the embedded source subtitle track that will be used for fallback extraction. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.select_source_subtitle_track",
+      "maxRetries": 1,
+      "name": "Select Embedded Source Track",
+      "outputPath": "selected_source_track",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"selected_source_track\") and ctx:get(\"selected_source_track\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.source_subtitle_kind_check",
+      "workflowPhase": "06 Embedded and bitmap sources"
+    },
+    "transition.single_is_media": {
+      "$kind": "expr",
+      "description": "Media-driven probe/search/extract path.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (not ctx:has(\"input_extension\") or ctx:get(\"input_extension\") ~= \".srt\") == true"
+      },
+      "id": "transition.single_is_media",
+      "name": "Input Is Media",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 90,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.ffmpeg_preflight",
+      "workflowPhase": "04 Media and FFmpeg checks"
+    },
+    "transition.single_is_srt": {
+      "$kind": "expr",
+      "description": "Translation-only path for subtitle input.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"input_extension\") and ctx:get(\"input_extension\") == \".srt\") == true"
+      },
+      "id": "transition.single_is_srt",
+      "name": "Input Is SRT",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 100,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.group_translation_input",
+      "workflowPhase": "04 Media and FFmpeg checks"
+    },
+    "transition.skip_mux_output": {
+      "$kind": "expr",
+      "description": "Skip muxing when no mux output is requested.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (not ctx:has(\"mux_requested\") or ctx:get(\"mux_requested\") ~= true) == true"
+      },
+      "id": "transition.skip_mux_output",
+      "name": "No Mux Requested",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 90,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.emit_single_summary",
+      "workflowPhase": "08 Delivery and completion"
+    },
+    "transition.skip_timing_check": {
+      "$kind": "expr",
+      "description": "Proceed directly when no timing validation is required.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (not ctx:has(\"timing_check_required\") or ctx:get(\"timing_check_required\") ~= true) == true"
+      },
+      "id": "transition.skip_timing_check",
+      "name": "Skip Timing Check",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 90,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.downloaded_language_check",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "transition.source_subtitle_is_bitmap": {
+      "$kind": "expr",
+      "description": "Use frame extraction and OCR when the selected embedded source subtitle is image-based.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"selected_source_is_bitmap\") and ctx:get(\"selected_source_is_bitmap\") == true) == true"
+      },
+      "id": "transition.source_subtitle_is_bitmap",
+      "name": "Bitmap Subtitle Track",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 100,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.export_bitmap_subtitle_stream",
+      "workflowPhase": "06 Embedded and bitmap sources"
+    },
+    "transition.source_subtitle_is_text": {
+      "$kind": "expr",
+      "description": "Use normal embedded subtitle extraction when the selected source track already carries text cues.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (not ctx:has(\"selected_source_is_bitmap\") or ctx:get(\"selected_source_is_bitmap\") ~= true) == true"
+      },
+      "id": "transition.source_subtitle_is_text",
+      "name": "Text Subtitle Track",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 90,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.local_extract_route",
+      "workflowPhase": "06 Embedded and bitmap sources"
+    },
+    "transition.subtitle_timing_check": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.subtitle_timing_check",
+        "parameters": {
+          "outputBindings": {
+            "timing_ok": "$payload:timing_ok",
+            "timing_result": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result",
+            "timing_ok"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Compare subtitle timing with source media before accepting a low-confidence candidate. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.subtitle_timing_check",
+      "maxRetries": 1,
+      "name": "Run Subtitle Timing Check",
+      "outputPath": "timing_result",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"timing_result\") and ctx:get(\"timing_result\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.timing_check_result",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "transition.target_track_exists": {
+      "$kind": "expr",
+      "description": "Early completion branch when the target subtitle is already present.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"has_target_subtitle\") and ctx:get(\"has_target_subtitle\") == true) == true"
+      },
+      "id": "transition.target_track_exists",
+      "name": "Target Track Exists",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 100,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.emit_single_summary",
+      "workflowPhase": "04 Media and FFmpeg checks"
+    },
+    "transition.target_track_missing": {
+      "$kind": "expr",
+      "description": "Continue to auth validation before search/download or extraction flow when no target subtitle exists.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (not ctx:has(\"has_target_subtitle\") or ctx:get(\"has_target_subtitle\") ~= true) == true"
+      },
+      "id": "transition.target_track_missing",
+      "name": "Target Track Missing",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 90,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.validate_opensubtitles_auth",
+      "workflowPhase": "04 Media and FFmpeg checks"
+    },
+    "transition.timing_bad": {
+      "$kind": "expr",
+      "description": "Advance to the next candidate when the timing check fails.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (not ctx:has(\"timing_ok\") or ctx:get(\"timing_ok\") ~= true) == true"
+      },
+      "id": "transition.timing_bad",
+      "name": "Timing Rejected",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 90,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.advance_candidate_rank",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "transition.timing_ok": {
+      "$kind": "expr",
+      "description": "Accept the candidate when timing is close enough.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"timing_ok\") and ctx:get(\"timing_ok\") == true) == true"
+      },
+      "id": "transition.timing_ok",
+      "name": "Timing Acceptable",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 100,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.downloaded_language_check",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    },
+    "transition.translate_via_mcp": {
+      "$kind": "expr",
+      "description": "MCP translation-only path.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"mode\") and ctx:get(\"mode\") == \"mcp\") == true"
+      },
+      "id": "transition.translate_via_mcp",
+      "name": "Translate Via MCP",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 100,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.mcp_translate",
+      "workflowPhase": "07 Translation"
+    },
+    "transition.translate_via_model": {
+      "$kind": "expr",
+      "description": "Outer-agent model reasoning path used by CLI translation flow.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (not ctx:has(\"mode\") or ctx:get(\"mode\") ~= \"mcp\") == true"
+      },
+      "id": "transition.translate_via_model",
+      "name": "Translate Via Model",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "priority": 90,
+      "stepKind": "conditionBranch",
+      "targetNodeId": "state.model_translate",
+      "workflowPhase": "07 Translation"
+    },
+    "transition.update_translation_memory": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.update_translation_memory",
+        "parameters": {
+          "outputBindings": {
+            "translation_memory": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Persist grouped translation context before invoking the active translation engine. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.update_translation_memory",
+      "maxRetries": 1,
+      "name": "Update Rolling Translation Memory",
+      "outputPath": "translation_memory",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:has(\"translation_memory\") and ctx:get(\"translation_memory\") ~= nil) == true"
+      },
+      "priority": 100,
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.route_translation_engine",
+      "workflowPhase": "07 Translation"
+    },
+    "transition.write_downloaded_output": {
+      "$kind": "command",
+      "command": {
+        "currentRetryCount": 0,
+        "environmentKey": "",
+        "kind": "tool",
+        "name": "subagent.worker.write_downloaded_output",
+        "parameters": {
+          "outputBindings": {
+            "final_subtitle_path": "$payload:final_subtitle_path",
+            "single_result": "$result"
+          },
+          "projectionMode": "canonical",
+          "requiredInputs": [
+            "result",
+            "final_subtitle_path"
+          ],
+          "resumeOutputKey": "result"
+        }
+      },
+      "currentRetryCount": 0,
+      "description": "Use the accepted target-language download. Compare the final SRT with the chosen source before delivery. Check cue count, indices, order, timestamps, nonempty text and requested language. Preserve segmentation unless explicitly authorized. Withhold malformed or partial output. Write the validation record outside the skill. For media requests verify the requested sidecar copy. Return the validation record path in result.evidence and the absolute SRT path in final_subtitle_path. Named subagent fallback: if the exact named subagent is not registered on this host and on-the-fly registration is not supported, do not use a similar role. Start a generic subagent guided by references/worker.md (its full contents, every batch input, and the reference context) and require the declared output. A read-only role is not valid here. If no capable driver can run, stop and report a plain-language blocker.",
+      "guardExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (true) == true"
+      },
+      "id": "transition.write_downloaded_output",
+      "maxRetries": 1,
+      "name": "Accept Downloaded Target Subtitle",
+      "outputPath": "single_result",
+      "passExpression": {
+        "kind": "predicate",
+        "resultType": "bool",
+        "source": "return (ctx:nonblank(\"final_subtitle_path\") and ctx:nonblank(\"single_result.evidence\")) == true"
+      },
+      "priority": 100,
+      "publishesOutputFamilies": [
+        "final_subtitle_path"
+      ],
+      "satisfiesGateIds": [
+        "gate.final_subtitle"
+      ],
+      "stepKind": "subagentCall",
+      "targetNodeId": "state.emit_single_summary",
+      "workflowPhase": "05 OpenSubtitles search and download"
+    }
+  },
+  "ownerSkillSlug": "subtitle-extractslator",
+  "runId": "template:subtitle-extractslator",
+  "runtimeBinding": "rust-so",
+  "runtimeVersion": "0.5.28",
+  "startNodeId": "state.start",
+  "status": "readyToStart",
+  "taskType": "subtitle_extraction_translation",
+  "templateKind": "so-governed-target-skill",
+  "validation": {
+    "declaredUserOwnedFields": [
+      "input_path",
+      "target_language",
+      "output_path",
+      "ffmpeg_path",
+      "batch_scope",
+      "opensubtitles_credentials",
+      "execution_profile_answer",
+      "mcp_setup_choice",
+      "opensubtitles_relogin_choice",
+      "candidate_adoption_choice",
+      "request_kind",
+      "mode",
+      "use_opensubtitles_candidate"
+    ],
+    "gates": {
+      "gate.final_subtitle": {
+        "description": "A structurally valid final subtitle file exists for the requested target language.",
+        "failureGuidance": {
+          "evidenceReferences": [
+            {
+              "endLine": 14,
+              "path": "assets/so-workflow/contract.json",
+              "quote": "\"final_subtitle\": \"A structurally valid SRT with source cue order and timestamps preserved.\",",
+              "startLine": 14
+            },
+            {
+              "endLine": 34,
+              "path": "assets/so-workflow/contract.json",
+              "quote": "\"structural_validation\": \"Stop on malformed SRT output; do not merge or split cues unless the user explicitly requests it.\",",
+              "startLine": 34
+            }
+          ],
+          "nextAction": "Check the file against its source. Correct any cue or timing mismatch, then return both the path and the validation record on this wait. Do not deliver partial subtitles.",
+          "summary": "The final SRT or the record of its checks is missing."
+        },
+        "instanceBinding": "current_workflow_instance",
+        "passExpression": {
+          "kind": "predicate",
+          "resultType": "bool",
+          "source": "return (ctx:nonblank(\"final_subtitle_path\") and ctx:nonblank(\"single_result.evidence\")) == true"
+        },
+        "requiredHumanReviewableOutputFamilies": [],
+        "requiredMachineReadableOutputFamilies": [],
+        "requiredOutputFamilies": [
+          "final_subtitle_path"
+        ],
+        "valueSemantics": {
+          "final_subtitle_path": "nonEmptyString"
+        }
+      },
+      "gate.run_summary": {
+        "description": "A run summary with source selection, outcome, and output paths exists when the run ends.",
+        "failureGuidance": {
+          "evidenceReferences": [
+            {
+              "endLine": 17,
+              "path": "assets/so-workflow/contract.json",
+              "quote": "\"run_summary\": \"Source selection, translation outcome, output paths, and per-item success or failure details.\"",
+              "startLine": 17
+            }
+          ],
+          "nextAction": "Run the summary step again on the same run before ending, then confirm the summary path is recorded.",
+          "summary": "The run ended without a recorded run summary, so the result cannot be reviewed."
+        },
+        "instanceBinding": "current_workflow_instance",
+        "passExpression": {
+          "kind": "predicate",
+          "resultType": "bool",
+          "source": "return (ctx:nonblank(\"run_summary_path\")) == true"
+        },
+        "requiredHumanReviewableOutputFamilies": [],
+        "requiredMachineReadableOutputFamilies": [],
+        "requiredOutputFamilies": [
+          "run_summary_path"
+        ],
+        "valueSemantics": {
+          "run_summary_path": "nonEmptyString"
+        }
+      }
+    },
+    "reservedRuntimeOwnedFields": [
+      "workflow_file",
+      "event_log_file",
+      "audit_output",
+      "instance_id",
+      "case_id",
+      "run_id",
+      "runtime_version",
+      "compile_feedback_path",
+      "artifact_paths",
+      "queue_state_paths",
+      "gate_evaluation"
+    ],
+    "routes": {
+      "success": {
+        "requiredBlockedGateIds": [],
+        "requiredTerminalGateIds": [
+          "gate.run_summary"
+        ]
+      }
+    }
+  },
+  "version": 0,
+  "workflowKind": "target_skill_business"
+}

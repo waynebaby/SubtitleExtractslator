@@ -1,43 +1,29 @@
-# Binary Missing Recovery
+# Missing executable or failed verification
 
-Use this reference when NativeAOT runtime restore fails or the platform executable is unavailable. The skill source is binary-free; do not copy runtime binaries into the skill folder.
+## Recover a new installation
 
-For SO-governed guide refresh and workflow maintenance, run the extracted SO apphost directly: `so.exe --guide` on Windows or `so --guide` on Unix. The subtitle CLI itself is a RID-specific NativeAOT executable and does not require the .NET runtime.
+Require a published `SubtitleExtractslator.Cli.<rid>` package with `tools/<rid>/runtime.json`. Its `implementation` must be `rust`, its ID, version, RID and entry point must agree with the selected package, and its Base64 SHA-512 must match the executable. The NuGet catalog hash covers the entire archive separately. Downloads, cached copies and explicit updates must pass both checks.
 
-## Official Source
+Older NativeAOT packages use the same name. When only these are available, report the missing Rust release and stop. A development build or candidate package is for standalone or isolated testing only.
 
-Use package channels first. Use the fallback `.nupkg` listed in the chosen package index page only when package feed is unavailable.
+1. In the installed skill directory, check `node --version` (20 or newer) and HTTPS access to `api.nuget.org`. Run `node assets/bootstrap/restore_runtime.cjs`. For proxy support prefer Node.js 22.21+ or 24.5+.
+2. Match the returned `rid` against the [main lock](../assets/so-workflow/so-package-lock.json). The lock pins `Techne.Loom.Runtime.Rust.<rid>` `0.5.28`. The separate `SubtitleExtractslator.Cli.<rid>` version comes from `SKILL.md`. Check both `loom_version` and `cli_version`.
+3. If a cache appears damaged, retry with `--cache-root` pointing to a fresh external directory. Keep any active run's original files intact. Do not place executables inside the skill or install a .NET runtime for the Rust CLI.
+4. Use the absolute `loom` and `cli` paths from the JSON output. Run each with `--guide`. If media tools are missing, follow [local paths](localpaths.md) and set `FFMPEG_BIN_DIR`.
+5. On a failed download or checksum, stop and identify the failed package, RID and exact version. Do not change the channel, substitute .NET or accept an unverified archive. Resume existing sessions only with their original apphost.
+
+## Check NuGet manually
+
+Use the exact flat-container URL for a known version. Lowercase the package ID and normalized version in `https://api.nuget.org/v3-flatcontainer/<id>/<version>/<id>.<version>.nupkg`. For example, the [Linux x64 Loom package](https://api.nuget.org/v3-flatcontainer/techne.loom.runtime.rust.linux-x64/0.5.28/techne.loom.runtime.rust.linux-x64.0.5.28.nupkg) is specific to glibc x64. Do not pick the newest entry from a version list to repair a pinned download.
+
+Verify the archive bytes against the matching NuGet catalog entry's Base64 SHA-512 (`packageHashAlgorithm` and `packageHash`). The Loom lock records the expected hash and size for each RID. Do not append a checksum suffix to the package URL. If the required integrity information is missing or differs, stop before extraction.
+
+If NuGet serves the archive before its registration or catalog entry, the bootstrap keeps the bytes and retries the missing metadata after one and two seconds. A “verification pending” error means the bytes could not be authenticated yet. Retry the same version later. The skill does not install those bytes or switch Loom hosts.
 
 <!-- release-links:start -->
-- Project URL: [waynebaby/SubtitleExtractslator](https://github.com/waynebaby/SubtitleExtractslator)
-- Stable index: [packages.released.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.md)
-- Beta index: [packages.beta.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.md)
-- Runtime fallback .nupkg links are maintained inside the package index pages above.
+- [Subtitle stable packages](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.md)
+- [Subtitle beta packages](https://github.com/waynebaby/SubtitleExtractslator/blob/development/packages.beta.md)
+- [Loom stable packages](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md)
 <!-- release-links:end -->
 
-## Verify Runtime Integrity
-
-1. Run `assets/bootstrap/restore_runtime.py --channel <metadata.channel>` using Python 3.
-1. Confirm the resolved package ID matches the detected host RID, for example `SubtitleExtractslator.Cli.win-arm64`.
-1. Confirm the package contains `tools/<rid>/SubtitleExtractslator.Cli[.exe]` and its SHA-512 sidecar verified.
-1. Run the resolved native executable with `--guide`.
-1. If guide output succeeds, runtime is considered healthy.
-
-## If Python or Network Access Is Missing
-
-1. The bootstrap requires Python 3 and outbound HTTPS access to `api.nuget.org` to check the channel version.
-1. If Python is unavailable, install Python 3 or manually download the exact host-RID `.nupkg` and matching `.sha512` asset from the selected fallback release.
-1. Verify the SHA-512 sidecar before extracting `tools/<rid>/` outside the skill folder.
-1. Do not install the .NET runtime or SDK to execute the NativeAOT CLI.
-
-## Recovery Flow
-
-1. Confirm the skill's `metadata.channel` is `stable` or `beta` and the host maps to a supported RID.
-1. Retry `assets/bootstrap/restore_runtime.py --channel <metadata.channel>`.
-1. If NuGet is unavailable, use the exact RID/version `.nupkg` and `.sha512` fallback assets listed for the matching channel.
-1. Verify the sidecar, then extract the package's `tools/<rid>/` payload outside the skill folder.
-1. Run the native executable with `--guide`, then retry a minimal `probe` or `subtitle auth status` command.
-1. If FFmpeg is still missing, follow `references/localpaths.md` and set `FFMPEG_BIN_DIR`.
-
-
-
+Return to [Rust setup and handoff](rust-stable.md) after both guides pass.

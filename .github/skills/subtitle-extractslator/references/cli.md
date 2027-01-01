@@ -1,26 +1,25 @@
 # CLI Reference
 
-This file is skill-facing runtime contract only.
+For new installations, check the [Rust subtitle package requirements](binary-missing.md) before startup.
 
 ## Runtime Package Source
 
-1. The `subtitle-extractslator/` skill source is binary-free and does not ship `./assets/bin/` or a skill ZIP.
-2. Before every skill run, execute `assets/bootstrap/restore_runtime.py --channel <metadata.channel>` using Python 3. The helper detects the host RID, checks that channel's latest `SubtitleExtractslator.Cli.<rid>` NuGet version, verifies its SHA-512 sidecar, and prints the absolute native executable path.
-3. The helper downloads only when the versioned local cache is missing. Do not invoke `dotnet restore` or install the .NET runtime for the CLI package.
-4. If NuGet is unavailable, stop with the restore error and use the exact-version `.nupkg` fallback listed in the selected channel index after verifying its SHA-512 sidecar.
+1. From the installed skill directory run `node assets/bootstrap/restore_runtime.cjs` with Node.js 20+. Read `cli` and `cli_version` from its JSON output. The command also returns `loom`, `loom_version` and `rid` for [workflow execution](rust-stable.md).
+2. The subtitle executable comes from `SubtitleExtractslator.Cli.<rid>` at the version and channel recorded in `SKILL.md`. The [Loom lock](../assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.28` independently. Use `--update` only when intentionally checking for a newer subtitle CLI.
+3. Keep the verified cache outside the binary-free skill. No .NET installation is needed to run the native CLI. On a download or catalog SHA-512 failure, follow [recovery checks](binary-missing.md) and keep the current run's original host.
 
 ## Runtime Entry
 
 Execution path rules:
 
-1. Use the absolute native executable path printed by the bootstrap as `<cli_entry>`.
+1. Use the absolute Rust executable path from `cli` as `<cli_entry>`.
 2. Do not scan the skill folder for runtime binaries.
 3. Quote paths with spaces.
 
 Quick check:
 
 1. Resolve `<cli_entry>` by running the bootstrap before other CLI work.
-2. Run: `<cli_entry> --help`
+2. Run `<cli_entry> --guide` first and confirm it identifies a Rust executable. Check `--version` against `cli_version` and inspect `--capabilities` for the commands and MCP tools. Use `--help` for syntax.
 
 Endpoint readiness rule:
 
@@ -82,8 +81,8 @@ Platform command rule:
 
 1. Auth notes:
 
-- `login` is the only write operation.
-- `clear` is the only delete operation.
+- `login` saves new credentials. `status` reads only the primary file.
+- `aquire`, search and download can copy a legacy cache from the current directory when the primary file is absent. `clear` deletes both files. See [OpenSubtitles](opensubtitles.md).
 - Password prompt hides keystrokes when interactive input is used.
 
 1. Extract:
@@ -95,7 +94,7 @@ Platform command rule:
 - If a Chinese embedded track is expected, try `prefer=zh` first and then `prefer=chi` before declaring embedded Chinese unavailable.
 - If no usable embedded track exists, continue with local subtitle discovery and then OpenSubtitles fallback instead of treating extraction failure as a batch-stopping error.
 
-1. Translate (CLI only):
+1. Translate with the CLI. The MCP `translate` tool uses sampling.
 
 - `<cli_entry> --mode cli translate --input "movie.en.srt" --lang zh --output "movie.zh.srt" [--cues-per-group <n>] [--body-size <n>] [--llm-retry-count <n>]`
 
@@ -105,11 +104,11 @@ Platform command rule:
 
 ## Environment Variables
 
-All variables below are optional; defaults are listed. `--env "KEY=VALUE;..."` overrides any of them for a single command.
+Use `--env "KEY=VALUE;..."` for per-command CLI overrides. Set `SUBTITLEEXTRACTSLATOR_CLI_LOG` and `SUBTITLEEXTRACTSLATOR_MCP_LOG` before launching the process. Log selection precedes CLI overrides and MCP has its own startup path.
 
 ### LLM / OCR endpoint
 
-1. `LLM_ENDPOINT`: OpenAI-compatible endpoint used for translation and bitmap OCR. May be a base URL (`http://host:port/v1`) or a full chat-completions URL. Bitmap OCR requires a vision-capable model. The health check derives the models URL by stripping known chat suffixes (`/chat/completions`, `/completions`, `/responses`, `/messages`, `/api/v1/chat`, `/v1/chat`, `/api/chat`, `/chat`, `/generate`) and appending `/models`.
+1. `LLM_ENDPOINT`: OpenAI-compatible endpoint used for translation and bitmap OCR. Set the full POST URL with the correct port, for example `http://127.0.0.1:8080/v1/chat/completions`. The CLI uses this URL as given and preserves the query when deriving the health URL. Bitmap OCR requires a vision-capable model. The health check derives the models URL by stripping known chat suffixes (`/chat/completions`, `/completions`, `/responses`, `/messages`, `/api/v1/chat`, `/v1/chat`, `/api/chat`, `/chat`, `/generate`) and appending `/models`.
 2. `LLM_MODEL`: model id. Default `qwen3.5-9b-uncensored-hauhaucs-aggressive`. Bitmap OCR requires a vision-capable model.
 3. `LLM_API_TYPE`: `openai` (default) or `claude`.
 4. `LLM_AUTH_TYPE`: `none`, `key`, or `azure-rbac`. Inferred from endpoint and key when unset.
@@ -117,19 +116,25 @@ All variables below are optional; defaults are listed. `--env "KEY=VALUE;..."` o
 6. `LLM_ANTHROPIC_VERSION`: Anthropic API version header (claude API type).
 7. `LLM_AZURE_SCOPE`: Azure scope. Default `https://cognitiveservices.azure.com/.default`.
 8. `LLM_MAX_TOKENS`: default 2048.
-9. `LLM_REASONING`: `off|low|medium|high|on`. Bitmap OCR ignores it (fixed fallback `off` -> `low` -> unset).
+9. `LLM_REASONING`: `off|low|medium|high|on`. Bitmap OCR ignores it. PGS HTTP requests try `off`, then `low`, then omit reasoning. DVD HTTP batches omit reasoning. MCP uses sampling.
 10. `LLM_SYSTEM_PROMPT`: custom translation system prompt.
 11. `LLM_RETRY_COUNT`: per-request retry count. Default 3, clamp 1..20. Also drives bitmap OCR batch count-validation retries.
 
+For `azure-rbac`, the Rust SDK supports service principals using a client secret or certificate, workload identity, managed identity, Azure CLI and Azure Developer CLI. Visual Studio, Azure PowerShell, desktop shared-cache and username/password sign-in alone are insufficient. Keep secrets out of command examples, logs and workspace configuration.
+
 ### Bitmap OCR (PGS and VOBSub)
 
-`SUBTITLEEXTRACTSLATOR_BITMAP_OCR_*` names take precedence; the legacy `SUBTITLEEXTRACTSLATOR_PGS_OCR_*` names keep working as fallbacks.
+For authenticated vision requests set `LLM_ENDPOINT` explicitly. An OpenAI-compatible key uses `Authorization: Bearer` on the configured endpoint. Azure OpenAI key authentication uses `api-key`. Azure RBAC uses an access token. Use `LLM_AUTH_TYPE=none` for anonymous requests. The default and fallback OCR endpoints receive no ambient credentials. MCP sampling stays separate.
 
-1. `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_ENDPOINT` (fallback `SUBTITLEEXTRACTSLATOR_PGS_OCR_ENDPOINT`): OCR chat-completions URL, used only when `LLM_ENDPOINT` is unset.
-2. `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_MODEL` (fallback `SUBTITLEEXTRACTSLATOR_PGS_OCR_MODEL`): used only when `LLM_MODEL` is unset.
+DVD streams produce one cue per complete subpicture. Verify any multi-packet unit against decoded frame timing before OCR. Raw PGS SUP files retain their original timestamps. Deduplicate identical images for OCR only.
+
+Choose the endpoint and model independently. Use the first nonblank value in this order for each setting, starting with the global LLM value, then the BITMAP value and finally the legacy PGS value. For numeric OCR settings, invalid or nonpositive values use the default.
+
+1. `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_ENDPOINT` (fallback `SUBTITLEEXTRACTSLATOR_PGS_OCR_ENDPOINT`): OCR chat-completions URL, used only when `LLM_ENDPOINT` is unset or blank. Default `http://localhost:1234/v1/chat/completions`.
+2. `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_MODEL` (fallback `SUBTITLEEXTRACTSLATOR_PGS_OCR_MODEL`): used only when `LLM_MODEL` is unset or blank.
 3. `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_TIMEOUT_SECONDS` (fallback `SUBTITLEEXTRACTSLATOR_PGS_OCR_TIMEOUT_SECONDS`): per-request timeout. Default 120, clamp 5..600.
 4. `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_BATCH_SIZE` (fallback `SUBTITLEEXTRACTSLATOR_PGS_OCR_BATCH_SIZE`): VOBSub CLI OCR images per request. Default 8, clamp 1..20.
-5. `SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES`: PGS-branch cap on cues sent to OCR. Default 160, clamp 1..2000. The VOBSub branch is NOT capped: its cue count must equal the packet count.
+5. `SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES`: PGS-branch cap on cues sent to OCR. Default 160, clamp 1..2000. VobSub is uncapped. Its cue count must match the number of complete subpictures.
 
 ### Other
 
@@ -138,7 +143,7 @@ All variables below are optional; defaults are listed. `--env "KEY=VALUE;..."` o
 3. `SUBTITLEEXTRACTSLATOR_TRANSLATION_BODY_SIZE`: default 20.
 4. `SUBTITLEEXTRACTSLATOR_TRANSLATION_PARALLELISM`: translation / OCR batch parallelism. Default 4, clamp 1..32.
 5. `SUBTITLEEXTRACTSLATOR_CLI_LOG` / `SUBTITLEEXTRACTSLATOR_MCP_LOG`: set `false` to disable runtime logs.
-6. `SUBTITLEEXTRACTSLATOR_DUMP_PROMPT`: debug prompt dumps for translation.
+6. HTTP translation automatically records diagnostic Markdown under `<temp-root>/translatehistory`. The historical `SUBTITLEEXTRACTSLATOR_DUMP_PROMPT` setting has no effect.
 7. `FFMPEG_BIN_DIR`: directory containing both `ffmpeg` and `ffprobe`.
 8. `OPENSUBTITLES_MOCK`: when set, generates mock OpenSubtitles candidates (testing only).
 
@@ -152,12 +157,16 @@ Before bitmap OCR (CLI mode) and translation (CLI mode), the runtime performs a 
 4. OCR only: if the server reports `input_modalities` (top level or under `architecture`), it must include `image`.
 5. Translation checks endpoint reachability only (any HTTP answer counts as listening); model-list validation is OCR-only to stay compatible with servers that do not expose `/models`.
 
+For translation, the health request uses the same key headers as generation. OpenAI uses Bearer, Claude uses `x-api-key` with `anthropic-version`, and Azure OpenAI in key mode uses `api-key`. Configure the final URL for providers with custom key headers, since those requests disable redirects. Anonymous and Azure RBAC preflights send no credentials. RBAC obtains a token for generation.
+
 ## Batch Input Rules
 
 1. UTF-8 text file.
 2. One input path per line.
 3. Empty lines and lines starting with `#` are ignored.
 4. Output suffix defaults to `.<lang>.srt` when `--output-suffix` is omitted.
+5. The CLI reserves the input list, each source path and earlier outputs. It skips symbolic link destinations and uses `.2`, `.3` and subsequent numbers before the suffix to avoid collisions. Check `Items[].OutputPath` for the actual name.
+6. A file with no parsed cues fails without writing the target. Other items continue. A valid timed cue may contain empty dialogue.
 
 ## Long-Running Batch Queue State
 

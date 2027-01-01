@@ -1,8 +1,32 @@
 # SubtitleExtractslator Skill Build and Installation
 
+The bootstrap checks the NuGet catalog SHA-512 and verifies the Rust executable against `tools/<rid>/runtime.json`. A missing or incompatible subtitle package stops startup. For standalone development, run `cargo run --locked -- --guide` from the repository root.
+
 This document follows the repository skill layout and runtime packaging contract.
 
-The skill is installed from the GitHub repository. Stable and Beta releases publish only RID-specific NativeAOT NuGet runtime packages; they do not publish skill ZIPs or place binaries inside `.github/skills/subtitle-extractslator/`.
+The skill is installed from the GitHub repository. The release workflows target RID-specific Rust NuGet runtime packages. The skill directory remains binary-free.
+
+## Local Rust candidate
+
+Work from the repository root on Linux x64 with glibc. Install stable Rust with Cargo, a C toolchain, Make, Perl, Python 3.10+, FFmpeg and FFprobe. The NuGet pack step uses the .NET 9 SDK only as a build tool. The following version is an example for local tests. These commands do not push a branch, create a release or publish a package.
+
+```bash
+cargo test --locked
+version=0.2.10-beta
+package="artifacts/nuget/linux-x64/SubtitleExtractslator.Cli.linux-x64.$version.nupkg"
+python3 scripts/pack_rust.py linux-x64 "$version"
+python3 scripts/verify_native_beta.py "$package" "$version"
+```
+
+The packer compares the executable bytes with Cargo output and checks the Rust manifest in `tools/linux-x64/`. It runs the unpacked executable to verify the version, CLI capabilities, MCP handshake and seven tools. The native smoke test adds a generated media file, FFmpeg extraction, timing and MCP error checks. Use [service fixtures](development-and-operations.md#6-test-and-verification-strategy) for offline provider tests.
+
+To exercise the installed skill separately, use Node.js 20+ and HTTPS access for the existing locked SO host. In the same shell run the following command.
+
+```bash
+python3 scripts/verify_candidate.py "$package" "$version"
+```
+
+Only a temporary skill copy gets the test version. The harness simulates the subtitle NuGet catalog and signature entry, compares the resolved `cli` bytes to the local package, then checks the existing workflow integration. This test cannot establish public NuGet availability or authenticity. Never copy the test feed or its metadata into an installation.
 
 ## Skill Folder
 
@@ -14,30 +38,31 @@ Required file:
 
 - `.github/skills/subtitle-extractslator/SKILL.md`
 
-Optional resources used here:
+Keep the installed skill tree intact. New sessions need these assets under the skill root.
 
-- `.github/skills/subtitle-extractslator/references/commands.md`
-- `.github/skills/subtitle-extractslator/references/troubleshooting.md`
-- `.github/skills/subtitle-extractslator/assets/so-workflow/skill-plan.md`
-- `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`
-- `.github/skills/subtitle-extractslator/assets/so-workflow/audit/`
+- [Bootstrap and supporting modules](../.github/skills/subtitle-extractslator/assets/bootstrap/)
+- [Runtime references](../.github/skills/subtitle-extractslator/references/)
+- [Lua template](../.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.lua.json) and [contract](../.github/skills/subtitle-extractslator/assets/so-workflow/contract.lua.json)
+- [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) for the public NuGet package `Techne.Loom.Runtime.Rust.<rid>` `0.5.28`
+
+The [Loom stable index](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md) and [Rust setup and handoff](../.github/skills/subtitle-extractslator/references/rust-stable.md) describe the host. Preserve the [historical .NET lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.released.json) and legacy template. Continue existing sessions with their original apphost and files.
 
 No README is placed inside the skill folder.
 
 Binary-free rule:
 
 1. Do not ship `.github/skills/subtitle-extractslator/assets/bin/` in the final skill package.
-2. Do not publish a skill ZIP. Install the skill source from the repository:
+2. After the selected channel has a verified Rust package, install the skill source from the repository. Keep the source directory intact.
    - Stable: `npx skills add waynebaby/SubtitleExtractslator --skill subtitle-extractslator`
    - Beta: install from the `development` branch of this repository.
-3. Before skill work, run `assets/bootstrap/restore_runtime.py --channel <metadata.channel>` with Python 3. It resolves and restores the host RID package from NuGet.
-4. If NuGet is unavailable, use the exact RID `.nupkg` and `.sha512` fallback assets from the selected channel release.
+3. From the installed skill root run `node assets/bootstrap/restore_runtime.cjs` with Node.js 20+ and NuGet HTTPS access. The default subtitle CLI version comes from `SKILL.md`. `--update` explicitly requests a newer CLI. Loom stays locked independently.
+4. The bootstrap verifies the exact NuGet archives against catalog SHA-512. Read `loom`, `cli`, `loom_version`, `cli_version` and `rid` from its JSON. Run both absolute executables with `--guide` before starting. On failure see [recovery steps](../.github/skills/subtitle-extractslator/references/binary-missing.md).
 
 The runtime package IDs follow `SubtitleExtractslator.Cli.<rid>` and are published at one shared version per channel release set. Supported RIDs are:
 
 `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `linux-musl-x64`, `linux-musl-arm64`, `osx-x64`, and `osx-arm64`.
 
-`linux-arm` (32-bit) is not included in NativeAOT releases.
+`linux-arm` (32-bit) is not included in Rust releases.
 
 ## NuGet Trusted Publishing
 
@@ -51,7 +76,7 @@ Both publish jobs request `id-token: write`. GitHub Release fallback assets rema
 Package indexes:
 
    - `https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.md`
-   - `https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.md`
+   - `https://github.com/waynebaby/SubtitleExtractslator/blob/development/packages.beta.md`
 
 ## Build Locally (Contributor Path)
 
@@ -79,7 +104,7 @@ cp -R ./.github/skills/subtitle-extractslator/assets/bootstrap/* ./tmp/skill/sub
 
 ## Runtime Package Build Examples
 
-From repository root, build and pack one RID-specific NativeAOT NuGet package:
+Use a runner matching the RID, Cargo, Python 3, PowerShell and the .NET SDK for packaging. The helper builds the Rust executable via `scripts/pack_rust.py` and uses `scripts/RustRuntime.csproj` only for NuGet packaging. The example version is for local testing.
 
 ```powershell
 ./scripts/pack-rid-runtime.ps1 -Rid win-x64 -PackageVersion 0.1.0 -OutputRoot artifacts
@@ -89,10 +114,12 @@ From repository root, build and pack one RID-specific NativeAOT NuGet package:
 pwsh -NoProfile -File ./scripts/pack-rid-runtime.ps1 -Rid linux-arm64 -PackageVersion 0.1.0 -OutputRoot artifacts
 ```
 
+For reproducible Linux x64 tests, see [Local Rust candidate](#local-rust-candidate). Public NuGet verification remains a separate release step.
+
 ## Validation Checklist
 
 1. `SKILL.md` exists with valid YAML frontmatter.
 2. Skill folder name is kebab-case.
 3. No skill ZIP or `subtitle-extractslator/assets/bin/` is published.
-4. `assets/so-workflow/subtitle-extractslator--so-template.json` exists and is the execution basis.
-5. The bootstrap resolves the selected channel's package for the current RID before invoking the CLI.
+4. The main lock, Lua template and contract agree on the new runtime. The old .NET files remain available.
+5. Verify both package identities and read the matching guides. Use `loom skill start` with the absolute skill root and a new external instance. Verify real result handoffs and `loom skill resume` before stating compatibility.

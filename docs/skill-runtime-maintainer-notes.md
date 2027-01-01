@@ -1,6 +1,6 @@
 # Skill Runtime Maintainer Notes
 
-Last updated: 2026-03-28
+The bootstrap checks the NuGet catalog SHA-512 and verifies the Rust executable against `tools/<rid>/runtime.json`. A missing or incompatible subtitle package stops startup. For standalone development, run `cargo run --locked -- --guide` from the repository root.
 
 ## Scope
 
@@ -8,15 +8,7 @@ This file keeps maintainer-facing runtime details that should not be embedded in
 
 ## Detailed MCP Setup Notes
 
-Runtime acquisition rule:
-
-1. The skill package is binary-free and does not ship `assets/bin/`.
-2. Acquire `SubtitleExtractslator.Cli` from this repository's package index pages:
-
-- `https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.md`
-- `https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.md`
-
-1. Use an absolute DLL path outside the skill folder.
+From a binary-free installation, run `node assets/bootstrap/restore_runtime.cjs` with Node.js 20+. Use the absolute `cli` field in the JSON result for the subtitle MCP process. Confirm that the native executable's `--guide` is readable. Check the selected package in the [stable](../packages.released.md) or [beta](../packages.beta.md) CLI index. Verify server initialization and tool discovery before dispatch, as described in the [MCP reference](../.github/skills/subtitle-extractslator/references/mcp.md).
 
 Agent MCP config target guidance:
 
@@ -40,27 +32,15 @@ Windows snippet example:
 
 Cross-platform command path rule:
 
-1. Run the channel-aware runtime bootstrap first, then use its absolute NativeAOT executable path as the MCP command.
-2. Do not assume `.github/skills` or `.claude/skills` contains runtime binaries.
-3. Package pages are the canonical runtime source; the skill folder only carries contracts and SO artifacts.
+1. The bootstrap returns separate `cli` and `loom` executables. Configure Loom with the `loom` path and `["skill","mcp","stdio"]` arguments.
+2. Keep the verified package cache outside the skill folder. Never substitute an executable from another run.
 
 ## Detailed Governed Runtime Entry
 
-Canonical execution basis for the SO-enhanced skill:
-
-1. Checked-in workflow authority: `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`
-2. Supporting planning source: `.github/skills/subtitle-extractslator/assets/so-workflow/skill-plan.md`
-3. Runtime compile/run audit evidence should stay outside the skill folder.
-
-Official SO guide refresh for governed maintenance:
-
-1. Resolve the selected SO runtime directory.
-2. Run `dotnet so.dll --guide --lang zh-cn`.
-
-Component primitive guide for direct CLI runtime diagnostics:
-
-1. Resolve the current channel's host RID executable with `assets/bootstrap/restore_runtime.py`.
-2. Run `<absolute-path>/SubtitleExtractslator.Cli --guide`.
+1. The [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) selects `Techne.Loom.Runtime.Rust.<rid>` `0.5.28` for new workflows. Check `loom_version` and `rid` against the lock. Check `cli_version` against the skill metadata separately.
+2. Run `loom --guide` and `SubtitleExtractslator.Cli --guide` using the two absolute paths. Use the matching guide and [Lua template](../.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.lua.json).
+3. For new sessions follow [Rust setup and handoff](../.github/skills/subtitle-extractslator/references/rust-stable.md). Use `loom skill start` with the absolute skill root, new external workflow path, context file and operation ID. Keep plans and audit outputs external. A maintainer plan is outside the `compile` input contract.
+4. For resumes preserve the same workflow file, apphost, binding and version. The [historical lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.released.json) records released .NET 0.5.13. Never switch runtime implementations to bypass a failure.
 
 ## Bitmap Subtitle Branch Internals (CLI)
 
@@ -71,7 +51,7 @@ When the selected subtitle codec is bitmap, the extract path is codec-specific:
 1. SUP export (`ffmpeg -c:s copy` to `.sup`)
 2. built-in SUP decode to PNG + timeline
 3. OCR (endpoint health check first, CLI mode only)
-4. SRT emit (cue cap applies: `SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES`)
+4. Apply `SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES` before OCR. Skip empty results and fail if no cues remain.
 
 ### `dvd_subtitle` (VOBSub)
 
@@ -79,20 +59,20 @@ The old "VOBSub -> sup muxer" route is gone: ffmpeg's `sup` muxer only accepts `
 
 1. ffprobe packet timeline: `-select_streams s:<n> -show_entries packet=pts_time,duration_time,size`
 2. Raw subunit dump: `ffmpeg -map 0:s:<n> -c copy -f data subunits.bin` (packets concatenated; total size verified against ffprobe)
-3. Native subunit decode (`VobSubDecoder.cs`, a faithful port of ffmpeg `libavcodec/dvdsubdec.c` semantics: BE16 size prefix, command chain, 2-bit/8-bit RLE, guess_palette) -> one PNG per packet. The bitmap is field-based: offset1 carries even rows, offset2 odd rows, recombined row-interleaved.
-4. Identical frames are SHA-256-deduped for OCR only; cue count stays packet-accurate
+3. Native subunit decode (`src/media/vobsub.rs`, a faithful port of ffmpeg `libavcodec/dvdsubdec.c` semantics: BE16 size prefix, command chain, 2-bit/8-bit RLE, guess_palette) -> one PNG per complete subpicture. The bitmap is field-based: offset1 carries even rows, offset2 odd rows, recombined row-interleaved.
+4. Identical frames are SHA-256-deduped for OCR only; cue count matches complete subpictures
 5. OCR (endpoint health check first, CLI mode only): batched multi-image chat-completions requests with strict "output blocks == input images" validation and `LLM_RETRY_COUNT` retries; MCP mode uses per-image sampling with retry
-6. SRT emit: start = packet `pts_time`, end = `pts_time + duration_time` (or next packet start); monotonic, never merged/split/re-timed
+6. Emit cues in presentation order. For ordinary units use packet timestamps and duration. If a DVD subpicture spans packets, reconstruct it in demux order and require exact byte boundaries, decoded frame counts and matching presentation timestamps. See [media regressions](rust-media.md).
 
 Any decode failure, empty OCR text, or persistent count mismatch is a hard failure with evidence artifacts (`timeline.json`, `manifest.json`, PNG frames) under the vobsub artifact directory; no misaligned or partial SRT is ever written.
 
 Runtime details:
 
 1. Render-overlay screenshot path is disabled; PNG frames come from SUP conversion (PGS) or native subunit decode (VOBSub).
-2. Temp artifacts path default: `Path.GetTempPath()/SubtitleExtractslator` (`pgs` and `vobsub` subdirectories).
+2. Temp artifacts path default: `<OS temp>/SubtitleExtractslator` (`pgs` and `vobsub` subdirectories).
 3. Temp root override env: `SUBTITLEEXTRACTSLATOR_TEMPDIR`.
-4. SUP-to-PNG decode and VOBSub subunit decode are built-in C# (no external converter command).
-5. OCR is built-in C# and calls a local OpenAI-compatible chat completion endpoint.
+4. SUP-to-PNG decode and VOBSub subunit decode are built-in Rust (no external converter command).
+5. Rust sends OCR requests to the configured OpenAI-compatible vision endpoint in CLI mode. MCP delegates sampling to the host.
 6. Before OCR/translation traffic (CLI mode), the runtime health-checks the endpoint via its models URL (see skill `references/cli.md`, Endpoint health check).
 
 OCR environment defaults (full list ships with the skill in `references/cli.md`):
@@ -103,7 +83,4 @@ OCR environment defaults (full list ships with the skill in `references/cli.md`)
 4. `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_BATCH_SIZE` (legacy `SUBTITLEEXTRACTSLATOR_PGS_OCR_BATCH_SIZE`): default `8`, clamp `1..20`
 5. `SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES`: default `160`, clamp `1..2000` (PGS branch only)
 
-Reasoning behavior for OCR:
-
-1. ignores `LLM_REASONING`
-2. fallback order: `off` -> `low` -> unset
+Bitmap OCR ignores `LLM_REASONING`. PGS uses individual HTTP requests with reasoning set to `off`, then `low`, then omitted. DVD HTTP batches omit reasoning. MCP uses one sample per selected PGS image and retries missing text for each distinct DVD image.

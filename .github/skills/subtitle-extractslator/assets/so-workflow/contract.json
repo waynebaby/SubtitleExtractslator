@@ -34,7 +34,7 @@
     "structural_validation": "Stop on malformed SRT output; do not merge or split cues unless the user explicitly requests it.",
     "batch_state": "Keep queue state in centralized temporary storage, never beside media files; process each item through the same single-item subtitle pipeline.",
     "subtitle_runtime": "The subtitle CLI is binary-free in the skill package and is restored as an exact host-RID NativeAOT package independently of the SO workflow runtime.",
-    "loom_runtime": "Use the exact SO runtime version and product/RID package in assets/so-workflow/so-package-lock.json; do not float to latest or confuse it with the subtitle CLI package.",
+    "loom_runtime": "Use the exact SO runtime version and product/RID package in assets/so-workflow/so-package-lock.released.json; do not float to latest or confuse it with the subtitle CLI package.",
     "workflow_source": "The checked-in SO workflow JSON is the source template; official run/resume operations use a fresh external workflow copy and keep all audit/runtime files outside the skill folder."
   },
   "context_fields": {

@@ -34,6 +34,9 @@ foreach ($rid in $supportedRids) {
         throw "Release set is missing package '$packageName'."
     }
 
+    & python (Join-Path $PSScriptRoot "verify_payload.py") $packagePath $rid $PackageVersion
+    if ($LASTEXITCODE -ne 0) { throw "Invalid Rust runtime in '$packageName'" }
+
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $archive = [System.IO.Compression.ZipFile]::OpenRead($packagePath)
     try {

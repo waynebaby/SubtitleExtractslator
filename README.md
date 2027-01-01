@@ -4,7 +4,7 @@
 
 SubtitleExtractslator is a subtitle translation skill project.
 
-The primary deliverable in this repository is the skill package (prompts, policy, runtime assets, and usage contract). The .NET CLI and MCP server are runtime implementations that exist to execute this skill reliably in local scripts and agent environments.
+Both subtitle channels use stable Rust Loom for new workflows. The separate SubtitleExtractslator Rust executable handles subtitle operations through its CLI or MCP server.
 
 Runtime forms in this repository:
 
@@ -13,107 +13,98 @@ Runtime forms in this repository:
 
 It is built for end-to-end subtitle processing: detect existing tracks, search candidates, extract source subtitles, translate with context-aware batching, and emit final SRT output while preserving subtitle timing and structure.
 
-## Downloads
+## Run the Rust CLI from source
 
-Install the skill source from the repository:
-
-```bash
-npx skills add waynebaby/SubtitleExtractslator --skill subtitle-extractslator
-```
-
-The CLI runtime is published as per-RID NativeAOT NuGet packages. Stable and Beta releases do not publish skill ZIPs. Before running CLI or MCP work, the skill bootstrap checks its channel's latest package and restores the current host RID when needed.
-
-Package indexes:
-
-- Stable index: [packages.released.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.md)
-- Stable index (zh-CN): [packages.released.zh-CN.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.zh-CN.md)
-- Beta index: [packages.beta.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.md)
-- Beta index (zh-CN): [packages.beta.zh-CN.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.zh-CN.md)
-
-Bootstrap example (run from the installed skill directory):
+From the repository root, use the Rust toolchain and committed dependency lock. Native dependencies need a C compiler, build tools and Perl for vendored OpenSSL. FFmpeg and FFprobe are required for media operations. Translation still requires a configured HTTP provider in CLI mode or a sampling-capable MCP client.
 
 ```bash
-python3 assets/bootstrap/restore_runtime.py --channel stable
+cargo run --locked -- --guide
+cargo run --locked -- --capabilities
+cargo run --locked -- probe --input samples/demo.en.srt --lang zh
 ```
 
-The bootstrap prints an absolute native executable path. Run guide mode with that path:
+The Rust CLI and MCP server share the `subtitle-extractslator` binary. The NuGet package installs it as `SubtitleExtractslator.Cli` (`.exe` on Windows). The .NET sources remain available for [behavior comparisons](docs/rust-migration.md).
+
+**Package compatibility**
+
+Use a Rust release listed in the [stable](packages.released.md) or [beta](packages.beta.md) index. Historical NativeAOT archives including `0.2.6` and `0.2.9-beta` cannot be reused. If a channel has no verified Rust release yet, use Cargo for standalone tests.
+
+[Local candidate verification](docs/skill-installation-and-build.md#local-rust-candidate) checks the unpacked Rust executable, CLI, MCP and skill restore in a temporary directory. It requires no NuGet publication. Only a verified package with a Rust manifest is eligible for skill use.
+
+## Install the skill
+
+The skill contains no binaries. Install the stable skill from `main`. For the beta subtitle CLI, replace `main` with `development`. Both select the same stable Loom host.
 
 ```bash
-<absolute-path>/SubtitleExtractslator.Cli --guide
+git clone --branch main https://github.com/waynebaby/SubtitleExtractslator.git
+npx skills add ./SubtitleExtractslator/.github/skills/subtitle-extractslator
 ```
 
-The native CLI does not require the .NET runtime. Python 3, NuGet HTTPS access, and FFmpeg for media operations are still required. Package indexes list all RID package IDs and exact-version fallback assets.
+From the installed skill directory, restore the native programs with Node.js 20+ and NuGet HTTPS access.
+
+```bash
+node assets/bootstrap/restore_runtime.cjs
+```
+
+The bootstrap JSON contains the absolute `loom` and `cli` paths, `loom_version`, `cli_version` and `rid`. The subtitle CLI uses `SubtitleExtractslator.Cli.<rid>` at the version in [SKILL.md](.github/skills/subtitle-extractslator/SKILL.md). Use `--update` only to request a newer subtitle CLI. NuGet packages are verified with catalog SHA-512 values. The CLI needs no .NET runtime. Media operations require FFmpeg.
 
 ## SkillOrchestrator (SO) Deterministic Orchestration
 
-This skill is now enhanced with **SkillOrchestrator deterministic workflow** support (Beta).
+Use `loom --no-compat-hint --guide` for machine-readable output. Read the returned English `guide_path` and use the same host for every step.
+
+**Upgrading from a .NET Loom skill installation is supported.** Update the whole skill directory from the selected subtitle channel, restore its packages and use `loom skill start` with a fresh workflow file. The first new session and SO MCP use Rust Loom even if .NET Loom remains cached. Only `resume` on an existing workflow retains that run's original host. The bootstrap's `--update` flag checks for a newer subtitle CLI independently.
+
+New sessions use `Techne.Loom.Runtime.Rust.<rid>` `0.5.28` from the [Loom stable index](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md). The [SO lock](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) supports x64 and arm64 on Windows, macOS and Linux (glibc or musl). It is independent of the subtitle CLI version.
+
+Keep an existing session's original host, version, binding and external workflow file. The [historical .NET lock](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.released.json) records Loom 0.5.13. If verification fails, stop and follow [recovery steps](.github/skills/subtitle-extractslator/references/binary-missing.md).
 
 ### What's New
 
-- **Deterministic Workflow**: Explicit execution model defined in `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json`
-- **Skill Plan**: Orchestration intent documented in `.github/skills/subtitle-extractslator/assets/so-workflow/skill-plan.md`
-- **SO Compilation**: Workflow is validated and compiled before execution via `dotnet so.dll compile`
+- **Deterministic workflow** uses the [Lua template](.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.lua.json) and [Lua contract](.github/skills/subtitle-extractslator/assets/so-workflow/contract.lua.json).
+- **Skill Plan**: Per-run planning stays outside the skill folder; it is not a compile input.
+- **SO Compilation**: Workflow is validated before execution via `loom skill compile`
 - **Audit Artifacts**: Mermaid visualizations, HTML diagrams, and event logs for transparency
 - **Transparent Weave-Outs**: Explicit external action points (AskUser, McpCall, SubagentCall, WaitResume)
 - **VOBSub (dvd_subtitle) bitmap extraction**: native subunit decoder ported from ffmpeg `dvdsubdec` semantics (command chain, 2-bit/8-bit RLE, interlaced even/odd field reconstruction, palette inference); replaces the legacy route that sent VOBSub through the SUP muxer, which ffmpeg rejects for `dvd_subtitle` streams
-- **Packet-accurate timeline**: cue start/end taken directly from ffprobe packet `pts_time`/`duration_time`; output cue count equals packet count; identical frames are deduped for OCR cost only
+- **DVD and PGS timing** preserves one cue per complete DVD subpicture, including verified multi-packet frames. Raw SUP inputs retain their original display timestamps. Only OCR requests are deduplicated.
 - **Validated batch OCR**: multi-image chat-completions requests with strict "output blocks == input images" validation and `LLM_RETRY_COUNT` retries; persistent mismatch hard-fails with evidence artifacts instead of writing a misaligned or partial SRT
-- **Endpoint health check**: real `/v1/models` check (reachability, model listed, loaded state, vision capability) before CLI bitmap OCR and translation
+- CLI translation checks reachability of the models endpoint. Bitmap OCR also checks HTTP status, model ID and any reported loading state and vision support.
 - **Bitmap OCR env generalization**: `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_*` takes precedence with legacy `SUBTITLEEXTRACTSLATOR_PGS_OCR_*` fallback; new `BITMAP_OCR_BATCH_SIZE` controls images per request
-- **OpenSubtitles auth cache**: absolute `%LOCALAPPDATA%` path with automatic migration from the legacy CWD-relative cache
+- **OpenSubtitles auth cache**: platform-specific local application data with migration from the legacy working-directory cache
 
 ### Quick Start with SO
 
-1. **Validate workflow**:
+Substitute the returned executable paths and actual absolute paths below. Read the version-matched guides first. For a single SRT translation to Chinese in CLI mode, write `{"request_kind":"single","mode":"cli","target_language":"zh"}` to `context.json` in an external output directory. Use a fresh destination and operation ID for each start.
 
-   ```bash
-   dotnet so.dll compile --description-file .github/skills/subtitle-extractslator/assets/so-workflow/skill-plan.md \
-     --workflow-file .github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json
-   ```
+```bash
+loom --guide
+SubtitleExtractslator.Cli --guide
+loom skill start --skill-root /absolute/skill/subtitle-extractslator --workflow-file /absolute/out/subtitle-extractslator--new.json --context-file /absolute/out/context.json --operation-id start-001
+```
 
-2. **Execute deterministically**:
+For each external wait, follow the [handoff guide](.github/skills/subtitle-extractslator/references/rust-stable.md#execution-and-handoff). Save real evidence and the active wait identifiers in the result file. Resume the same instance with a new operation ID for each different submission.
 
-   ```bash
-   dotnet so.dll run --workflow-file .github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json
-   ```
+```bash
+loom skill status --workflow-file /absolute/out/subtitle-extractslator--new.json
+loom skill resume --workflow-file /absolute/out/subtitle-extractslator--new.json --result-file /absolute/out/result.json --operation-id resume-001
+```
 
-3. **Resume from external action**:
-
-   ```bash
-   dotnet so.dll resume --workflow-file <current>.json --result-file <external-result>.json
-   ```
+For MCP, use `loom skill mcp stdio` for workflow tools and `SubtitleExtractslator.Cli --mode mcp` for subtitle tools. Check [subtitle server readiness](.github/skills/subtitle-extractslator/references/mcp.md) before dispatch.
 
 ### Documentation
 
 - [SO Enhancement Guide](docs/so-enhancement-guide.md) — Comprehensive SO integration documentation
-- [Skill Plan](.github/skills/subtitle-extractslator/assets/so-workflow/skill-plan.md) — Deterministic flow specification
-- [SO Guide (Techne Loom)](https://github.com/waynebaby/Techne-Loom/blob/development/docs/en/reference/products/so-guide.md) — SO framework reference
+- [Loom Rust runtime guide](https://github.com/waynebaby/Techne-Loom/blob/main/docs/en/guides/rust-native-runtime-guide.md)
 - [Skill SKILL.md](.github/skills/subtitle-extractslator/SKILL.md) — Skill contract and guardrails
 
 <!-- release-links:start -->
 - Stable package index: [packages.released.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.md)
 - Stable package index (zh-CN): [packages.released.zh-CN.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.zh-CN.md)
-- Beta package index: [packages.beta.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.md)
-- Beta package index (zh-CN): [packages.beta.zh-CN.md](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.zh-CN.md)
-- Per-RID runtime fallback packages and SHA-512 sidecars are listed in the package index pages above.
+- Beta package index: [packages.beta.md](https://github.com/waynebaby/SubtitleExtractslator/blob/development/packages.beta.md)
+- Beta package index (zh-CN): [packages.beta.zh-CN.md](https://github.com/waynebaby/SubtitleExtractslator/blob/development/packages.beta.zh-CN.md)
 <!-- release-links:end -->
 
-## First: Guide-First Runtime Entry
-
-If your goal is to run this as a skill in your own agent, install the skill from the repository and use the bootstrap-resolved NativeAOT executable as the CLI/MCP command source.
-
-1. Install the source skill from the repository.
-2. Run `assets/bootstrap/restore_runtime.py --channel <metadata.channel>` before CLI/MCP or subtitle operations.
-3. Run `--guide` with the absolute executable path printed by the bootstrap.
-4. If NuGet is unavailable, use the matching RID/version `.nupkg` and `.sha512` assets from the selected channel's fallback release.
-
-Notes:
-
-- This repository keeps `.github/skills/subtitle-extractslator/` for skill routing and policy context.
-- The `.github/skills/subtitle-extractslator/` skill package is binary-free and does not ship `assets/bin/`.
-- The `SubtitleExtractslator.Cli/` project is the runtime source; per-RID NativeAOT NuGet packages provide CLI + MCP executables.
-- For the SO-enhanced skill, `.github/skills/subtitle-extractslator/assets/so-workflow/subtitle-extractslator--so-template.json` is the execution basis; `skill-plan.md` is compile input only.
-- Build and packaging details are in `docs/skill-installation-and-build.md`.
+See [installation and build instructions](docs/skill-installation-and-build.md) for package details.
 
 ### Usage Scenarios (Short Prompts)
 
@@ -483,48 +474,52 @@ Translation policy:
 ## Build
 
 ```powershell
-dotnet build SubtitleExtractslator.sln
+cargo build --locked
+cargo test --locked
 ```
 
 ```bash
-dotnet build SubtitleExtractslator.sln
+cargo build --locked
+cargo test --locked
 ```
 
 ## Project structure
 
 - `subtitle-extractslator/`: skill package (primary)
-- `SubtitleExtractslator.Cli/`: skill runtime host (CLI + MCP tools + workflow core)
+- `src/`: Rust CLI, MCP server, media operations and translation
+- `tests/`: CLI, service and MCP contracts
+- `SubtitleExtractslator.Cli/` and `SubtitleExtractslator.Tests/`: .NET reference implementation and tests
 - `docs/`: setup and operational notes
 - `samples/`: sample SRT and trace files
 
 ## CLI usage
 
 ```powershell
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli probe --input "movie.mkv" --lang zh
+cargo run --locked -- --mode cli probe --input "movie.mkv" --lang zh
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli subtitle-timing-check --input "movie.mkv" --subtitle "movie.zh.srt"
+cargo run --locked -- --mode cli subtitle-timing-check --input "movie.mkv" --subtitle "movie.zh.srt"
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli opensubtitles-search --input "movie.mkv" --lang zh --search-query-primary "movie" --search-query-normalized "movie s00e00"
+cargo run --locked -- --mode cli opensubtitles-search --input "movie.mkv" --lang zh --search-query-primary "movie" --search-query-normalized "movie s00e00"
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli extract --input "movie.mkv" --out "movie.en.srt" --prefer en
+cargo run --locked -- --mode cli extract --input "movie.mkv" --out "movie.en.srt" --prefer en
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli translate --input "movie.en.srt" --lang zh --output "movie.zh.srt"
+cargo run --locked -- --mode cli translate --input "movie.en.srt" --lang zh --output "movie.zh.srt"
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli translate-batch --input-list ".\\inputs.txt" --lang zh --output-dir ".\\out" --output-suffix ".zh.srt"
+cargo run --locked -- --mode cli translate-batch --input-list ".\\inputs.txt" --lang zh --output-dir ".\\out" --output-suffix ".zh.srt"
 ```
 
 ```bash
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli probe --input "movie.mkv" --lang zh
+cargo run --locked -- --mode cli probe --input "movie.mkv" --lang zh
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli subtitle-timing-check --input "movie.mkv" --subtitle "movie.zh.srt"
+cargo run --locked -- --mode cli subtitle-timing-check --input "movie.mkv" --subtitle "movie.zh.srt"
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli opensubtitles-search --input "movie.mkv" --lang zh --search-query-primary "movie" --search-query-normalized "movie s00e00"
+cargo run --locked -- --mode cli opensubtitles-search --input "movie.mkv" --lang zh --search-query-primary "movie" --search-query-normalized "movie s00e00"
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli extract --input "movie.mkv" --out "movie.en.srt" --prefer en
+cargo run --locked -- --mode cli extract --input "movie.mkv" --out "movie.en.srt" --prefer en
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli translate --input "movie.en.srt" --lang zh --output "movie.zh.srt"
+cargo run --locked -- --mode cli translate --input "movie.en.srt" --lang zh --output "movie.zh.srt"
 
-dotnet run --project SubtitleExtractslator.Cli -- --mode cli translate-batch --input-list "./inputs.txt" --lang zh --output-dir "./out" --output-suffix ".zh.srt"
+cargo run --locked -- --mode cli translate-batch --input-list "./inputs.txt" --lang zh --output-dir "./out" --output-suffix ".zh.srt"
 ```
 
 Batch input file format (`--input-list`):
@@ -542,32 +537,25 @@ CLI common options:
 
 ## MCP stdio mode
 
-```powershell
-dotnet run --project SubtitleExtractslator.Cli -- --mode mcp
-```
+The [Rust server](src/mcp.rs) exchanges newline-delimited JSON-RPC over stdio. Its [tool schemas](src/tools.json) define the inputs for all seven tools.
 
-```bash
-dotnet run --project SubtitleExtractslator.Cli -- --mode mcp
-```
+For a source checkout, run `cargo build --locked --release`. Set the MCP client's `command` to the absolute path of `target/release/subtitle-extractslator` (add `.exe` on Windows) and `args` to `["--mode", "mcp"]`. For an installed skill, use the absolute `cli` path from the bootstrap. Translation and bitmap OCR require the client to advertise `capabilities.sampling` during initialization.
 
-MCP transport and tool registration use the official `ModelContextProtocol` NuGet package (`AddMcpServer().WithStdioServerTransport().WithTools<...>()`).
-
-The MCP server supports:
+Verify these tools with `initialize` and `tools/list`.
 
 - `probe`
 - `subtitle_timing_check`
 - `opensubtitles_search`
 - `opensubtitles_download`
 - `extract`
+- `ffmpeg_set_bin_dir`
 - `translate`
 
-MCP tool return contract:
-
-- Tools return a structured object with `ok`, `data`, and `error`.
-- On success: `ok=true`, `data` contains tool result.
-- On failure: `ok=false`, `error` includes `code`, `message`, optional `snapshotPath`, and `timeUtc`.
+For `tools/call`, first check the JSON-RPC envelope for `error`. If `result.isError` is true, read the invocation error as plain text. Otherwise parse `result.content[0].text` as JSON. A successful operation returns `ok=true` with `data`. Failures return `ok=false` with an `error` containing `code`, `message`, `timeUtc` and optionally `snapshotPath` and `guidance`.
 
 ## Translation providers
+
+CLI translation supports OpenAI-compatible providers and Claude. For `LLM_AUTH_TYPE=azure-rbac`, check the [Azure credentials supported by Rust](docs/rust-translation.md#azure-identity-and-platform-coverage). Visual Studio, Azure PowerShell, desktop shared-cache and username/password sign-in alone do not supply credentials to this SDK.
 
 - MCP sampling provider uses official MCP sampling (`sampling/createMessage`).
 - MCP sampling retries follow `LLM_RETRY_COUNT` (or overrides).
@@ -581,10 +569,12 @@ MCP tool return contract:
 - `subtitle auth login` stores api key, username, and password in local cache for later `aquire` usage.
 - Optional mock branch remains available via `OPENSUBTITLES_MOCK=1` for offline testing.
 
-## Build a RID NativeAOT package
+## Build a RID Rust package
+
+On a matching Linux x64 host, the wrapper runs `python3 scripts/pack_rust.py linux-x64 0.1.0`. The .NET SDK supplies NuGet packaging tools only. Each package carries the Rust executable and its SHA-512 in `tools/<rid>/runtime.json`. The example version is for local testing.
 
 ```bash
-pwsh -NoProfile -File ./scripts/pack-rid-runtime.ps1 -Rid linux-arm64 -PackageVersion 0.1.0 -OutputRoot artifacts
+pwsh -NoProfile -File ./scripts/pack-rid-runtime.ps1 -Rid linux-x64 -PackageVersion 0.1.0 -OutputRoot artifacts
 ```
 
-The release workflows build the supported RID matrix, validate the complete version set, and publish the resulting NuGet packages with SHA-512 sidecars. `linux-arm` is not currently included in the NativeAOT package set.
+The release workflows validate all supported RID packages at one subtitle CLI version. The bootstrap verifies public NuGet archives against the NuGet catalog. The 32-bit `linux-arm` platform is outside this release set.

@@ -1,0 +1,46 @@
+name: Build and verify one Rust package
+description: Run on a matching native runner with .NET SDK installed for NuGet packaging only
+inputs:
+  rid:
+    description: Runtime identifier
+    required: true
+  version:
+    description: Exact package version
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - shell: bash
+      run: |
+        rustup update stable --no-self-update
+        rustup default stable
+    - name: Install musl build tools
+      if: startsWith(inputs.rid, 'linux-musl-')
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y musl-tools
+        rustup target add "$(uname -m)-unknown-linux-musl"
+    - name: Build the RID package
+      shell: pwsh
+      env:
+        RID: ${{ inputs.rid }}
+        VERSION: ${{ inputs.version }}
+      run: ./scripts/pack-rid-runtime.ps1 -Rid $env:RID -PackageVersion $env:VERSION -OutputRoot artifacts
+    - uses: actions/setup-node@v4
+      if: inputs.rid == 'linux-x64'
+      with:
+        node-version: '24'
+    - name: Test packaged CLI, MCP, bootstrap and SO
+      if: inputs.rid == 'linux-x64'
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y ffmpeg
+        python3 -B scripts/verify_native_beta.py artifacts/nuget/linux-x64/*.nupkg "$VERSION"
+        python3 -B scripts/verify_candidate.py artifacts/nuget/linux-x64/*.nupkg "$VERSION"

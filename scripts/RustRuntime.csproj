@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Packaging only. There is no managed build, project reference or runtime dependency. -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <PackageId>SubtitleExtractslator.Cli.$(PackageRid)</PackageId>
+    <Authors>waynebaby</Authors>
+    <Description>Rust subtitle CLI and MCP server for $(PackageRid).</Description>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.nuget.png</PackageIcon>
+    <RepositoryUrl>https://github.com/waynebaby/SubtitleExtractslator</RepositoryUrl>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../SubtitleExtractslator.Cli/README.md;../icon.nuget.png" Pack="true" PackagePath="/" />
+    <None Include="$(RuntimeDirectory)/$(EntryPoint);$(RuntimeDirectory)/runtime.json"
+          Pack="true" PackagePath="tools/$(PackageRid)/" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,290 @@
+[
+  {
+    "name": "extract",
+    "title": "Extract subtitle",
+    "description": "Extract subtitle file from input media using preferred language with deterministic fallback.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "input": {
+          "description": "Input media file path to extract subtitle from.",
+          "type": "string"
+        },
+        "output": {
+          "description": "Output subtitle file path.",
+          "type": "string"
+        },
+        "prefer": {
+          "description": "Preferred subtitle language code for extraction, default is en.",
+          "type": "string",
+          "default": "en"
+        }
+      },
+      "required": [
+        "input",
+        "output"
+      ]
+    },
+    "annotations": {
+      "title": "Extract subtitle"
+    },
+    "execution": {
+      "taskSupport": "optional"
+    }
+  },
+  {
+    "name": "translate",
+    "title": "Translate subtitle",
+    "description": "Translate subtitle content to target language and write final SRT output. This tool performs translation only and does not run probe/search/download/extract/mux orchestration.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "input": {
+          "description": "Input subtitle file path (*.srt).",
+          "type": "string"
+        },
+        "lang": {
+          "description": "Target subtitle language code, e.g. zh, en, ja.",
+          "type": "string"
+        },
+        "output": {
+          "description": "Output SRT file path.",
+          "type": "string"
+        },
+        "cuesPerGroup": {
+          "description": "Optional override for cues per group. If null, workflow default is used.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null
+        },
+        "bodySize": {
+          "description": "Optional override for body size (number of groups per translation unit). If null, workflow default is used.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null
+        },
+        "llmRetryCount": {
+          "description": "Optional override for LLM retry count. If null, environment/default settings are used.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "input",
+        "lang",
+        "output"
+      ]
+    },
+    "annotations": {
+      "title": "Translate subtitle"
+    },
+    "execution": {
+      "taskSupport": "optional"
+    }
+  },
+  {
+    "name": "opensubtitles_search",
+    "title": "Search OpenSubtitles",
+    "description": "Search OpenSubtitles candidates for the specified input and target language.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "input": {
+          "description": "Input media file path or subtitle file path used to infer search context.",
+          "type": "string"
+        },
+        "lang": {
+          "description": "Target subtitle language code to search for, e.g. zh, en, ja.",
+          "type": "string"
+        },
+        "searchQueryPrimary": {
+          "description": "Primary search query, usually current video title/base filename.",
+          "type": "string"
+        },
+        "searchQueryNormalized": {
+          "description": "Normalized fallback search query, e.g. <series_or_title> s00e00.",
+          "type": "string"
+        },
+        "opensubtitlesEndpoint": {
+          "description": "Optional OpenSubtitles API endpoint. Default: https://api.opensubtitles.com/api/v1",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "opensubtitlesUserAgent": {
+          "description": "Optional User-Agent header value for OpenSubtitles API calls.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "input",
+        "lang",
+        "searchQueryPrimary",
+        "searchQueryNormalized"
+      ]
+    },
+    "annotations": {
+      "title": "Search OpenSubtitles"
+    },
+    "execution": {
+      "taskSupport": "optional"
+    }
+  },
+  {
+    "name": "ffmpeg_set_bin_dir",
+    "title": "Set FFmpeg bin directory",
+    "description": "Apply FFmpeg bin directory to the current MCP process immediately, and optionally persist it to mcp.json server env.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "binDir": {
+          "description": "Absolute or relative directory path that contains both ffmpeg and ffprobe executables.",
+          "type": "string"
+        },
+        "persistToMcpConfig": {
+          "description": "Whether to persist FFMPEG_BIN_DIR into mcp.json under servers.<server>.env. Default: true.",
+          "type": "boolean",
+          "default": true
+        },
+        "mcpConfigPath": {
+          "description": "Optional mcp.json path. Default: <current_working_directory>/.vscode/mcp.json",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "mcpServerName": {
+          "description": "Optional MCP server name in config. Default: subtitle-extractslator",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "binDir"
+      ]
+    },
+    "annotations": {
+      "title": "Set FFmpeg bin directory"
+    },
+    "execution": {
+      "taskSupport": "optional"
+    }
+  },
+  {
+    "name": "opensubtitles_download",
+    "title": "Download OpenSubtitles candidate",
+    "description": "Download subtitle from OpenSubtitles by fileId returned from a prior opensubtitles_search result.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "fileId": {
+          "description": "OpenSubtitles file_id returned by opensubtitles_search candidate entry.",
+          "type": "string"
+        },
+        "output": {
+          "description": "Output subtitle file path.",
+          "type": "string"
+        },
+        "opensubtitlesEndpoint": {
+          "description": "Optional OpenSubtitles API endpoint. Default: https://api.opensubtitles.com/api/v1",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "opensubtitlesUserAgent": {
+          "description": "Optional User-Agent header value for OpenSubtitles API calls.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "fileId",
+        "output"
+      ]
+    },
+    "annotations": {
+      "title": "Download OpenSubtitles candidate"
+    },
+    "execution": {
+      "taskSupport": "optional"
+    }
+  },
+  {
+    "name": "probe",
+    "title": "Probe subtitle tracks",
+    "description": "Probe subtitle tracks from input media or subtitle file and report available languages/tracks.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "input": {
+          "description": "Input media file path or subtitle file path to inspect.",
+          "type": "string"
+        },
+        "lang": {
+          "description": "Target language code to check for existence, e.g. zh, en, ja.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "input",
+        "lang"
+      ]
+    },
+    "annotations": {
+      "title": "Probe subtitle tracks"
+    },
+    "execution": {
+      "taskSupport": "optional"
+    }
+  },
+  {
+    "name": "subtitle_timing_check",
+    "title": "Check subtitle timing match",
+    "description": "Compare media duration and subtitle last cue time. Returns whether absolute difference is less than 10 minutes.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "input": {
+          "description": "Input media file path.",
+          "type": "string"
+        },
+        "subtitle": {
+          "description": "Input subtitle file path (*.srt).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "input",
+        "subtitle"
+      ]
+    },
+    "annotations": {
+      "title": "Check subtitle timing match"
+    },
+    "execution": {
+      "taskSupport": "optional"
+    }
+  }
+]

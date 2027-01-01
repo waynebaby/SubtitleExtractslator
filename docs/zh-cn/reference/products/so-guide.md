@@ -1,17 +1,16 @@
-# SO Guide（Beta 通道本地镜像）
+# Subtitle Extractslator 的 SO 使用指南
 
-这个本地镜像文件用于满足当前 Beta SO 运行时的 `dotnet so.dll --guide --lang zh-cn` 启动契约查找。
+这里是旧版查找路径，实际操作请阅读可执行程序返回的同版本指南。新建会话时，[SO 主锁](../../../../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) 选择公开的 `Techne.Loom.Runtime.Rust.<rid>` `0.5.28`，覆盖八个 RID。Rust 字幕 CLI 的版本单独管理。启动前必须有已发布的 Rust 字幕包，并通过 `runtime.json` 校验。
 
-当前权威 Beta 参考：
-- packages index: https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md
-- guide (zh-CN): https://github.com/waynebaby/Techne-Loom/blob/development/docs/zh-cn/reference/products/so-guide.md
-- guide (en): https://github.com/waynebaby/Techne-Loom/blob/development/docs/en/reference/products/so-guide.md
+在技能目录下用 Node.js 20+ 运行 `node assets/bootstrap/restore_runtime.cjs`。将示例中的 `loom` 替换为返回的绝对路径，先阅读 `--guide` 返回的指南，再按[启动和交接步骤](../../../../.github/skills/subtitle-extractslator/references/rust-stable.md)准备外部输出目录和上下文文件。
 
-当前运行时锁定：
-- channel: beta
-- resolved version: 0.2.91-beta
-- lock file: .github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json
+```bash
+loom --guide
+loom skill start --skill-root /absolute/skill/subtitle-extractslator --workflow-file /absolute/out/subtitle-extractslator--new.json --context-file /absolute/out/context.json --operation-id start-001
+```
 
-执行权提醒：
-- 官方技能运行只承认 `dotnet so.dll run` 和 `dotnet so.dll resume`。
-- 直接 CLI 与直接 MCP 只是运行时原语，不计入官方技能执行历史。
+使用 `loom skill resume` 恢复同一个外部实例。已有会话沿用原主机、绑定和版本。[历史锁](../../../../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.released.json) 记录 .NET 0.5.13。
+
+- [Loom 正式版包索引](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md)
+- [上游 Rust 指南](https://github.com/waynebaby/Techne-Loom/blob/main/docs/zh-cn/guides/rust-native-runtime-guide.md)
+- [English](../../../en/reference/products/so-guide.md)

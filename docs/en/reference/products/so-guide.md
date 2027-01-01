@@ -1,17 +1,16 @@
-# SO Guide (Beta Channel Local Mirror)
+# SO guide for Subtitle Extractslator
 
-This local guide mirror exists to satisfy SO startup-contract guide lookup for the currently selected beta runtime usage.
+This historical lookup path points to the current instructions. For a new session, the [SO lock](../../../../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) selects the public `Techne.Loom.Runtime.Rust.<rid>` package at `0.5.28` for all eight supported RIDs. The Rust subtitle CLI has its own version. Startup requires a published Rust CLI package with a verified `runtime.json` manifest.
 
-Canonical beta references:
-- packages index: https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md
-- guide (en): https://github.com/waynebaby/Techne-Loom/blob/development/docs/en/reference/products/so-guide.md
-- guide (zh-CN): https://github.com/waynebaby/Techne-Loom/blob/development/docs/zh-cn/reference/products/so-guide.md
+From the skill root, run `node assets/bootstrap/restore_runtime.cjs` with Node.js 20+. Use the returned absolute `loom` path below. First read the guide returned by `--guide`. Prepare the external output directory and context file as described in [Rust setup and handoff](../../../../.github/skills/subtitle-extractslator/references/rust-stable.md).
 
-Current runtime lock:
-- channel: beta
-- resolved version: 0.2.91-beta
-- lock file: .github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json
+```bash
+loom --guide
+loom skill start --skill-root /absolute/skill/subtitle-extractslator --workflow-file /absolute/out/subtitle-extractslator--new.json --context-file /absolute/out/context.json --operation-id start-001
+```
 
-Execution authority reminder:
-- Official skill runs are only `dotnet so.dll run` and `dotnet so.dll resume`.
-- Direct CLI and direct MCP are runtime primitives only, not official skill execution history.
+Use `loom skill resume` on the same external file. Keep existing sessions on their original host, binding and version. The [historical lock](../../../../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.released.json) records .NET 0.5.13.
+
+- [Loom stable packages](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md)
+- [Upstream Rust guide](https://github.com/waynebaby/Techne-Loom/blob/main/docs/en/guides/rust-native-runtime-guide.md)
+- [中文](../../../zh-cn/reference/products/so-guide.md)

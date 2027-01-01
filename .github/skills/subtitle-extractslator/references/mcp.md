@@ -1,13 +1,19 @@
 # MCP Reference
 
-This file is skill-facing runtime contract only.
+For new installations, check the [Rust subtitle package requirements](binary-missing.md) before startup.
+
+## Select the correct server
+
+Follow [Rust setup](rust-stable.md) first. Use the absolute `loom` path with `skill mcp stdio` for Loom SO 0.5.28. Use `cli` with `--mode mcp` for the separate subtitle server. Run `--guide` before configuration and verify MCP initialization and tool discovery before dispatching work.
+
+Compare the Rust executable’s `--capabilities` with `tools/list` after initialization. The client must advertise `capabilities.sampling` for translation and bitmap OCR. A working Loom server alone does not verify subtitle MCP. Do not retry a dispatched operation through a different transport.
 
 ## MCP-First Policy
 
 NO SCRIPTS IN MCP.
 
 1. Prefer MCP mode first; CLI is fallback.
-2. MCP translation path is sampling-only.
+2. MCP translation uses host sampling. It reads the model hint, system prompt, token limit and retry settings. It ignores CLI HTTP endpoint, API, authentication and reasoning settings.
 3. If sampling fails (including missing server injection), return error directly.
 4. External/custom endpoint access (for example `LLM_ENDPOINT`) is CLI route only.
 5. MCP tools must be invoked by the AI agent manually one-by-one in strict sequence (not human hand-operated steps).
@@ -22,9 +28,9 @@ NO SCRIPTS IN MCP.
 
 1. Ask user whether to set up MCP in current workspace.
 2. If agreed, create or update the MCP config file for the active agent client.
-3. Run the runtime bootstrap first, then use the resolved native executable as `servers.subtitle-extractslator.command` and pass `--mode mcp` in `args`.
+3. Use the absolute `cli` field returned by `node assets/bootstrap/restore_runtime.cjs` as `servers.subtitle-extractslator.command` and pass `--mode mcp` in `args`.
 4. If config exists, merge/add server entry instead of overwriting unrelated servers.
-5. Always use the native executable restored from the RID-specific `SubtitleExtractslator.Cli.<rid>` NuGet package for the skill's selected channel.
+5. Always use the Rust executable restored from the RID-specific `SubtitleExtractslator.Cli.<rid>` NuGet package for the skill's selected channel.
 6. Keep skill-side local FFmpeg path memory in `references/localpaths.md`.
 7. After FFmpeg is installed/downloaded locally, call `ffmpeg_set_bin_dir` and then update `references/localpaths.md` so next run can reuse the same path.
 8. The skill package intentionally ships no `assets/bin/` runtime directory.
@@ -113,11 +119,11 @@ Timing-check parameter contract:
 `extract` behavior in MCP mode:
 
 1. Non-bitmap subtitle extraction follows the same FFmpeg flow as CLI.
-2. Bitmap subtitle branch is codec-specific and shared with CLI (same C# code path):
+2. Bitmap subtitle branch is codec-specific and shared with CLI (same Rust code path):
    - `hdmv_pgs_subtitle` (PGS): SUP export -> built-in SUP decode to PNG+timeline -> OCR.
-   - `dvd_subtitle` (VOBSub): native subunit decode (ffmpeg `dvdsubdec` semantics ported to C#; libass cannot render bitmap subtitles) -> one PNG per packet -> OCR. Cue timing comes from ffprobe packet `pts_time`/`duration_time`; cue count equals packet count; identical frames are deduped for OCR only.
-3. This differs from CLI only at OCR source: MCP uses MCP sampling (one image per request, with retry), CLI uses batched requests against the configured local OpenAI-compatible endpoint.
-4. Bitmap OCR validates that the model response covers every input image; on persistent mismatch it fails hard and keeps evidence artifacts instead of writing a misaligned or partial SRT.
+   - `dvd_subtitle` (VOBSub): native subunit decode (ffmpeg `dvdsubdec` semantics ported to Rust; libass cannot render bitmap subtitles) -> one PNG per complete subpicture -> OCR. Each complete subpicture produces one cue. Check fragment joins against decoded frame timing. Deduplicate images only for OCR.
+3. PGS sends one sample per selected image. The CLI uses individual HTTP requests and can retry with different reasoning settings. Both routes apply the PGS cue cap, skip empty results and fail if no cues remain.
+4. DVD uses one MCP sample per distinct image with retries. The CLI sends numbered batches. Both routes require visible text for each image and restore the original subpicture timeline. On exhaustion the runtime keeps diagnostic artifacts and leaves the output untouched.
 5. Endpoint health checking (`/v1/models`) applies to CLI bitmap OCR and CLI translation; MCP sampling goes through the host client and is not health-checked by the runtime.
 
 `translate-batch` is intentionally not exposed in MCP mode due to timeout risk in common MCP clients.
@@ -133,7 +139,7 @@ Long-running queue policy:
 
 ## Tool Return Contract
 
-1. All tools return structured object with `ok`, `data`, and `error`.
+1. For `tools/call`, handle a JSON-RPC `error` first. If `result.isError` is true, the invocation failed and the text describes the error. Otherwise parse `result.content[0].text` as a JSON object.
 2. Success: `ok=true`, `data` contains payload.
 3. Failure: `ok=false`, `error` contains `code`, `message`, optional `snapshotPath`, optional `guidance`, and `timeUtc`.
 4. Auth failures must return:
@@ -152,4 +158,4 @@ Long-running queue policy:
 6. In MCP mode, keep orchestration agent-driven; allow subagent fanout but avoid script-driven tool loops.
 7. In MCP mode, keep queue state in centralized temp storage, not beside media files.
 8. In MCP mode, platform-specific agent files are optional adapters; runtime behavior must come from skill references.
-9. In MCP mode, runtime acquisition is external to the skill package and should start from this repository's package index pages.
+9. Use the same verified Rust executable from the [bootstrap](cli.md) for both transports.

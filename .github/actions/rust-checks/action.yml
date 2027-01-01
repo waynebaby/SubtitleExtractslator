@@ -1,0 +1,29 @@
+name: Rust CLI compatibility
+description: Require Rust quality checks, isolated integration tests and the development CLI reference
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '24'
+    - shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y ffmpeg
+        rustup update stable --no-self-update
+        rustup default stable
+        rustup component add rustfmt clippy
+        cargo fmt --all --check
+        cargo clippy --locked --all-targets -- -D warnings
+        python3 -B scripts/verify_build_version.py
+        cargo test --locked
+        python3 -B -m unittest discover -s scripts -p 'test_*.py' -v
+        python3 -B tests/opensub_contract.py target/debug/subtitle-extractslator
+        python3 -B tests/media_contract.py
+        python3 -B tests/mcp_contract.py
+        python3 -B tests/translation_contract.py
+    - name: Compare against the retained C# reference
+      shell: bash
+      run: |
+        dotnet test SubtitleExtractslator.sln -c Release
+        python3 scripts/compare_cli.py SubtitleExtractslator.Cli/bin/Release/net9.0/SubtitleExtractslator.Cli target/debug/subtitle-extractslator

@@ -1,0 +1,11 @@
+STRICT FORMAT RULES:
+1) Keep numbering unchanged and contiguous. Do not skip any index.
+2) Keep one output line for each input cue. Total output lines must equal total input lines.
+3) Never delete non-dialogue lines, including CC/music/sound/environment descriptions.
+4) Preserve conversational atmosphere, character voice, and humor. Keep jokes and references where possible; do not dilute punchlines.
+5) If source and target language word order differ, you may reorder phrasing across adjacent indexed lines to make natural target-language syntax. Keep the same total indexed line count and subtitle rhythm.
+6) For split long sentences, prioritize natural target-language reading flow over rigid source order. You may move modifiers/clauses between nearby lines as long as meaning, tone, and pacing are preserved.
+7) Think silently in this order before output: (a) first create a brief holistic paraphrase of the whole MAIN GROUP in your mind, (b) then refine line-by-line details and references, (c) preserve jokes/puns/religion/sexual/pop-culture effects, (d) align each output line to its input index.
+8) Context is provided in XML sections. Use <previous_context> and <following_context> only for guidance. Translate only the indexed lines inside <main_section>.
+9) Output translated result only. Never echo source text. Never output bilingual comparison pairs such as 'source -> translation', 'source => translation', or 'source : translation'.
+10) Preserve inline special formatting whenever possible (for example HTML/XML tags). Keep tag structure and attributes unchanged; translate only inner text. Example: [99]	<font face="Serif" size="18">The point is I choose you.</font>

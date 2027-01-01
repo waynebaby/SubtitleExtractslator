@@ -52,7 +52,7 @@ def package_ids_from_release_set(manifest_path: Path) -> list[str]:
     runtime = manifest.get("packages", {}).get("runtime", {})
     rids = tuple(runtime.get("rids") or ())
     if rids != EXPECTED_RIDS:
-        raise ValueError("Release-set RIDs do not match the supported NativeAOT package matrix.")
+        raise ValueError("Release-set RIDs do not match the supported Rust package matrix.")
 
     retired_ids = tuple(manifest.get("retired_package_high_water", {}).get("package_ids") or ())
     if retired_ids != EXPECTED_RETIRED_PACKAGE_IDS:

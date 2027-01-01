@@ -1,12 +1,15 @@
 # Command Reference
 
-This file is aligned to actual `--help` output from the current CLI build.
+Use the verified Rust `cli` path from [bootstrap](cli.md) in place of `SubtitleExtractslator.Cli`. Check `--guide` first, then compare `--version` with `cli_version` and use `--capabilities` for discovery.
 
 ## Usage
 
 ```text
 SubtitleExtractslator.Cli --mode cli <command> [--key value ...] [--env "KEY=VALUE;KEY2=VALUE2"]
 SubtitleExtractslator.Cli --mode mcp
+SubtitleExtractslator.Cli --guide
+SubtitleExtractslator.Cli --version
+SubtitleExtractslator.Cli --capabilities
 SubtitleExtractslator.Cli --help
 ```
 
@@ -35,4 +38,4 @@ translate-batch --input-list <paths.txt> --lang <targetLang> --output-dir <folde
 --help                          print this help text
 ```
 
- 
+

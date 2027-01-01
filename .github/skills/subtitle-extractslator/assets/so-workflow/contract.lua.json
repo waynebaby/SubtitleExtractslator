@@ -1,0 +1,609 @@
+{
+  "context_fields": {
+    "schemaVersion": "loom.context-fields.v1",
+    "fields": [
+      {
+        "path": "batch_state_update",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "batch_workspace",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "bitmap_frame_artifacts",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "bitmap_sup_artifact",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "candidate_adoption",
+        "type": "object",
+        "nullable": false,
+        "owner": "user",
+        "description": "SubtitleExtractslator SO context field. Owner: user."
+      },
+      {
+        "path": "candidate_rank_state",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "cooldown_required",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "downloaded_is_target_language",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "downloaded_subtitle",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "execution_profile",
+        "type": "object",
+        "nullable": false,
+        "owner": "user",
+        "description": "SubtitleExtractslator SO context field. Owner: user."
+      },
+      {
+        "path": "ffmpeg_path_input",
+        "type": "object",
+        "nullable": false,
+        "owner": "user",
+        "description": "SubtitleExtractslator SO context field. Owner: user."
+      },
+      {
+        "path": "ffmpeg_path_state",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "ffmpeg_preflight",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "ffmpeg_ready",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "final_subtitle_path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "has_target_subtitle",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "input_extension",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "localpaths_memory",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "mcp_configured",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "mcp_preflight",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "mcp_setup_permission",
+        "type": "object",
+        "nullable": false,
+        "owner": "user",
+        "description": "SubtitleExtractslator SO context field. Owner: user."
+      },
+      {
+        "path": "mcp_setup_result",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "mode",
+        "type": "string",
+        "nullable": false,
+        "owner": "caller",
+        "description": "SubtitleExtractslator SO context field. Owner: caller."
+      },
+      {
+        "path": "mux_requested",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "mux_result",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "normalized_request",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "opensubtitles_auth_ready",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "opensubtitles_auth_resume",
+        "type": "object",
+        "nullable": false,
+        "owner": "user",
+        "description": "SubtitleExtractslator SO context field. Owner: user."
+      },
+      {
+        "path": "opensubtitles_auth_state",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "opensubtitles_candidate_count",
+        "type": "integer",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "opensubtitles_search_result",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "probe_result",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "queue_empty",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "queue_state",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "request_kind",
+        "type": "string",
+        "nullable": false,
+        "owner": "caller",
+        "description": "SubtitleExtractslator SO context field. Owner: caller."
+      },
+      {
+        "path": "resume_signal",
+        "type": "object",
+        "nullable": false,
+        "owner": "caller",
+        "description": "SubtitleExtractslator SO context field. Owner: caller."
+      },
+      {
+        "path": "run_summary_path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "runtime_host",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "selected_source_is_bitmap",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "selected_source_track",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "single_result",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "source_subtitle",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "subagent_supported",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "target_language",
+        "type": "string",
+        "nullable": false,
+        "owner": "caller",
+        "description": "SubtitleExtractslator SO context field. Owner: caller."
+      },
+      {
+        "path": "target_skill_path",
+        "type": "string",
+        "nullable": false,
+        "owner": "caller",
+        "description": "SubtitleExtractslator SO context field. Owner: caller."
+      },
+      {
+        "path": "timing_check_required",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "timing_ok",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "timing_result",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "translated_groups",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "translation_groups",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "translation_memory",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "use_opensubtitles_candidate",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "user",
+        "description": "SubtitleExtractslator SO context field. Owner: user."
+      },
+      {
+        "path": "worker_batch_result",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent",
+        "description": "SubtitleExtractslator SO context field. Owner: agent."
+      },
+      {
+        "path": "run_id",
+        "type": "string",
+        "owner": "caller",
+        "nullable": false,
+        "description": "Run identifier from the launch request. Use instance.runId."
+      },
+      {
+        "path": "batch_state_update.evidence",
+        "owner": "agent",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for batch_state_update."
+      },
+      {
+        "path": "batch_workspace.evidence",
+        "owner": "agent",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for batch_workspace."
+      },
+      {
+        "path": "bitmap_frame_artifacts.evidence",
+        "owner": "agent",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for bitmap_frame_artifacts."
+      },
+      {
+        "path": "bitmap_sup_artifact.evidence",
+        "owner": "agent",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for bitmap_sup_artifact."
+      },
+      {
+        "path": "candidate_adoption.evidence",
+        "owner": "user",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for candidate_adoption."
+      },
+      {
+        "path": "candidate_rank_state.evidence",
+        "owner": "agent",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for candidate_rank_state."
+      },
+      {
+        "path": "downloaded_subtitle.evidence",
+        "owner": "agent",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for downloaded_subtitle."
+      },
+      {
+        "path": "execution_profile.evidence",
+        "owner": "user",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for execution_profile."
+      },
+      {
+        "path": "ffmpeg_path_input.evidence",
+        "owner": "user",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for ffmpeg_path_input."
+      },
+      {
+        "path": "ffmpeg_path_state.evidence",
+        "owner": "agent",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for ffmpeg_path_state."
+      },
+      {
+        "path": "ffmpeg_preflight.evidence",
+        "owner": "agent",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for ffmpeg_preflight."
+      },
+      {
+        "path": "localpaths_memory.evidence",
+        "owner": "agent",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for localpaths_memory."
+      },
+      {
+        "path": "mcp_preflight.evidence",
+        "owner": "agent",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for mcp_preflight."
+      },
+      {
+        "path": "mcp_setup_permission.evidence",
+        "owner": "user",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for mcp_setup_permission."
+      },
+      {
+        "path": "mcp_setup_result.evidence",
+        "owner": "agent",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for mcp_setup_result."
+      },
+      {
+        "path": "mux_result.evidence",
+        "owner": "agent",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for mux_result."
+      },
+      {
+        "path": "normalized_request.evidence",
+        "owner": "agent",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for normalized_request."
+      },
+      {
+        "path": "opensubtitles_auth_resume.evidence",
+        "owner": "user",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for opensubtitles_auth_resume."
+      },
+      {
+        "path": "opensubtitles_auth_state.evidence",
+        "owner": "agent",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for opensubtitles_auth_state."
+      },
+      {
+        "path": "opensubtitles_search_result.evidence",
+        "owner": "agent",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for opensubtitles_search_result."
+      },
+      {
+        "path": "probe_result.evidence",
+        "owner": "agent",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for probe_result."
+      },
+      {
+        "path": "queue_state.evidence",
+        "owner": "agent",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for queue_state."
+      },
+      {
+        "path": "resume_signal.evidence",
+        "owner": "caller",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for resume_signal."
+      },
+      {
+        "path": "runtime_host.evidence",
+        "owner": "agent",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for runtime_host."
+      },
+      {
+        "path": "selected_source_track.evidence",
+        "owner": "agent",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for selected_source_track."
+      },
+      {
+        "path": "single_result.evidence",
+        "owner": "agent",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for single_result."
+      },
+      {
+        "path": "source_subtitle.evidence",
+        "owner": "agent",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for source_subtitle."
+      },
+      {
+        "path": "timing_result.evidence",
+        "owner": "agent",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for timing_result."
+      },
+      {
+        "path": "translated_groups.evidence",
+        "owner": "agent",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for translated_groups."
+      },
+      {
+        "path": "translation_groups.evidence",
+        "owner": "agent",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for translation_groups."
+      },
+      {
+        "path": "translation_memory.evidence",
+        "owner": "agent",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for translation_memory."
+      },
+      {
+        "path": "worker_batch_result.evidence",
+        "owner": "agent",
+        "type": "string",
+        "nullable": false,
+        "description": "Absolute path to the host-produced JSON evidence for worker_batch_result."
+      }
+    ]
+  }
+}

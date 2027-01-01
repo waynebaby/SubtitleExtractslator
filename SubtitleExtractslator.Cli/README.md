@@ -1,48 +1,34 @@
-# SubtitleExtractslator.Cli
+# SubtitleExtractslator.Cli for Rust
 
-`SubtitleExtractslator.Cli` is the source project for SubtitleExtractslator's per-platform NativeAOT CLI runtime packages.
+The package contains one Rust executable for subtitle commands and the subtitle MCP server. It runs without a .NET runtime or a Rust toolchain. Media operations use FFmpeg and FFprobe. Set `FFMPEG_BIN_DIR` if both programs are outside your search path.
 
-It provides deterministic subtitle probing, extraction, OpenSubtitles candidate lookup/download, and context-aware translation while preserving SRT timing and structure.
+## Verify the package
 
-## Channel And Installation
+Use the RID that matches the operating system, CPU architecture and Linux C library. All eight packages in a release set share one version. Use the [stable index](https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.md) or [beta index](https://github.com/waynebaby/SubtitleExtractslator/blob/development/packages.beta.md) for the selected channel.
 
-Stable and beta package indexes:
-
-- Stable index: <https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.md>
-- Stable index (zh-CN): <https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.released.zh-CN.md>
-- Beta index: <https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.md>
-- Beta index (zh-CN): <https://github.com/waynebaby/SubtitleExtractslator/blob/main/packages.beta.zh-CN.md>
-
-Published packages use the IDs `SubtitleExtractslator.Cli.<rid>` and contain one platform-native executable under `tools/<rid>/`. Stable and Beta release sets use one shared version across the supported RIDs. The skill's Python bootstrap resolves the latest package for the host RID and downloads it only when the versioned cache is missing.
+For the installed skill, run the following command from its root with Node.js 20+ and NuGet HTTPS access.
 
 ```bash
-python3 .github/skills/subtitle-extractslator/assets/bootstrap/restore_runtime.py --channel stable
+node assets/bootstrap/restore_runtime.cjs
 ```
 
-The native CLI does not require the .NET runtime. Python 3 and HTTPS access to NuGet are required for bootstrap; FFmpeg remains a separate media-processing dependency.
+The bootstrap verifies the NuGet catalog SHA-512 for the archive. It checks `tools/<rid>/runtime.json` for the Rust implementation, matching package identity and executable SHA-512. A legacy package or cache entry with the same filename cannot substitute for a verified Rust release. Stop if verification fails.
 
-If the package feed is unavailable, use GitHub fallback links from the package indexes above.
+Use the absolute `cli` path in the result. The independent `loom` path belongs to workflow orchestration. The skill's version and channel select the subtitle package by default. Request `--update` only for an intentional subtitle CLI update.
 
-## Guide-First Entry
+## Run the executable
 
-The bootstrap prints the absolute native executable path. Use that executable for guide mode and subsequent CLI/MCP commands:
+Replace the sample path with the verified path. On Windows use the executable with the `.exe` suffix.
 
 ```bash
-<absolute-path>/SubtitleExtractslator.Cli --guide
+/absolute/path/SubtitleExtractslator.Cli --guide
+/absolute/path/SubtitleExtractslator.Cli --version
+/absolute/path/SubtitleExtractslator.Cli --capabilities
+/absolute/path/SubtitleExtractslator.Cli --mode cli probe --input "movie.mkv" --lang zh
 ```
 
-The guide prints channel information, command entry points, and fallback locations.
+Check the guide for the Rust implementation and compare the version with `cli_version`. To run the subtitle MCP server, set the client's command to the same executable and its arguments to `["--mode", "mcp"]`. Confirm that `tools/list` agrees with `--capabilities`. Translation and bitmap OCR require client sampling in MCP mode. CLI mode uses the configured HTTP provider.
 
-## Typical Command Entry
+## Build from source
 
-```bash
-<absolute-path>/SubtitleExtractslator.Cli --mode cli probe --input "movie.mkv" --lang zh
-```
-
-```bash
-<absolute-path>/SubtitleExtractslator.Cli --mode mcp
-```
-
-## Relationship To Skill
-
-The skill source remains discoverable via repository installation and acts as a routing layer. It stays binary-free and does not ship runtime DLLs, platform bins, or a ZIP release. Native runtime packages are published separately for each supported RID.
+In the [source repository](https://github.com/waynebaby/SubtitleExtractslator), run `cargo run --locked -- --guide` from the root. The Rust source is in `src/`. The retained C# project supports behavior comparisons only.

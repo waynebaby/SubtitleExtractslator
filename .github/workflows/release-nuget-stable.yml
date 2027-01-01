@@ -43,9 +43,6 @@ jobs:
         id: gitversion
         uses: gittools/actions/gitversion/execute@v4.5.0
 
-      - name: Test shared version resolver
-        run: python -B -m unittest discover -s scripts -p "test_release_versions.py" -v
-
       - name: Resolve monotonic stable package version
         id: version
         shell: bash
@@ -78,14 +75,7 @@ jobs:
             throw "SKILL.md metadata.channel must be stable or beta before promotion to main."
           }
 
-      - name: Restore
-        run: dotnet restore SubtitleExtractslator.sln
-
-      - name: Build
-        run: dotnet build SubtitleExtractslator.sln -c Release --no-restore
-
-      - name: Test
-        run: dotnet test SubtitleExtractslator.sln -c Release --no-build
+      - uses: ./.github/actions/rust-checks
 
   package-rid:
     needs: release-stable
@@ -120,23 +110,10 @@ jobs:
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
-      - name: Install NativeAOT Linux toolchain
-        if: startsWith(matrix.rid, 'linux-')
-        shell: bash
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y clang lld zlib1g-dev
-          if [[ "${{ matrix.rid }}" == linux-musl-* ]]; then
-            sudo apt-get install -y musl-tools
-          fi
-
-      - name: Pack RID runtime
-        shell: pwsh
-        run: >-
-          ./scripts/pack-rid-runtime.ps1
-          -Rid '${{ matrix.rid }}'
-          -PackageVersion '${{ needs.release-stable.outputs.package_version }}'
-          -OutputRoot artifacts
+      - uses: ./.github/actions/rust-rid
+        with:
+          rid: ${{ matrix.rid }}
+          version: ${{ needs.release-stable.outputs.package_version }}
 
       - name: Upload RID package
         uses: actions/upload-artifact@v4
@@ -188,6 +165,13 @@ jobs:
             dotnet nuget push "$package" --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
           done
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Verify all eight public executables against the uploaded candidates
+        run: node scripts/verify_public_beta.cjs "${{ needs.release-stable.outputs.package_version }}" artifacts/nuget
+
       - name: Remove legacy fallback assets
         shell: bash
         env:
@@ -221,6 +205,9 @@ jobs:
           PACKAGE_VERSION: ${{ needs.release-stable.outputs.package_version }}
         run: |
           python scripts/update_package_index_version.py --channel stable --version $env:PACKAGE_VERSION
+          if ($LASTEXITCODE -ne 0) { throw "Stable metadata update failed" }
+          python -B scripts/verify_loom_skill.py
+          if ($LASTEXITCODE -ne 0) { throw "Public runtime pair failed verification" }
           $skillPath = ".github/skills/subtitle-extractslator/SKILL.md"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -232,3 +219,8 @@ jobs:
           } elseif ($LASTEXITCODE -ne 0) {
             throw "Could not inspect staged release metadata."
           }
+
+      - name: Sync stable source tag
+        env:
+          PACKAGE_VERSION: ${{ needs.release-stable.outputs.package_version }}
+        run: python3 scripts/sync_beta_source_tag.py --channel stable --version "$PACKAGE_VERSION"

@@ -2,6 +2,8 @@
 
 Date: 2026-06-16
 
+**Historical investigation.** The versions, commands and observations below describe the 0.2.77 era. For new sessions use [SKILL.md](../.github/skills/subtitle-extractslator/SKILL.md), its [SO lock](../.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) for `Techne.Loom.Runtime.Rust.<rid>` `0.5.28` and the current [Rust setup and handoff](../.github/skills/subtitle-extractslator/references/rust-stable.md). Do not apply the old authoring workarounds to live workflows.
+
 ## Why this note exists
 
 During the SubtitleExtractslator SO governance upgrade, we reached a successful compiled multi-node workflow, but only after several detours that look avoidable at the SO authoring/runtime layer. This note records those detours and the solution directions that would have reduced them.

@@ -1,27 +1,31 @@
-# SubtitleExtractslator Stable NativeAOT Packages
+# SubtitleExtractslator Stable CLI Packages
+
+**Rust installation requirements**
+
+The bootstrap checks the archive SHA-512 against the NuGet catalog. It also checks the Rust identity, package ID, version, RID, entry point and executable SHA-512 in `tools/<rid>/runtime.json`. If the version below is marked historical, use [local candidate verification](docs/skill-installation-and-build.md#local-rust-candidate) until the channel publishes a Rust package and the skill metadata selects it.
 
 The stable runtime release set is published from `main`. The skill itself is installed from the repository; stable releases do not publish a skill ZIP.
 
 ## Version
 
 <!-- package-version-block:start -->
-- Current latest published stable NativeAOT runtime version: `0.2.6`.
+- Historical version `0.2.6` uses NativeAOT and is incompatible with the Rust subtitle skill.
 - Stable selects the next patch after the highest numeric version across stable/Beta RID packages; `main` has no prerelease suffix.
 <!-- package-version-block:end -->
 
 ## Restore the Host Runtime
 
-The skill checks this channel's latest NuGet version on every run and downloads only the host RID package when its versioned cache is missing:
+The version above applies to the subtitle CLI. From a skill installation containing the [Node.js bootstrap](.github/skills/subtitle-extractslator/assets/bootstrap/restore_runtime.cjs), use Node.js 20+ with HTTPS access to NuGet.
 
 ```bash
-python3 assets/bootstrap/restore_runtime.py --channel stable
+node assets/bootstrap/restore_runtime.cjs --channel stable
 ```
 
-On Windows, use `py -3` if `python3` is not available. The bootstrap requires Python 3 and HTTPS access to NuGet. It verifies the package's SHA-512 sidecar and prints the absolute executable path.
+The matching channel restores the exact CLI version in `SKILL.md`. An explicit channel change or `--update` queries the requested CLI channel. Known versions use exact NuGet flat-container URLs with catalog SHA-512 verification. Read the absolute `loom` and `cli` paths plus `loom_version`, `cli_version` and `rid` from the returned JSON. Run each executable with `--guide`.
 
 ## Runtime Packages
 
-Each package contains one NativeAOT executable under `tools/<rid>/`:
+Each package places the executable under `tools/<rid>/`. Rust packages also carry `runtime.json` in this directory.
 
 - `SubtitleExtractslator.Cli.win-x64`
 - `SubtitleExtractslator.Cli.win-arm64`
@@ -32,7 +36,7 @@ Each package contains one NativeAOT executable under `tools/<rid>/`:
 - `SubtitleExtractslator.Cli.osx-x64`
 - `SubtitleExtractslator.Cli.osx-arm64`
 
-All RID package IDs in a stable release set share one version. `linux-arm` (32-bit) is not included because it has not passed the NativeAOT support gate.
+All RID package IDs in a stable release set share one version. `linux-arm` (32-bit) is not included.
 
 ## Install the Skill
 
@@ -42,14 +46,10 @@ Install the skill from the repository rather than a release archive:
 npx skills add waynebaby/SubtitleExtractslator --skill subtitle-extractslator
 ```
 
-## SO Execution
+## Workflow and existing sessions
 
-- Official run: `dotnet so.dll run --workflow-file <skill-path>/assets/so-workflow/subtitle-extractslator--so-template.json`
-- Official resume: `dotnet so.dll resume --workflow-file <runtime-workflow-copy>.json --result-file <external-result>.json`
-- Direct CLI and MCP are runtime primitives only, not official skill execution history.
+Loom and the subtitle CLI are versioned independently. New sessions on both subtitle channels use the [SO lock](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.json) for `Techne.Loom.Runtime.Rust.<rid>` `0.5.28` from the [Loom stable index](https://github.com/waynebaby/Techne-Loom/blob/main/packages.released.md). Run `loom --guide` first. Follow the [Rust handoff procedure](.github/skills/subtitle-extractslator/references/rust-stable.md) to create an external instance from `subtitle-extractslator--so-template.lua.json` with `loom skill start`.
 
-## GitHub Fallback
+Keep each active session's original executable, binding, version and instance. The [historical lock](.github/skills/subtitle-extractslator/assets/so-workflow/so-package-lock.released.json) records .NET `0.5.13`. On verification failure stop and use the [recovery guide](.github/skills/subtitle-extractslator/references/binary-missing.md). Never switch channels, hosts or versions automatically.
 
-Use the moving stable fallback release only when NuGet is unavailable. It contains the exact-version RID `.nupkg` files and matching `.nupkg.sha512` sidecars:
-
-<https://github.com/waynebaby/SubtitleExtractslator/releases/tag/nuget-stable-latest>
+[GitHub release assets](https://github.com/waynebaby/SubtitleExtractslator/releases/tag/nuget-stable-latest) are available for release inspection. The bootstrap restores from NuGet only.

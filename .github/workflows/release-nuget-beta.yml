@@ -13,6 +13,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release-nuget-beta
+  cancel-in-progress: false
+
 env:
   DOTNET_VERSION: 9.0.x
 
@@ -42,9 +46,6 @@ jobs:
       - name: Determine branch metadata
         id: gitversion
         uses: gittools/actions/gitversion/execute@v4.5.0
-
-      - name: Test shared version resolver
-        run: python -B -m unittest discover -s scripts -p "test_release_versions.py" -v
 
       - name: Resolve monotonic beta package version
         id: version
@@ -78,14 +79,7 @@ jobs:
             throw "SKILL.md metadata.channel must be stable or beta before branch normalization."
           }
 
-      - name: Restore
-        run: dotnet restore SubtitleExtractslator.sln
-
-      - name: Build
-        run: dotnet build SubtitleExtractslator.sln -c Release --no-restore
-
-      - name: Test
-        run: dotnet test SubtitleExtractslator.sln -c Release --no-build
+      - uses: ./.github/actions/rust-checks
 
   package-rid:
     needs: release-beta
@@ -120,23 +114,10 @@ jobs:
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
-      - name: Install NativeAOT Linux toolchain
-        if: startsWith(matrix.rid, 'linux-')
-        shell: bash
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y clang lld zlib1g-dev
-          if [[ "${{ matrix.rid }}" == linux-musl-* ]]; then
-            sudo apt-get install -y musl-tools
-          fi
-
-      - name: Pack RID runtime
-        shell: pwsh
-        run: >-
-          ./scripts/pack-rid-runtime.ps1
-          -Rid '${{ matrix.rid }}'
-          -PackageVersion '${{ needs.release-beta.outputs.package_version }}'
-          -OutputRoot artifacts
+      - uses: ./.github/actions/rust-rid
+        with:
+          rid: ${{ matrix.rid }}
+          version: ${{ needs.release-beta.outputs.package_version }}
 
       - name: Upload RID package
         uses: actions/upload-artifact@v4
@@ -175,6 +156,10 @@ jobs:
           ./scripts/prepare-rid-release-set.ps1
           -PackageVersion '${{ needs.release-beta.outputs.package_version }}'
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
       - name: NuGet trusted publishing login
         id: nuget-login
         uses: NuGet/login@v1
@@ -187,6 +172,9 @@ jobs:
           for package in artifacts/nuget/*.nupkg; do
             dotnet nuget push "$package" --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
           done
+
+      - name: Verify all eight public executables against the uploaded candidates
+        run: node scripts/verify_public_beta.cjs "${{ needs.release-beta.outputs.package_version }}" artifacts/nuget
 
       - name: Remove legacy ZIP and generic package aliases
         shell: bash
@@ -221,6 +209,9 @@ jobs:
           PACKAGE_VERSION: ${{ needs.release-beta.outputs.package_version }}
         run: |
           python scripts/update_package_index_version.py --channel beta --version $env:PACKAGE_VERSION
+          if ($LASTEXITCODE -ne 0) { throw "Could not update beta version metadata." }
+          python -B scripts/verify_loom_skill.py
+          if ($LASTEXITCODE -ne 0) { throw "Published subtitle CLI and Rust Loom did not verify together." }
           $skillPath = ".github/skills/subtitle-extractslator/SKILL.md"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -232,3 +223,8 @@ jobs:
           } elseif ($LASTEXITCODE -ne 0) {
             throw "Could not inspect staged Beta release metadata."
           }
+
+      - name: Sync beta source tag
+        env:
+          PACKAGE_VERSION: ${{ needs.release-beta.outputs.package_version }}
+        run: python3 scripts/sync_beta_source_tag.py --version "$PACKAGE_VERSION"
