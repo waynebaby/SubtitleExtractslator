@@ -486,7 +486,7 @@ impl<'a> Provider<'a> {
                 "Request attempt {attempt}/{max}. healthSamples={} healthAvgBytes={:.1} streamGuardBytes={}",
                 health.count, health.average, health.guard
             ));
-            let result = self.execute(&input, unit.body.len(), health.guard, qualified, &mut data);
+            let result = self.execute(&input, unit, health.guard, qualified, &mut data);
             if self.http.is_some() {
                 let record = Record {
                     provider: self,
@@ -532,16 +532,13 @@ impl<'a> Provider<'a> {
     fn execute(
         &self,
         input: &str,
-        expected: usize,
+        unit: &Unit<'_>,
         limit: usize,
         qualified: bool,
         data: &mut Response,
     ) -> Result<Vec<String>> {
         if let Some(http) = &self.http {
             http.execute(&self.config, input, limit, data)?;
-            if qualified {
-                self.window.lock().unwrap().record(data.bytes);
-            }
         } else {
             data.text = crate::sample(self.config.sampling_request(input))?;
             data.bytes = data.text.len();
@@ -553,16 +550,32 @@ impl<'a> Provider<'a> {
                 );
             }
         }
+        // Validate the final value of each prompt slot after duplicate handling.
+        // The original cue may be at another position in chronological order.
+        let parsed = indexed(&data.text, unit.body.len());
+        if let Ok(lines) = &parsed {
+            for (i, (line, &pos)) in lines.iter().zip(&unit.prompt_order).enumerate() {
+                if line.trim().is_empty() && !unit.body[pos].flatten().is_empty() {
+                    data.error_prefix = Some("llm-empty-output");
+                    bail!(
+                        "LLM returned blank text for nonempty cue at prompt position {}.",
+                        i + 1
+                    );
+                }
+            }
+        }
+        // A dropped cue must not shrink the size limit for its retry. Preserve
+        // the reference sampling policy for other HTTP and MCP responses.
+        if qualified && (self.http.is_some() || parsed.is_ok()) {
+            self.window.lock().unwrap().record(data.bytes);
+        }
         if data.text.trim().is_empty() {
             data.error_prefix = Some("llm-empty-output");
             bail!("LLM translation response did not contain usable output text.");
         }
         data.error_prefix = Some("llm-linecount-mismatch");
-        let lines = indexed(&data.text, expected)?;
+        let lines = parsed?;
         data.error_prefix = None;
-        if self.http.is_none() && qualified {
-            self.window.lock().unwrap().record(data.bytes);
-        }
         Ok(lines)
     }
 }

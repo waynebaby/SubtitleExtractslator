@@ -102,6 +102,41 @@ class TranslationContract(unittest.TestCase):
         self.assertEqual(text, "\ufeff1\n00:00:01,000 --> 00:00:03,000\n你好\n\n2\n00:00:05,000 --> 00:00:07,000\n好吗？\n\n")
         return json.loads(result.stdout)
 
+    def test_empty_numbered_translation_retries_entire_group(self):
+        self.server.replies.extend([(200, {"output": "[1] \t \n[2] transient"}), (200, {"output": REPLY})])
+        self.run_cli(LLM_RETRY_COUNT="2")
+        self.assertEqual(len(self.server.requests), 2)
+        history = Path(self.temp.name, "translatehistory")
+        self.assertEqual(len(list(history.glob("llm-io.*.md"))), 2)
+        self.assertEqual(len(list(history.glob("llm-io-error.*.md"))), 1)
+
+    def test_duplicate_final_correction_before_validation(self):
+        self.server.replies.append((200, {"output": "[1]\n" + REPLY}))
+        self.run_cli()
+        self.assertEqual(len(self.server.requests), 1)
+
+    def test_blank_numbered_reply_cannot_lower_guard_for_valid_retry(self):
+        source = Path(self.temp.name, "six.srt")
+        source.write_text("".join(
+            f"{i}\n00:00:0{i},000 --> 00:00:0{i},500\nsource {i}\n\n" for i in range(1, 7)
+        ), encoding="utf-8")
+        # Only groups 2 through 5 have both preceding and following context.
+        retry_text = "a longer but valid translation"
+        replies = ["[1] a"] * 4 + ["[1]", "[1] " + retry_text, "[1] z"]
+        self.server.replies.extend((200, {"output": text}) for text in replies)
+        env = dict(PATH=os.environ["PATH"], HOME=self.temp.name,
+                   LLM_ENDPOINT=f"http://127.0.0.1:{self.server.server_port}/v1/chat/completions",
+                   LLM_AUTH_TYPE="none", SUBTITLEEXTRACTSLATOR_TEMPDIR=self.temp.name,
+                   SUBTITLEEXTRACTSLATOR_TRANSLATION_PARALLELISM="1")
+        result = subprocess.run([CLI, "translate", "--input", source, "--output", self.out,
+                                 "--lang", "zh", "--body-size", "1", "--cues-per-group", "1",
+                                 "--llm-retry-count", "2", "--quiet"], env=env,
+                                capture_output=True, text=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(self.server.requests), 7)
+        self.assertEqual(self.out.read_text("utf-8-sig").splitlines()[2::4],
+                         ["a"] * 4 + [retry_text, "z"])
+
     def test_batch_continues_after_failure_and_keeps_duplicate_order(self):
         self.server.replies.extend([(200, {"output": REPLY}), (200, {"output": REPLY})])
         out = Path(self.temp.name, "output dir")

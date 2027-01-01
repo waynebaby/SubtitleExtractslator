@@ -101,6 +101,42 @@ class McpContract(unittest.TestCase):
                   content=[dict(type="text", text=b) for b in blocks]))
         return self.body()["ok"]
 
+    def test_zero_width_retry_exhaustion_preserves_previous_file(self):
+        self.out.write_bytes(b"previous")
+        self.start({"sampling": {}})
+        self.send(id=101, method="tools/call", params=dict(name="translate", arguments=dict(
+            input=str(ROOT / "samples/demo.en.srt"), output=str(self.out), lang="zh", llmRetryCount=2)))
+        for _ in range(2):
+            request = self.read()
+            self.assertEqual(request.get("method"), "sampling/createMessage")
+            self.send(id=request["id"], result=dict(role="assistant", model="local",
+                      content=dict(type="text", text="[1] valid\n[2] \u200b\ufeff")))
+        self.assertFalse(self.body()["ok"])
+        self.assertEqual(self.out.read_bytes(), b"previous")
+
+    def translate_with_blank_source(self, reply):
+        source = self.root / "unordered.srt"
+        source.write_text("2\n00:00:01,000 --> 00:00:02,000\nfirst\n\n"
+                          "1\n00:00:04,000 --> 00:00:05,000\n\n", encoding="utf-8")
+        self.start({"sampling": {}})
+        self.send(id=101, method="tools/call", params=dict(name="translate", arguments=dict(
+            input=str(source), output=str(self.out), lang="zh", llmRetryCount=1)))
+        request = self.read()
+        self.assertIn("[2]\tfirst", request["params"]["messages"][0]["content"]["text"])
+        self.send(id=request["id"], result=dict(role="assistant", model="local",
+                  content=dict(type="text", text=reply)))
+        return self.body()["ok"]
+
+    def test_last_duplicate_cannot_erase_nonblank_source(self):
+        self.assertFalse(self.translate_with_blank_source("[1] context\n[2] valid\n[2]"))
+        self.assertFalse(self.out.exists())
+
+    def test_blank_source_can_remain_blank_in_prompt_order(self):
+        self.assertTrue(self.translate_with_blank_source("[1]\n[2] translated"))
+        self.assertEqual(self.out.read_text("utf-8-sig"),
+                         "1\n00:00:04,000 --> 00:00:05,000\n\n\n"
+                         "2\n00:00:01,000 --> 00:00:02,000\ntranslated\n\n")
+
     def test_leading_blank_block(self):
         self.assertTrue(self.sample_blocks([" " * 65536, "[1] 好\n[2] 好"]))
 

@@ -70,3 +70,11 @@ Give one translation unit two cues with increasing times but indices 2 and 1. Ha
 ### Selecting the authentication header by host
 
 Use a local chat endpoint with `?name=openai.azure.com` and explicit key authentication. Both implementations sent an Azure `api-key` header to a non-Azure host. In automatic mode the same substring could select managed identity. Match the parsed hostname, including the DNS label boundary, for both automatic selection and key delivery. Exercise a query parameter, a path with automatic authentication and misleading domain names. Retain Azure headers for genuine Azure hosts and the explicit authentication choices.
+
+### An indexed reply can still drop dialogue
+
+Return `[1]` followed by a line containing `[2] translated` for two nonempty source cues. The C# reference and Rust CLI 0.2.10-beta accepted the full set of numbers and replaced an existing file with a blank first translation. The missing check was on the final text at each numbered position.
+
+For CLI and MCP, retry that group when a nonempty source would be replaced by blank text. Use the prompt order and the last value for each number after normalization. Allow a blank translation for a genuinely blank source. On exhaustion report failure before writing the output. Test whitespace followed by recovery, zero-width content exhausting the retry budget and duplicate indices whose final value is empty. Also check an empty source in a reordered group and a duplicate that corrects an empty response.
+
+Exclude this invalid response from the rolling size window. Otherwise a tiny fourth sample can lower the guard and reject a legitimate retry. Exercise a single worker with three qualifying groups, an empty fourth response and a longer valid retry.
