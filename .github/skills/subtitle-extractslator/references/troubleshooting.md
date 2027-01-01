@@ -92,12 +92,14 @@ Expected invariant:
 1. Cue count remains stable.
 2. Cue index remains stable.
 3. Start and end timestamps remain stable.
-4. Per-cue line count remains stable.
+4. Every nonblank source cue has visible translated text. A timed cue with empty dialogue may remain empty. A file with no parsed cues fails translation.
+
+The model supplies one numbered entry per target cue. The CLI may wrap a translated entry onto multiple physical lines at 32 display cells. A line break alone does not indicate a missing cue.
 
 If invariant fails:
 
 1. Stop output.
-2. Inspect provider output for line count mismatch.
+2. Inspect the numbered entries for missing cues, empty translations and incorrect ordering.
 3. Retry with conservative provider settings.
 
 ## MCP mode appears idle

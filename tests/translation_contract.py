@@ -102,6 +102,190 @@ class TranslationContract(unittest.TestCase):
         self.assertEqual(text, "\ufeff1\n00:00:01,000 --> 00:00:03,000\n你好\n\n2\n00:00:05,000 --> 00:00:07,000\n好吗？\n\n")
         return json.loads(result.stdout)
 
+    def batch(self, paths, suffix=".zh.srt", manifest="jobs.txt", directory="."):
+        root = Path(self.temp.name)
+        listing = root / manifest
+        listing.write_text("\n".join(map(str, paths)), encoding="utf-8")
+        before = {p: p.read_bytes() for p in [listing, *(root / x for x in paths)] if p.exists()}
+        self.server.replies = [(200, {"output": f"[1] Output {i}"}) for i in range(len(paths))]
+        result = subprocess.run(
+            [CLI, "translate-batch", "--lang", "zh", "--input-list", listing, "--output-dir",
+             directory, "--output-suffix", suffix, "--quiet"], cwd=root, capture_output=True,
+            text=True, timeout=20, env=dict(PATH=os.environ["PATH"], SUBTITLEEXTRACTSLATOR_TEMPDIR=str(root),
+                LLM_RETRY_COUNT="1", LLM_ENDPOINT=f"http://127.0.0.1:{self.server.server_port}/v1/chat/completions"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for path, contents in before.items():
+            self.assertEqual(path.read_bytes(), contents, path)
+        data = json.loads(result.stdout)
+        self.assertEqual([row["Input"] for row in data["Items"]], list(map(str, paths)))
+        outputs = [root / row["OutputPath"] for row in data["Items"] if row["Success"]]
+        for i, path in enumerate(outputs):
+            self.assertIn(f"Output {i}", path.read_text("utf-8-sig"))
+        return data, [p.name for p in outputs]
+
+    def make_source(self, name, text):
+        path = Path(self.temp.name, name)
+        path.write_text("1\n00:00:01,000 --> 00:00:02,000\n" + text + "\n", encoding="utf-8")
+        return path
+
+    def test_batch_reserves_later_source(self):
+        a = self.make_source("movie.srt", "Source one")
+        b = self.make_source("movie.zh.srt", "Source two")
+        _, names = self.batch([a, b])
+        self.assertEqual(names, ["movie.2.zh.srt", "movie.zh.zh.srt"])
+        self.assertIn("Source two", self.server.requests[1][1]["messages"][1]["content"])
+
+    def test_batch_reserves_previous_relative_source(self):
+        a = self.make_source("movie.srt", "Source one")
+        b = self.make_source("movie.zh.srt", "Source two")
+        _, names = self.batch([b.name, a])
+        self.assertEqual(names, ["movie.zh.zh.srt", "movie.2.zh.srt"])
+
+    def test_batch_preserves_duplicates_and_custom_suffix(self):
+        a = self.make_source("m.srt", "One")
+        b = self.make_source("m.fr.srt", "Two")
+        _, names = self.batch([a, a, b], suffix=".fr.srt")
+        self.assertEqual(names, ["m.2.fr.srt", "m.3.fr.srt", "m.fr.fr.srt"])
+
+    def test_batch_reserves_manifest_and_missing_input(self):
+        a = self.make_source("m.srt", "One")
+        data, names = self.batch([a, "m.2.zh.srt"], manifest="m.zh.srt")
+        self.assertEqual(names, ["m.3.zh.srt"])
+        self.assertEqual(data["Failed"], 1)
+        self.assertFalse(a.with_name("m.2.zh.srt").exists())
+
+    def test_batch_detects_hardlinked_input(self):
+        a = self.make_source("m.srt", "One")
+        b = self.make_source("next.srt", "Two")
+        os.link(b, a.with_name("m.zh.srt"))
+        self.assertEqual(self.batch([a, b])[1][0], "m.2.zh.srt")
+
+    def test_batch_separates_linked_outputs_and_updates_unrelated_target(self):
+        a = self.make_source("m.srt", "One")
+        b = self.make_source("next.srt", "Two")
+        old = self.make_source("m.zh.srt", "Previous")
+        os.link(old, a.with_name("next.zh.srt"))
+        self.assertEqual(self.batch([a, b])[1], ["m.zh.srt", "next.2.zh.srt"])
+
+    def test_batch_avoids_broken_link_and_symlink_to_source(self):
+        a = self.make_source("m.srt", "One")
+        a.with_name("m.zh.srt").symlink_to("missing.srt")
+        a.with_name("m.2.zh.srt").symlink_to(a)
+        data, names = self.batch([a, "missing.srt"])
+        self.assertEqual(data["Failed"], 1)
+        self.assertEqual(names, ["m.3.zh.srt"])
+
+    def test_batch_avoids_aliased_directory_with_missing_input(self):
+        a = self.make_source("m.srt", "One")
+        a.with_name("alias").symlink_to(a.parent, target_is_directory=True)
+        data, names = self.batch([a, "m.zh.srt"], directory="alias")
+        self.assertEqual(data["Failed"], 1)
+        self.assertEqual(names, ["m.2.zh.srt"])
+
+    def check_dangling_input(self, first, output_dir=".", collision=True):
+        a = self.make_source("m.srt", "Source")
+        data, names = self.batch([a, first], directory=output_dir)
+        expected = "m.2.zh.srt" if collision else "m.zh.srt"
+        self.assertEqual(names, [expected])
+        self.assertEqual(data["Failed"], 1)
+        self.assertEqual(len(self.server.requests), 1)
+        self.assertFalse(first.exists())
+        if collision:
+            self.assertFalse((a.parent / output_dir / "m.zh.srt").exists())
+
+    def test_batch_follows_two_relative_links(self):
+        root = Path(self.temp.name)
+        first = root / "first.srt"
+        first.symlink_to("second.srt")
+        (root / "second.srt").symlink_to("m.zh.srt")
+        self.check_dangling_input(first)
+
+    def test_batch_mixed_links_with_distinct_spellings(self):
+        root = Path(self.temp.name)
+        second = root / "FiRsT.srt"
+        second.symlink_to(root / "third.srt")
+        first = root / "first.srt"
+        if first.is_symlink():  # Case-insensitive volume.
+            first = root / "other.srt"
+        first.symlink_to(second.name)
+        (root / "third.srt").symlink_to("m.zh.srt")
+        self.check_dangling_input(first)
+
+    def test_batch_links_resolve_parent_after_directory_alias(self):
+        root = Path(self.temp.name)
+        (root / "dir/deep").mkdir(parents=True)
+        (root / "alias").symlink_to("dir/deep", target_is_directory=True)
+        first = root / "first.srt"
+        first.symlink_to("alias/second.srt")
+        (root / "dir/deep/second.srt").symlink_to("../m.zh.srt")
+        self.check_dangling_input(first, "dir")
+
+    def test_batch_preserves_end_of_deep_link_chain(self):
+        root = Path(self.temp.name)
+        for i in range(40):
+            (root / f"{i}.srt").symlink_to(f"{i+1}.srt" if i < 39 else "m.zh.srt")
+        self.check_dangling_input(root / "0.srt")
+
+    def test_batch_link_cycle_does_not_rename_unrelated_output(self):
+        root = Path(self.temp.name)
+        (root / "loop.srt").symlink_to("other.srt")
+        (root / "other.srt").symlink_to("loop.srt")
+        self.check_dangling_input(root / "loop.srt", collision=False)
+
+    def test_zero_cues_does_not_overwrite_output(self):
+        src = Path(self.temp.name, "empty.srt")
+        src.write_bytes(b"")
+        self.out.write_bytes(b"Keep me")
+        result = subprocess.run([CLI, "translate", "--input", src, "--output", self.out, "--lang", "zh"],
+            capture_output=True, text=True, timeout=10, env=dict(PATH=os.environ["PATH"],
+                SUBTITLEEXTRACTSLATOR_TEMPDIR=self.temp.name,
+                LLM_ENDPOINT=f"http://127.0.0.1:{self.server.server_port}/v1/chat/completions"))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("no subtitle cues", result.stderr.lower())
+        self.assertEqual(self.out.read_bytes(), b"Keep me")
+        self.assertEqual(len(self.server.probes), 1)
+        self.assertFalse(self.server.requests)
+
+    def test_batch_reports_zero_cues_and_continues(self):
+        invalid = Path(self.temp.name, "bad.srt")
+        invalid.write_bytes(b"no subtitle")
+        data, names = self.batch([invalid, self.make_source("ok.srt", "Valid")])
+        self.assertEqual(names, ["ok.zh.srt"])
+        self.assertEqual(data["Failed"], 1)
+        self.assertEqual(len(self.server.requests), 1)
+        self.assertFalse(invalid.with_name("bad.zh.srt").exists())
+
+    def test_rbac_preflight_ignores_generic_key(self):
+        self.server.replies.append((200, {"output": REPLY}))
+        self.run_cli(LLM_AUTH_TYPE="azure-rbac", LLM_API_KEY="not-selected",
+                     IDENTITY_ENDPOINT=f"http://127.0.0.1:{self.server.server_port}/identity",
+                     IDENTITY_HEADER="local-test-only")
+        (path, headers), _ = self.server.probes
+        self.assertEqual(path, "/v1/models")
+        self.assertNotIn("Authorization", headers)
+        self.assertEqual(self.server.requests[0][0]["Authorization"], "Bearer local-test-token")
+
+    def test_claude_preflight_uses_claude_headers(self):
+        self.check_route("/v1/messages", "/v1/models", "dummy", LLM_API_TYPE="claude",
+                         LLM_ANTHROPIC_VERSION="custom")
+        headers = self.server.probes[0][1]
+        self.assertNotIn("Authorization", headers)
+        self.assertEqual(headers["x-api-key"], "dummy")
+        self.assertEqual(headers["anthropic-version"], "custom")
+
+    def test_anonymous_claude_ignores_ambient_key(self):
+        post, _ = self.check_route("/v1/messages", "/v1/models", "unselected", LLM_API_TYPE="claude",
+                                   LLM_AUTH_TYPE="none")
+        for headers in (post, self.server.probes[0][1]):
+            self.assertNotIn("Authorization", headers)
+            self.assertNotIn("x-api-key", headers)
+
+    def test_cli_still_validates_provider_before_health_check(self):
+        for setting in ("LLM_REASONING", "LLM_API_TYPE", "LLM_AUTH_TYPE"):
+            with self.subTest(setting=setting):
+                self.assertIn(setting, self.run_cli(expected=1, **{setting: "invalid"}))
+        self.assertFalse(self.server.probes)
+
     def test_empty_numbered_translation_retries_entire_group(self):
         self.server.replies.extend([(200, {"output": "[1] \t \n[2] transient"}), (200, {"output": REPLY})])
         self.run_cli(LLM_RETRY_COUNT="2")
@@ -115,14 +299,15 @@ class TranslationContract(unittest.TestCase):
         self.run_cli()
         self.assertEqual(len(self.server.requests), 1)
 
-    def test_blank_numbered_reply_cannot_lower_guard_for_valid_retry(self):
+    def check_retry_guard(self, rejected, *, four_valid=False):
+        count = 7 if four_valid else 6
         source = Path(self.temp.name, "six.srt")
         source.write_text("".join(
-            f"{i}\n00:00:0{i},000 --> 00:00:0{i},500\nsource {i}\n\n" for i in range(1, 7)
+            f"{i}\n00:00:0{i},000 --> 00:00:0{i},500\nsource {i}\n\n" for i in range(1, count + 1)
         ), encoding="utf-8")
         # Only groups 2 through 5 have both preceding and following context.
         retry_text = "a longer but valid translation"
-        replies = ["[1] a"] * 4 + ["[1]", "[1] " + retry_text, "[1] z"]
+        replies = ["[1] a"] * (count - 2) + [rejected, "[1] " + retry_text, "[1] z"]
         self.server.replies.extend((200, {"output": text}) for text in replies)
         env = dict(PATH=os.environ["PATH"], HOME=self.temp.name,
                    LLM_ENDPOINT=f"http://127.0.0.1:{self.server.server_port}/v1/chat/completions",
@@ -132,10 +317,30 @@ class TranslationContract(unittest.TestCase):
                                  "--lang", "zh", "--body-size", "1", "--cues-per-group", "1",
                                  "--llm-retry-count", "2", "--quiet"], env=env,
                                 capture_output=True, text=True, timeout=20)
+        self.assertEqual(len(self.server.requests), count + 1)
+        if four_valid:
+            self.assertEqual(result.returncode, 1)
+            self.assertFalse(self.out.exists())
+            self.assertIn("failed after 2 attempts", result.stderr)
+            return
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(len(self.server.requests), 7)
         self.assertEqual(self.out.read_text("utf-8-sig").splitlines()[2::4],
                          ["a"] * 4 + [retry_text, "z"])
+
+    def test_blank_numbered_reply_cannot_lower_guard_for_valid_retry(self):
+        self.check_retry_guard("[1]")
+
+    def test_empty_output_cannot_lower_guard_for_valid_retry(self):
+        self.check_retry_guard("")
+
+    def test_out_of_range_index_cannot_lower_guard_for_valid_retry(self):
+        self.check_retry_guard("[2] ok")
+
+    def test_unnumbered_output_cannot_lower_guard_for_valid_retry(self):
+        self.check_retry_guard("hello")
+
+    def test_four_valid_samples_still_limit_excessive_replies(self):
+        self.check_retry_guard("[1] a longer but valid translation", four_valid=True)
 
     def test_batch_continues_after_failure_and_keeps_duplicate_order(self):
         self.server.replies.extend([(200, {"output": REPLY}), (200, {"output": REPLY})])

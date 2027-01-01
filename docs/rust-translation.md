@@ -4,12 +4,12 @@ Inventory for development at `76f99ea`. Reference methods are in `RuntimeInfrast
 
 | Boundary | Observable contract |
 | --- | --- |
-| Input and output | Require .srt on translate, read UTF-8 and detect BOM, skip non-index and non-arrow pairs, accept comma or dot and exactly hh:mm:ss.fff, reject out-of-range TimeSpan. Sort by index on save and emit UTF-8 BOM, native newlines, blank cue separator. Return PascalCase groups including TimeSpan strings. MCP omits group details. |
+| Input and output | Require .srt and at least one parsed cue on translate, read UTF-8 and detect BOM, skip non-index and non-arrow pairs, accept comma or dot and exactly hh:mm:ss.fff, reject out-of-range TimeSpan. Sort by index on save and emit UTF-8 BOM, native newlines, blank cue separator. Return PascalCase groups including TimeSpan strings. MCP omits group details. |
 | Grouping | Stable start order. SUBTITLEEXTRACTSLATOR_CUES_PER_GROUP defaults to 5 (1–500), SUBTITLEEXTRACTSLATOR_TRANSLATION_BODY_SIZE to 20 (1–32), SUBTITLEEXTRACTSLATOR_TRANSLATION_PARALLELISM to 4 (1–32). Explicit overrides precede the environment. Body units have one adjacent context group per side. |
 | Context | Use XML previous, indexed main and following sections, with a hint listing group indices. Keep every source cue and timeline. Normalize full-width brackets and selected invisible characters, use the last occurrence of each translated index, retry on missing indices. Wrap translated words or split long tokens to 32 display cells. |
 | HTTP | GET derived /models first. Any HTTP answer permits translation. OCR checks HTTP status, model ID, state or status, and image modality when reported. POST legacy local /api/v1/chat, OpenAI or Claude. Use LLM_ENDPOINT, LLM_MODEL, LLM_API_TYPE, LLM_SYSTEM_PROMPT, LLM_REASONING, LLM_MAX_TOKENS. |
-| Auth | LLM_AUTH_TYPE none, key, azure-rbac. Key precedence LLM_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY. Bearer, Azure api-key or Claude x-api-key and LLM_ANTHROPIC_VERSION. Azure bearer uses LLM_AZURE_SCOPE. The health probe has its own Bearer policy. |
-| Retry and sampling | CLI or MCP override, then LLM_RETRY_COUNT, default 3 (1–20) with 400 ms × attempt delay. MCP uses sampling/createMessage only. Hard guard 65536 bytes, dynamic guard twice the rolling mean after four interior samples, window of five per task. Oversize retry hint. |
+| Auth | LLM_AUTH_TYPE none, key, azure-rbac. Key precedence LLM_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY. Bearer, Azure api-key or Claude x-api-key and LLM_ANTHROPIC_VERSION. Azure bearer uses LLM_AZURE_SCOPE. Key preflights use the provider headers. RBAC preflights are anonymous. |
+| Retry and sampling | CLI or MCP override, then LLM_RETRY_COUNT, default 3 (1–20) with 400 ms × attempt delay. MCP uses sampling/createMessage only. Hard guard 65536 bytes, dynamic guard twice the rolling mean after four validated interior samples, window of five per task. Oversize retry hint. |
 | Artifacts | CLI HTTP requests record Markdown under translatehistory in SUBTITLEEXTRACTSLATOR_TEMPDIR. HTTP, empty output and count errors write snapshots. DUMP_PROMPT has no active branch in the .NET implementation. Never place authorization headers in logs. |
 | Coverage | TranslationBatchTests maps to sample discovery and one offline round trip per SRT using fake translated text. Additional contracts cover irregular input, context, guard, retries, authentication and transport. Live Azure tenant access is a separate integration check. |
 
@@ -78,3 +78,29 @@ Return `[1]` followed by a line containing `[2] translated` for two nonempty sou
 For CLI and MCP, retry that group when a nonempty source would be replaced by blank text. Use the prompt order and the last value for each number after normalization. Allow a blank translation for a genuinely blank source. On exhaustion report failure before writing the output. Test whitespace followed by recovery, zero-width content exhausting the retry budget and duplicate indices whose final value is empty. Also check an empty source in a reordered group and a duplicate that corrects an empty response.
 
 Exclude this invalid response from the rolling size window. Otherwise a tiny fourth sample can lower the guard and reject a legitimate retry. Exercise a single worker with three qualifying groups, an empty fourth response and a longer valid retry.
+
+### Invalid responses and the rolling size limit
+
+With one worker, six single-cue groups and two attempts, return four short valid responses and one invalid response. For the fifth group, an empty response, an out-of-range number or an unnumbered string was recorded as a fourth interior sample in both the .NET reference and the initial Rust port. The resulting small guard rejected a longer valid retry. Only record a sample after the entire reply passes validation. Keep the original sample window and guard for valid groups, including four valid interior samples followed by an oversized result.
+
+### Batch paths that alias another file
+
+List both `movie.srt` and `movie.zh.srt` and target their directory with language zh. Earlier implementations reserved only generated names. The first job overwrote the second source, and the next request translated that newly written output. Relative paths, symlinks, hard links and a list file named like an output can hide the collision. A missing source could also be created by an earlier job.
+
+Reserve the list and all input paths before assigning names. Keep duplicates in order and use the existing .2, .3 numbering on collisions, including aliases of earlier outputs. Keep missing inputs as per-item failures and allow updates to unrelated existing files. Test reversed and repeated tasks, custom suffixes, links and missing paths. Explicit single-file output selection is unchanged.
+
+### No parsed cues
+
+Translate a blank or malformed file over a previous result. With zero units both implementations skipped generation and saved only a BOM. Reject zero parsed cues before saving. Cover CLI, MCP and a mixed batch. The CLI still performs its endpoint check, MCP sends no sampling request and a cue with a timestamp and empty dialogue remains valid.
+
+### Choosing the identity for a health check
+
+Select Azure RBAC and also configure an API key. The translation preflight reread the key and sent it as Bearer even though generation selected RBAC. Claude and Azure key requests also used unrelated Bearer headers in preflight. Derive both requests from the validated HTTP configuration. Test RBAC with an unrelated key, Claude headers and the anonymous override, and inspect Azure header selection without contacting a tenant. RBAC checks reachability anonymously to preserve the identity acquisition order.
+
+### Sampling without an HTTP provider
+
+Set HTTP key mode without a key or supply an unsupported HTTP API or reasoning setting. The old shared provider validated those settings before checking the transport, rejecting a capable MCP host without requesting a sample. Validate HTTP settings only for CLI requests. Verify these three cases with model hint, system prompt and token limit, keeping the existing errors for missing sampling capability and invalid CLI settings.
+
+### Multi-hop missing input links
+
+Point a listed input through two symbolic links to the first job's planned output. Following only the first link let the earlier job create the last target and the next request translate the generated result. Reserve each target relative to its own link directory, keeping the original spelling for cycle detection. Bound this walk to 64 hops. Test relative and absolute chains, parent-directory aliases and long chains. A cycle or an unrelated missing target still fails just that task.

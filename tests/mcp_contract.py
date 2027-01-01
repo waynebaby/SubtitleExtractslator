@@ -17,9 +17,11 @@ class McpContract(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.out = self.root / "out.srt"
+
+    def launch(self, **config):
         self.p = subprocess.Popen([CLI, "--mode", "mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   text=True, cwd=self.root, env={"PATH": os.environ["PATH"],
-                                  "SUBTITLEEXTRACTSLATOR_TEMPDIR": tmp.name, "SUBTITLEEXTRACTSLATOR_MCP_LOG": "false"})
+                                  "SUBTITLEEXTRACTSLATOR_TEMPDIR": str(self.root), "SUBTITLEEXTRACTSLATOR_MCP_LOG": "false", **config})
         timer = threading.Timer(20, self.p.kill)
         timer.start()
         self.addCleanup(timer.cancel)
@@ -33,7 +35,8 @@ class McpContract(unittest.TestCase):
     def read(self):
         return json.loads(self.p.stdout.readline())
 
-    def start(self, caps):
+    def start(self, caps, **config):
+        self.launch(**config)
         self.send(id=100, method="initialize", params=dict(protocolVersion="2025-06-18",
                   capabilities=caps, clientInfo=dict(name="smoke", version="1")))
         self.assertEqual(self.read()["id"], 100)
@@ -47,6 +50,40 @@ class McpContract(unittest.TestCase):
         response = self.read()
         self.assertEqual(response["id"], 101)
         return json.loads(response["result"]["content"][0]["text"])
+
+    def test_zero_cues_fails_without_sampling(self):
+        self.start({"sampling": {}})
+        self.out.write_bytes(b"previous")
+        source = self.root / "broken.srt"
+        source.write_bytes(b"no times or cues")
+        self.send(id=101, method="tools/call", params=dict(name="translate", arguments=dict(
+            input=str(source), output=str(self.out), lang="zh")))
+        self.assertEqual(self.body()["error"]["code"], "tool_execution_failed")
+        self.assertEqual(self.out.read_bytes(), b"previous")
+
+    def sample_with_http_settings(self, **config):
+        self.start({"sampling": {}}, LLM_MODEL="test-model", LLM_SYSTEM_PROMPT="test-system",
+                   LLM_MAX_TOKENS="123", LLM_ENDPOINT="invalid-url", **config)
+        self.translate()
+        request = self.read()
+        self.assertEqual(request.get("method"), "sampling/createMessage")
+        params = request["params"]
+        self.assertEqual(params["maxTokens"], 123)
+        self.assertEqual(params["modelPreferences"]["hints"][0]["name"], "test-model")
+        self.assertEqual(params["systemPrompt"], "test-system")
+        self.send(id=request["id"], result=dict(role="assistant", model="local",
+                  content=dict(type="text", text="[1] First\n[2] Second")))
+        self.assertTrue(self.body()["ok"])
+        self.assertIn("Second", self.out.read_text("utf-8-sig"))
+
+    def test_sampling_without_http_key(self):
+        self.sample_with_http_settings(LLM_AUTH_TYPE="key")
+
+    def test_sampling_without_supported_http_api(self):
+        self.sample_with_http_settings(LLM_API_TYPE="custom")
+
+    def test_sampling_ignores_http_reasoning(self):
+        self.sample_with_http_settings(LLM_REASONING="unknown")
 
     def test_missing_capability_cannot_request_sample(self):
         self.start({})

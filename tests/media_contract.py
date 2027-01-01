@@ -257,8 +257,60 @@ class MediaContract(unittest.TestCase):
         self.assertFalse(self.output.exists())
         self.assertFalse(self.server.health)
 
+    def test_dvd_retries_blank_block_before_fanning_out_duplicates(self):
+        self.server.responses = [(200, "[1]\n  "), (200, "[1]\nRecovered")]
+        result = self.extract()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(self.server.messages), 2)
+        self.assertEqual(self.output.read_text("utf-8-sig").splitlines()[2::4], ["Recovered"] * 2)
+
+    def test_dvd_blank_retry_exhaustion_preserves_prior_file(self):
+        self.output.write_bytes(b"prior")
+        self.server.responses = [(200, "[1]\n\t")] * 2
+        result = self.extract()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("empty text", result.stderr)
+        self.assertEqual(len(self.server.messages), 2)
+        self.assertEqual(self.output.read_bytes(), b"prior")
+
+    def test_dvd_one_blank_block_retries_whole_batch_in_order(self):
+        second = bytearray(dvd_packet() + b"\0")
+        second[1] = len(second)
+        second[9] = 0
+        self.source.write_bytes(dvd_packet() + second)
+        self.env["PACKET_TIMES"] = "1,1,39\n2,1,40\n"
+        self.server.responses = [(200, "[1]\npartial\n[2]\n "), (200, "[1]\nFirst\n[2]\nSecond")]
+        result = self.extract()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(self.server.messages), 2)
+        self.assertEqual(self.output.read_text("utf-8-sig").splitlines()[2::4], ["First", "Second"])
+
+    def check_last_dvd_error(self, body, message):
+        self.server.responses = [(503, "busy"), (200, body)]
+        result = self.extract()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(len(self.server.messages), 2)
+        self.assertIn(message, result.stderr)
+        self.assertNotIn("503", result.stderr.split("Last error: ")[-1].splitlines()[0])
+        self.assertFalse(self.output.exists())
+
+    def test_dvd_latest_error_has_no_markers(self):
+        self.check_last_dvd_error("hello", "no numbered blocks")
+
+    def test_dvd_latest_error_has_wrong_number(self):
+        self.check_last_dvd_error("[2] extra", "image numbers [1] are missing")
+
+    def test_dvd_latest_error_has_blank_block(self):
+        self.check_last_dvd_error("[1]  ", "empty text")
+
+    def test_dvd_cli_preserves_literal_marker_and_first_block(self):
+        self.server.responses = [(200, "[1]\n(empty)\n[1]\nignored")]
+        result = self.extract()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.output.read_text("utf-8-sig").splitlines()[2::4], ["(empty)"] * 2)
+
     def test_dvd_refuses_empty_ocr(self):
-        self.server.responses = [(200, "[1]\n  ")]
+        self.server.responses = [(200, "[1]\n  ")] * 2
         result = self.extract()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("empty text", result.stderr)
@@ -296,7 +348,7 @@ class MediaContract(unittest.TestCase):
         self.assertEqual([r.get("reasoning") for r in self.server.messages], ["off", "low", None])
         self.assertIn("00:00:01,000 --> 00:00:03,000\nHello", self.output.read_text("utf-8-sig"))
 
-    def mcp_extract(self, responses):
+    def mcp_extract(self, responses, expect_error=False):
         with subprocess.Popen([CLI, "--mode", "mcp"], env=self.env, stdin=subprocess.PIPE,
                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True) as p:
             timer = threading.Timer(15, p.kill)
@@ -322,6 +374,11 @@ class MediaContract(unittest.TestCase):
                 reply = json.loads(p.stdout.readline())
                 self.assertEqual(reply["id"], 101)
                 data = json.loads(reply["result"]["content"][0]["text"])
+                if expect_error:
+                    self.assertFalse(data["ok"])
+                    self.assertEqual(data["error"]["code"], "tool_execution_failed")
+                    self.assertFalse(self.server.health)
+                    return messages
                 self.assertTrue(data["ok"])
                 self.assertNotIn("artifactDirectory", data["data"])
                 self.assertNotIn("artifactManifestPath", data["data"])
@@ -331,6 +388,41 @@ class MediaContract(unittest.TestCase):
                 p.stdin.close()
                 p.wait(timeout=17)
                 timer.cancel()
+
+    def test_dvd_http_retries_zero_width_text(self):
+        self.server.responses = [(200, "[1] \u200b\ufeff"), (200, "[1] A\u200dB")]
+        result = self.extract()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(self.server.messages), 2)
+        self.assertEqual(self.output.read_text("utf-8-sig").count("A\u200dB"), 2)
+
+    def test_dvd_mcp_zero_width_exhaustion_preserves_output(self):
+        self.output.write_bytes(b"original")
+        self.mcp_extract(["\u200c", " \u200d "], expect_error=True)
+        self.assertEqual(self.output.read_bytes(), b"original")
+
+    def test_pgs_skips_invisible_frame_preserving_next_start(self):
+        self.env.pop("FFMPEG_BIN_DIR")
+        self.env["SUBTITLEEXTRACTSLATOR_TRANSLATION_PARALLELISM"] = "1"
+        self.source = self.source.with_name("mixed.sup")
+        self.source.write_bytes(sup_stream(90000) + sup_stream(315000))
+        self.server.responses = [(200, "\u200b \ufeff"), (200, "Visible")]
+        result = self.extract()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.output.read_text("utf-8-sig").strip(),
+                         "1\n00:00:03,500 --> 00:00:05,500\nVisible")
+
+    def test_pgs_mcp_only_invisible_fails_with_one_sample(self):
+        self.source.write_bytes(sup_stream())
+        self.env["CODEC"] = "hdmv_pgs_subtitle"
+        self.mcp_extract(["\u200c\u200d"], expect_error=True)
+        self.assertFalse(self.output.exists())
+
+    def test_dvd_removes_invisible_lines_before_limit(self):
+        self.server.responses = [(200, "[1]\n\u200b\n\u200c\n\ufeff\nVisible")]
+        result = self.extract()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.output.read_text("utf-8-sig").splitlines()[2::4], ["Visible"] * 2)
 
     def test_mcp_pgs_single_text_block(self):
         self.source.write_bytes(sup_stream())

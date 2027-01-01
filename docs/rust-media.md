@@ -72,3 +72,19 @@ The verifier checks the model path, port and Bearer header, SRT copy bytes, visi
 Read the visible and zero-rectangle frames of `sup1.sup` or `sup2.sup` with FFprobe. Keeping only the first and last display/clear pairs produces a visible start at 0 s, a clear at 2 s and the next display at 8.024 s. The original C# decoder and the initial Rust decoder discarded the empty composition and kept the first subtitle on screen until 8.024 s. The sample verifier dropped the same evidence.
 
 A complete presentation with zero objects ends the active cue at the first later clear. A subsequent display must not extend that cue. Verify a long gap, an explicit final duration and repeated clears including an initial empty screen. Retain the old duration rules if there is no usable clear. Compare SRT ends to FFprobe's clear frames separately from the count of visible images.
+
+## DVD batch validation and retry diagnostics
+
+With two HTTP attempts available, return a numbered block containing only whitespace, then valid text. The reference and initial Rust code checked numbering inside the loop but detected empty text only during timeline assembly. Validate the chosen blocks before accepting a response. Retry the batch within the configured budget, preserve duplicate image fan-out and leave the destination untouched on failure. Cover recovery, exhaustion with a pre-existing SRT, and a mixed batch with one missing text.
+
+If an HTTP failure precedes invalid numbering, the final message previously retained the older transport error because only the correction hint was updated. Track the last validation failure as well. Exercise HTTP failure followed by no markers, incomplete numbering, or blank text. Keep first-block precedence for duplicate image numbers. The DVD CLI prompt does not reserve the literal text `(empty)`. Only the MCP DVD sampling prompt assigns it special meaning.
+
+### Invisible OCR replies
+
+Supply a DVD numbered block or a sampled DVD or PGS response containing only zero-width spaces, joiners or byte order marks. Ordinary trimming left these characters in place. Three invisible lines also displaced the next visible line at the display limit. Treat whitespace, U+200B, U+200C, U+200D and U+FEFF alone as blank before limiting output to three lines. Preserve joiners within visible text. Test DVD HTTP recovery and MCP exhaustion, PGS empty and mixed frames, and a visible fourth line. Keep the existing PGS skip policy and DVD retry budget.
+
+### Multiple objects with forced or cropped PCS records
+
+Compose a PGS image with two objects and change only the flags on the first placement. Both the historical decoder and the first Rust implementation used the forced flag (0x40) to skip the optional eight crop bytes. This lost the second object or reinterpreted the crop coordinates as another placement. FFmpeg's default overlay retained both full objects on the same fixtures.
+
+Read the extension only when 0x80 is set on the placement. Continue drawing all objects at their base positions. Preserve a complete base placement with a truncated extension and stop at an incomplete record. Check the complete pixel row for forced, cropped and combined flags against a plain placement, including a crop offset that could otherwise redraw the first object. ODS fragment flags and display timing are independent.

@@ -32,7 +32,7 @@ fn relative_path() -> PathBuf {
 }
 
 fn cache_path() -> PathBuf {
-    // Environment.GetFolderPath returns "" if LocalApplicationData is absent.
+    // Resolve the same user path before and after the first successful login.
     #[cfg(windows)]
     let base = env::var_os("LOCALAPPDATA").map(PathBuf::from);
     #[cfg(target_os = "macos")]
@@ -42,7 +42,7 @@ fn cache_path() -> PathBuf {
         .map(PathBuf::from)
         .filter(|path| path.is_absolute())
         .or_else(|| env::var_os("HOME").map(|v| PathBuf::from(v).join(".local/share")));
-    base.filter(|path| path.is_dir())
+    base.filter(|path| path.is_absolute())
         .unwrap_or_default()
         .join(relative_path())
 }

@@ -70,8 +70,8 @@ class OpenSubtitles(unittest.TestCase):
         child.update(NO_PROXY="127.0.0.1", no_proxy="127.0.0.1", **env)
         return child
 
-    def command(self, *args, error=None, **env):
-        result = subprocess.run([EXE, *args], env=self.environment(**env), cwd=self.root, capture_output=True,
+    def command(self, *args, error=None, cwd=None, **env):
+        result = subprocess.run([EXE, *args], env=self.environment(**env), cwd=cwd or self.root, capture_output=True,
                                 text=True, stdin=subprocess.DEVNULL, timeout=15)
         self.assertEqual(result.returncode, int(error is not None), result.stderr)
         if error:
@@ -88,6 +88,54 @@ class OpenSubtitles(unittest.TestCase):
         self.assertTrue(result["Ok"] and result["HasAuth"])
         self.assertEqual(self.server.requests[0][4], {"username": "fixture-user", "password": "fixture-password"})
         return cache
+
+    def check_cross_directory_login(self, base, **env):
+        first, second = self.root / "first", self.root / "second"
+        first.mkdir()
+        second.mkdir()
+        self.server.replies.append((200, {"token": "fixture-token"}))
+        result = self.command(*LOGIN, "--opensubtitles-endpoint", self.endpoint, cwd=first, **env)
+        cache = base / "SubtitleExtractslator/opensubtitles.auth.json"
+        self.assertEqual(Path(result["CachePath"]), cache)
+        self.assertTrue(cache.is_file())
+        self.assertFalse((first / "SubtitleExtractslator").exists())
+        self.assertTrue(self.command("subtitle", "auth", "status", cwd=second, **env)["HasAuth"])
+        self.assertFalse(self.command("subtitle", "auth", "clear", cwd=second, **env)["HasAuth"])
+        self.assertFalse(self.command("subtitle", "auth", "status", cwd=first, **env)["HasAuth"])
+        self.assertFalse(cache.exists())
+        self.assertEqual(len(self.server.requests), 1)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux data path")
+    def test_login_with_new_home_and_relative_xdg(self):
+        home = self.root / "new-user"
+        home.mkdir()
+        self.check_cross_directory_login(home / ".local/share", HOME=str(home), XDG_DATA_HOME="relative")
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux data path")
+    def test_login_creates_absolute_data_path(self):
+        base = self.root / "new-data"
+        self.check_cross_directory_login(base, XDG_DATA_HOME=str(base))
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux data path")
+    def test_login_in_existing_absolute_data_path(self):
+        self.check_cross_directory_login(self.root, XDG_DATA_HOME=str(self.root))
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux data path")
+    def test_read_only_status_before_legacy_migration_to_new_root(self):
+        legacy = self.login()
+        base = self.root / "new-home-data"
+        env = dict(XDG_DATA_HOME=str(base))
+        status = self.command("subtitle", "auth", "status", **env)
+        self.assertFalse(status["HasAuth"])
+        self.assertFalse(base.exists())
+        self.assertEqual(len(self.server.requests), 1)
+        self.server.replies.append((200, {"token": "test"}))
+        migrated = self.command("subtitle", "auth", "aquire", **env)
+        self.assertEqual(Path(migrated["CachePath"]).read_bytes(), legacy.read_bytes())
+        self.assertTrue(self.command("subtitle", "auth", "status", cwd=base, **env)["HasAuth"])
+        self.command("subtitle", "auth", "clear", **env)
+        self.assertFalse(legacy.exists())
+        self.assertFalse(Path(migrated["CachePath"]).exists())
 
     def test_auth_lifecycle(self):
         self.assertFalse(self.command("subtitle", "auth", "status")["HasAuth"])

@@ -1,4 +1,4 @@
-use super::provider::OcrAuth;
+use super::provider::{OcrAuth, Settings};
 use anyhow::{anyhow, ensure, Result};
 use reqwest::blocking::Client;
 use serde_json::Value;
@@ -67,8 +67,25 @@ pub(super) fn models_url(endpoint: &str) -> Result<reqwest::Url> {
     Ok(url)
 }
 
-pub(crate) fn check(endpoint: &str, model: &str, ocr_auth: Option<&OcrAuth>) -> Result<()> {
-    let ocr = ocr_auth.is_some();
+pub(crate) fn check_ocr(endpoint: &str, model: &str, auth: &OcrAuth) -> Result<()> {
+    check(endpoint, model, Probe::Ocr(auth))
+}
+
+pub(super) fn check_translation(settings: &Settings) -> Result<()> {
+    check(
+        &settings.endpoint,
+        &settings.model,
+        Probe::Translation(settings),
+    )
+}
+
+enum Probe<'a> {
+    Ocr(&'a OcrAuth),
+    Translation(&'a Settings),
+}
+
+fn check(endpoint: &str, model: &str, probe: Probe<'_>) -> Result<()> {
+    let ocr = matches!(probe, Probe::Ocr(_));
     let purpose = if ocr { "bitmap OCR" } else { "translation" };
     ensure!(
         !endpoint.trim().is_empty(),
@@ -81,18 +98,11 @@ pub(crate) fn check(endpoint: &str, model: &str, ocr_auth: Option<&OcrAuth>) -> 
         "llm-health",
         &format!("Endpoint health check for {purpose}. modelsUrl={url} model={model}"),
     );
-    let mut client = Client::builder().timeout(Duration::from_secs(15));
-    if let Some(auth) = ocr_auth {
-        client = auth.configure(client);
-    }
-    let mut get = client.build()?.get(request_url);
-    if let Some(auth) = ocr_auth {
-        get = auth.apply(get)?;
-    } else if !super::provider::setting("LLM_AUTH_TYPE").eq_ignore_ascii_case("none") {
-        if let Some(key) = super::provider::key() {
-            get = get.bearer_auth(key);
-        }
-    }
+    let client = Client::builder().timeout(Duration::from_secs(15));
+    let get = match probe {
+        Probe::Ocr(auth) => auth.apply(auth.configure(client).build()?.get(request_url))?,
+        Probe::Translation(cfg) => cfg.apply_key(cfg.configure(client).build()?.get(request_url)),
+    };
     let response=get.send().map_err(|e|anyhow!("{prefix} {url} is not reachable ({}). The endpoint process may not be listening or the port may be wrong. No subtitle output was written. Start the model server or fix LLM_ENDPOINT, then retry.",e.without_url()))?;
     let status = response.status().as_u16();
     if !response.status().is_success() {

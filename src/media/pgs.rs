@@ -134,8 +134,10 @@ impl Stream {
             let id = word(placements);
             let x = word(&placements[4..]);
             let y = word(&placements[6..]);
-            let crop = placements[3] & 0x40 != 0 && placements.len() >= 16;
-            placements = &placements[if crop { 16 } else { 8 }..];
+            // PCS bit 7 adds crop coordinates. Bit 6 only marks a forced
+            // object. Keep the base placement even if the extension ends early.
+            let size = if placements[3] & 0x80 != 0 { 16 } else { 8 };
+            placements = placements.get(size..).unwrap_or_default();
             if let Some(obj) = self.complete.get(&id) {
                 if obj.width == 0 || obj.height == 0 {
                     continue;
@@ -207,7 +209,61 @@ impl Object {
 
 #[cfg(test)]
 mod tests {
-    use super::Object;
+    use super::{Object, Stream};
+
+    fn placement_row(flags: u8, tail: usize) -> Vec<u8> {
+        let mut stream = Stream::default();
+        let mut palette = [[0; 4]; 256];
+        for index in 1..=4u8 {
+            palette[index as usize] = [index, 0, 0, 255];
+        }
+        stream.palettes.insert(0, palette);
+        for id in [1, 2] {
+            stream.complete.insert(
+                id,
+                Object {
+                    width: 4,
+                    height: 1,
+                    data: vec![1, 2, 3, 4],
+                },
+            );
+        }
+        let mut pcs = vec![0, 12, 0, 2, 0, 0, 0, 0, 0, 0, 2, 0, 1, 0, flags, 0, 1, 0, 1];
+        if flags & 0x80 != 0 {
+            // Misreading this as another placement redraws object 1 one pixel to the right.
+            pcs.extend([0, 1, 0, 0, 0, 2, 0, 1]);
+        }
+        pcs.extend([0, 2, 0, 0, 0, 7, 0, 1]);
+        pcs.truncate(pcs.len() - tail);
+        let image = stream.render(&pcs).unwrap().unwrap();
+        image.pixels[12..].iter().map(|p| p[0]).collect()
+    }
+
+    const BOTH: [u8; 12] = [0, 1, 2, 3, 4, 0, 0, 1, 2, 3, 4, 0];
+
+    #[test]
+    fn forced_placement_does_not_consume_next_object() {
+        assert_eq!(placement_row(0x00, 0), BOTH);
+        assert_eq!(placement_row(0x40, 0), BOTH);
+    }
+
+    #[test]
+    fn cropped_placement_skips_coordinates_without_redrawing() {
+        assert_eq!(placement_row(0x80, 0), BOTH);
+    }
+
+    #[test]
+    fn forced_and_crop_flags_use_one_extension() {
+        assert_eq!(placement_row(0xc0, 0), BOTH);
+    }
+
+    #[test]
+    fn partial_placement_or_crop_tail_preserves_complete_base() {
+        let first = [0, 1, 2, 3, 4, 0, 0, 0, 0, 0, 0, 0];
+        for missing in 1..=16 {
+            assert_eq!(placement_row(0x80, missing), first);
+        }
+    }
     fn decode(data: &[u8]) -> Vec<u8> {
         Object {
             width: 2,

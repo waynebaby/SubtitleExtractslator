@@ -51,7 +51,7 @@ When the selected subtitle codec is bitmap, the extract path is codec-specific:
 1. SUP export (`ffmpeg -c:s copy` to `.sup`)
 2. built-in SUP decode to PNG + timeline
 3. OCR (endpoint health check first, CLI mode only)
-4. SRT emit (cue cap applies: `SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES`)
+4. Apply `SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES` before OCR. Skip empty results and fail if no cues remain.
 
 ### `dvd_subtitle` (VOBSub)
 
@@ -69,10 +69,10 @@ Any decode failure, empty OCR text, or persistent count mismatch is a hard failu
 Runtime details:
 
 1. Render-overlay screenshot path is disabled; PNG frames come from SUP conversion (PGS) or native subunit decode (VOBSub).
-2. Temp artifacts path default: `Path.GetTempPath()/SubtitleExtractslator` (`pgs` and `vobsub` subdirectories).
+2. Temp artifacts path default: `<OS temp>/SubtitleExtractslator` (`pgs` and `vobsub` subdirectories).
 3. Temp root override env: `SUBTITLEEXTRACTSLATOR_TEMPDIR`.
 4. SUP-to-PNG decode and VOBSub subunit decode are built-in Rust (no external converter command).
-5. OCR is built-in Rust and calls a local OpenAI-compatible chat completion endpoint.
+5. Rust sends OCR requests to the configured OpenAI-compatible vision endpoint in CLI mode. MCP delegates sampling to the host.
 6. Before OCR/translation traffic (CLI mode), the runtime health-checks the endpoint via its models URL (see skill `references/cli.md`, Endpoint health check).
 
 OCR environment defaults (full list ships with the skill in `references/cli.md`):
@@ -83,7 +83,4 @@ OCR environment defaults (full list ships with the skill in `references/cli.md`)
 4. `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_BATCH_SIZE` (legacy `SUBTITLEEXTRACTSLATOR_PGS_OCR_BATCH_SIZE`): default `8`, clamp `1..20`
 5. `SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES`: default `160`, clamp `1..2000` (PGS branch only)
 
-Reasoning behavior for OCR:
-
-1. ignores `LLM_REASONING`
-2. fallback order: `off` -> `low` -> unset
+Bitmap OCR ignores `LLM_REASONING`. PGS uses individual HTTP requests with reasoning set to `off`, then `low`, then omitted. DVD HTTP batches omit reasoning. MCP uses one sample per selected PGS image and retries missing text for each distinct DVD image.

@@ -59,7 +59,7 @@ impl Settings {
             .unwrap_or(4)
             .clamp(1, 32) as usize;
         if !is_mcp() {
-            translation::endpoint_health(&endpoint, &model, Some(&auth))?;
+            translation::endpoint_health(&endpoint, &model, &auth)?;
         }
         Ok(Self {
             endpoint,
@@ -128,9 +128,7 @@ impl Settings {
         }
         for attempt in 1..=self.attempts {
             match sample(params.clone()) {
-                Ok(s) if !s.trim().is_empty() && !s.trim().eq_ignore_ascii_case("(empty)") => {
-                    return Ok(s)
-                }
+                Ok(s) if has_text(&s) && !s.trim().eq_ignore_ascii_case("(empty)") => return Ok(s),
                 _ => log(
                     "extract",
                     &format!("Bitmap OCR sampling attempt failed. attempt={attempt}"),
@@ -221,10 +219,11 @@ impl Settings {
                 Ok(text) => match numbered(&text, n) {
                     Ok(blocks) => return Ok(blocks),
                     Err(reason) => {
+                        last = reason.to_string();
                         hint = format!(
-                        "\nYour previous response was invalid: {reason}. You must return exactly \
+                            "\nYour previous response was invalid: {last}. You must return exactly \
                              {n} numbered blocks, one per image, in order [1]..[{n}]."
-                    )
+                        );
                     }
                 },
                 Err(error) => last = error.to_string(),
@@ -292,14 +291,25 @@ pub(super) fn numbered(text: &str, n: usize) -> Result<Vec<String>> {
         "blocks for image numbers [{}] are missing",
         missing.join(", ")
     );
-    Ok(blocks.into_iter().flatten().collect())
+    let blocks: Vec<_> = blocks.into_iter().flatten().collect();
+    if let Some(i) = blocks.iter().position(|s| !has_text(s)) {
+        bail!("empty text for image number {}", i + 1);
+    }
+    Ok(blocks)
+}
+
+// Do not strip joiners from visible text (e.g. connected scripts and emoji).
+fn has_text(text: &str) -> bool {
+    text.chars().any(|c| {
+        !c.is_whitespace() && !matches!(c, '\u{200b}' | '\u{200c}' | '\u{200d}' | '\u{feff}')
+    })
 }
 
 pub(super) fn lines(text: &str) -> Vec<String> {
     static SPACES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[ \t]{2,}").unwrap());
     text.split(['\r', '\n'])
         .map(str::trim)
-        .filter(|s| !s.is_empty())
+        .filter(|s| has_text(s))
         .take(3)
         .map(|s| SPACES.replace_all(s, " ").into_owned())
         .collect()

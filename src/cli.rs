@@ -1,11 +1,9 @@
+mod batch_paths;
+
 use crate::{media, opensub, workflow};
 use anyhow::{anyhow, bail, ensure, Result};
 use serde_json::{json, Value};
-use std::{
-    collections::{HashMap, HashSet},
-    fs,
-    path::Path,
-};
+use std::{collections::HashMap, fs, path::Path};
 
 const HELP: &str = include_str!("help.txt");
 type Args = HashMap<String, String>;
@@ -191,18 +189,22 @@ fn batch(a: &Args) -> Result<Value> {
         "Input list file not found: {list}"
     );
     let source = crate::translation::decode_text(&fs::read(list)?);
-    let mut inputs = source
+    let inputs: Vec<_> = source
         .trim_start_matches('\u{feff}')
         .split(['\r', '\n'])
         .map(str::trim)
         .filter(|s| !s.is_empty() && !s.starts_with('#'))
-        .peekable();
+        .collect();
     ensure!(
-        inputs.peek().is_some(),
+        !inputs.is_empty(),
         "Input list file contains no valid paths."
     );
     fs::create_dir_all(dir)?;
-    let mut used = HashSet::new();
+    let mut reserved = batch_paths::Reserved::default();
+    reserved.protect(Path::new(list));
+    for input in &inputs {
+        reserved.protect(Path::new(input));
+    }
     let mut items = vec![];
     let mut success = 0;
     for input in inputs {
@@ -212,7 +214,7 @@ fn batch(a: &Args) -> Result<Value> {
             .map(|s| s.rsplit_once('.').map_or(s, |(s, _)| s))
             .filter(|s| !s.trim().is_empty())
             .unwrap_or("subtitle");
-        let output = (1..)
+        let (output, claim) = (1..)
             .find_map(|n| {
                 let tag = if n == 1 {
                     String::new()
@@ -223,10 +225,14 @@ fn batch(a: &Args) -> Result<Value> {
                     .join(format!("{stem}{tag}{suffix}"))
                     .to_string_lossy()
                     .into_owned();
-                used.insert(p.to_lowercase()).then_some(p)
+                match reserved.claim(Path::new(&p)) {
+                    Ok(false) => None,
+                    result => Some((p, result)),
+                }
             })
             .unwrap();
         let result = (|| {
+            claim?;
             workflow::translate(
                 input,
                 lang,

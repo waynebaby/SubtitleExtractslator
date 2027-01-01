@@ -13,7 +13,7 @@ Compare the Rust executable’s `--capabilities` with `tools/list` after initial
 NO SCRIPTS IN MCP.
 
 1. Prefer MCP mode first; CLI is fallback.
-2. MCP translation path is sampling-only.
+2. MCP translation uses host sampling. It reads the model hint, system prompt, token limit and retry settings. It ignores CLI HTTP endpoint, API, authentication and reasoning settings.
 3. If sampling fails (including missing server injection), return error directly.
 4. External/custom endpoint access (for example `LLM_ENDPOINT`) is CLI route only.
 5. MCP tools must be invoked by the AI agent manually one-by-one in strict sequence (not human hand-operated steps).
@@ -122,8 +122,8 @@ Timing-check parameter contract:
 2. Bitmap subtitle branch is codec-specific and shared with CLI (same Rust code path):
    - `hdmv_pgs_subtitle` (PGS): SUP export -> built-in SUP decode to PNG+timeline -> OCR.
    - `dvd_subtitle` (VOBSub): native subunit decode (ffmpeg `dvdsubdec` semantics ported to Rust; libass cannot render bitmap subtitles) -> one PNG per complete subpicture -> OCR. Each complete subpicture produces one cue. Check fragment joins against decoded frame timing. Deduplicate images only for OCR.
-3. This differs from CLI only at OCR source: MCP uses MCP sampling (one image per request, with retry), CLI uses batched requests against the configured local OpenAI-compatible endpoint.
-4. Bitmap OCR validates that the model response covers every input image; on persistent mismatch it fails hard and keeps evidence artifacts instead of writing a misaligned or partial SRT.
+3. PGS sends one sample per selected image. The CLI uses individual HTTP requests and can retry with different reasoning settings. Both routes apply the PGS cue cap, skip empty results and fail if no cues remain.
+4. DVD uses one MCP sample per distinct image with retries. The CLI sends numbered batches. Both routes require visible text for each image and restore the original subpicture timeline. On exhaustion the runtime keeps diagnostic artifacts and leaves the output untouched.
 5. Endpoint health checking (`/v1/models`) applies to CLI bitmap OCR and CLI translation; MCP sampling goes through the host client and is not health-checked by the runtime.
 
 `translate-batch` is intentionally not exposed in MCP mode due to timeout risk in common MCP clients.

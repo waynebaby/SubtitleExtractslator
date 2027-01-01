@@ -81,8 +81,8 @@ Platform command rule:
 
 1. Auth notes:
 
-- `login` is the only write operation.
-- `clear` is the only delete operation.
+- `login` saves new credentials. `status` reads only the primary file.
+- `aquire`, search and download can copy a legacy cache from the current directory when the primary file is absent. `clear` deletes both files. See [OpenSubtitles](opensubtitles.md).
 - Password prompt hides keystrokes when interactive input is used.
 
 1. Extract:
@@ -94,7 +94,7 @@ Platform command rule:
 - If a Chinese embedded track is expected, try `prefer=zh` first and then `prefer=chi` before declaring embedded Chinese unavailable.
 - If no usable embedded track exists, continue with local subtitle discovery and then OpenSubtitles fallback instead of treating extraction failure as a batch-stopping error.
 
-1. Translate (CLI only):
+1. Translate with the CLI. The MCP `translate` tool uses sampling.
 
 - `<cli_entry> --mode cli translate --input "movie.en.srt" --lang zh --output "movie.zh.srt" [--cues-per-group <n>] [--body-size <n>] [--llm-retry-count <n>]`
 
@@ -104,7 +104,7 @@ Platform command rule:
 
 ## Environment Variables
 
-All variables below are optional; defaults are listed. `--env "KEY=VALUE;..."` overrides any of them for a single command.
+Use `--env "KEY=VALUE;..."` for per-command CLI overrides. Set `SUBTITLEEXTRACTSLATOR_CLI_LOG` and `SUBTITLEEXTRACTSLATOR_MCP_LOG` before launching the process. Log selection precedes CLI overrides and MCP has its own startup path.
 
 ### LLM / OCR endpoint
 
@@ -116,7 +116,7 @@ All variables below are optional; defaults are listed. `--env "KEY=VALUE;..."` o
 6. `LLM_ANTHROPIC_VERSION`: Anthropic API version header (claude API type).
 7. `LLM_AZURE_SCOPE`: Azure scope. Default `https://cognitiveservices.azure.com/.default`.
 8. `LLM_MAX_TOKENS`: default 2048.
-9. `LLM_REASONING`: `off|low|medium|high|on`. Bitmap OCR ignores it (fixed fallback `off` -> `low` -> unset).
+9. `LLM_REASONING`: `off|low|medium|high|on`. Bitmap OCR ignores it. PGS HTTP requests try `off`, then `low`, then omit reasoning. DVD HTTP batches omit reasoning. MCP uses sampling.
 10. `LLM_SYSTEM_PROMPT`: custom translation system prompt.
 11. `LLM_RETRY_COUNT`: per-request retry count. Default 3, clamp 1..20. Also drives bitmap OCR batch count-validation retries.
 
@@ -128,10 +128,10 @@ For authenticated vision requests set `LLM_ENDPOINT` explicitly. An OpenAI-compa
 
 DVD streams produce one cue per complete subpicture. Verify any multi-packet unit against decoded frame timing before OCR. Raw PGS SUP files retain their original timestamps. Deduplicate identical images for OCR only.
 
-`SUBTITLEEXTRACTSLATOR_BITMAP_OCR_*` names take precedence; the legacy `SUBTITLEEXTRACTSLATOR_PGS_OCR_*` names keep working as fallbacks.
+Choose the endpoint and model independently. Use the first nonblank value in this order for each setting, starting with the global LLM value, then the BITMAP value and finally the legacy PGS value. For numeric OCR settings, invalid or nonpositive values use the default.
 
-1. `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_ENDPOINT` (fallback `SUBTITLEEXTRACTSLATOR_PGS_OCR_ENDPOINT`): OCR chat-completions URL, used only when `LLM_ENDPOINT` is unset.
-2. `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_MODEL` (fallback `SUBTITLEEXTRACTSLATOR_PGS_OCR_MODEL`): used only when `LLM_MODEL` is unset.
+1. `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_ENDPOINT` (fallback `SUBTITLEEXTRACTSLATOR_PGS_OCR_ENDPOINT`): OCR chat-completions URL, used only when `LLM_ENDPOINT` is unset or blank. Default `http://localhost:1234/v1/chat/completions`.
+2. `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_MODEL` (fallback `SUBTITLEEXTRACTSLATOR_PGS_OCR_MODEL`): used only when `LLM_MODEL` is unset or blank.
 3. `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_TIMEOUT_SECONDS` (fallback `SUBTITLEEXTRACTSLATOR_PGS_OCR_TIMEOUT_SECONDS`): per-request timeout. Default 120, clamp 5..600.
 4. `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_BATCH_SIZE` (fallback `SUBTITLEEXTRACTSLATOR_PGS_OCR_BATCH_SIZE`): VOBSub CLI OCR images per request. Default 8, clamp 1..20.
 5. `SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES`: PGS-branch cap on cues sent to OCR. Default 160, clamp 1..2000. VobSub is uncapped. Its cue count must match the number of complete subpictures.
@@ -143,7 +143,7 @@ DVD streams produce one cue per complete subpicture. Verify any multi-packet uni
 3. `SUBTITLEEXTRACTSLATOR_TRANSLATION_BODY_SIZE`: default 20.
 4. `SUBTITLEEXTRACTSLATOR_TRANSLATION_PARALLELISM`: translation / OCR batch parallelism. Default 4, clamp 1..32.
 5. `SUBTITLEEXTRACTSLATOR_CLI_LOG` / `SUBTITLEEXTRACTSLATOR_MCP_LOG`: set `false` to disable runtime logs.
-6. `SUBTITLEEXTRACTSLATOR_DUMP_PROMPT`: debug prompt dumps for translation.
+6. HTTP translation automatically records diagnostic Markdown under `<temp-root>/translatehistory`. The historical `SUBTITLEEXTRACTSLATOR_DUMP_PROMPT` setting has no effect.
 7. `FFMPEG_BIN_DIR`: directory containing both `ffmpeg` and `ffprobe`.
 8. `OPENSUBTITLES_MOCK`: when set, generates mock OpenSubtitles candidates (testing only).
 
@@ -157,12 +157,16 @@ Before bitmap OCR (CLI mode) and translation (CLI mode), the runtime performs a 
 4. OCR only: if the server reports `input_modalities` (top level or under `architecture`), it must include `image`.
 5. Translation checks endpoint reachability only (any HTTP answer counts as listening); model-list validation is OCR-only to stay compatible with servers that do not expose `/models`.
 
+For translation, the health request uses the same key headers as generation. OpenAI uses Bearer, Claude uses `x-api-key` with `anthropic-version`, and Azure OpenAI in key mode uses `api-key`. Configure the final URL for providers with custom key headers, since those requests disable redirects. Anonymous and Azure RBAC preflights send no credentials. RBAC obtains a token for generation.
+
 ## Batch Input Rules
 
 1. UTF-8 text file.
 2. One input path per line.
 3. Empty lines and lines starting with `#` are ignored.
 4. Output suffix defaults to `.<lang>.srt` when `--output-suffix` is omitted.
+5. The CLI reserves the input list, each source path and earlier outputs. It skips symbolic link destinations and uses `.2`, `.3` and subsequent numbers before the suffix to avoid collisions. Check `Items[].OutputPath` for the actual name.
+6. A file with no parsed cues fails without writing the target. Other items continue. A valid timed cue may contain empty dialogue.
 
 ## Long-Running Batch Queue State
 

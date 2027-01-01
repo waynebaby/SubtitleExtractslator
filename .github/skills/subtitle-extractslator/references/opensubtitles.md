@@ -17,9 +17,9 @@ Implementation rationale and internal design notes are maintained in `docs/opens
 - `subtitle auth status`: no arguments, read-only status
 - `subtitle auth clear`: no arguments, clears auth cache
 4. Write policy:
-- only `login` updates stored credentials
-- only `clear` deletes cache
-- `aquire` and operational commands may migrate the legacy working-directory cache
+- `login` saves new credentials and creates the user data directory when needed. Configure an absolute user data path to keep the cache independent of the working directory.
+- `status` checks only the primary file. If it is missing, run `aquire` from the old working directory to copy the legacy file. Search and download can also migrate it.
+- `clear` deletes the primary file and the legacy file in the current directory. It leaves copies in other directories untouched.
 5. Optional per-call non-secret overrides:
 - `opensubtitlesEndpoint` (default `https://api.opensubtitles.com/api/v1`)
 - `opensubtitlesUserAgent` (default `SubtitleExtractslator/0.1`)

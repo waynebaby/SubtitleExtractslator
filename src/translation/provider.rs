@@ -12,11 +12,11 @@ use std::{env, io::Read, sync::Mutex, thread, time::Duration};
 const SYSTEM: &str = "You are a subtitle translator. Use the provided context sections to reason first, then output only the line-by-line translation for the target lines. Never add commentary in final output. Keep every index and return exactly one translated line for each input index.";
 const RETRY: &str = "IMPORTANT RETRY NOTE: The previous attempt may have failed due to overly long reasoning. Keep your reasoning concise and do not let your thoughts sprawl.\n";
 
-pub(super) fn setting(k: &str) -> String {
+fn setting(k: &str) -> String {
     env::var(k).unwrap_or_default().trim().to_lowercase()
 }
 
-pub(super) fn key() -> Option<String> {
+fn key() -> Option<String> {
     ["LLM_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"]
         .iter()
         .find_map(|k| env::var(k).ok())
@@ -99,6 +99,7 @@ impl OcrAuth {
     }
 }
 
+#[derive(Default)]
 pub(super) struct Settings {
     pub endpoint: String,
     pub model: String,
@@ -159,6 +160,12 @@ impl Settings {
             auth,
             key,
             reasoning,
+            ..Self::sampling(retry)
+        })
+    }
+
+    fn sampling(retry: Option<i32>) -> Self {
+        Self {
             model: env::var("LLM_MODEL")
                 .unwrap_or_else(|_| "qwen3.5-9b-uncensored-hauhaucs-aggressive".into()),
             system: env::var("LLM_SYSTEM_PROMPT").unwrap_or_else(|_| SYSTEM.into()),
@@ -167,7 +174,35 @@ impl Settings {
                 .filter(|v| *v > 0)
                 .unwrap_or_else(|| positive("LLM_RETRY_COUNT", 3))
                 .min(20),
-        })
+            ..Self::default()
+        }
+    }
+
+    pub(super) fn configure(&self, client: ClientBuilder) -> ClientBuilder {
+        // Custom provider headers must stay on the selected endpoint.
+        if self.auth == "key" && (self.api == "claude" || is_azure_openai(&self.endpoint)) {
+            client.redirect(reqwest::redirect::Policy::none())
+        } else {
+            client
+        }
+    }
+
+    pub(super) fn apply_key(&self, request: RequestBuilder) -> RequestBuilder {
+        // Reachability probes never acquire an Azure identity token.
+        if self.auth != "key" {
+            return request;
+        }
+        let key = self.key.as_ref().expect("settings validated API key");
+        if self.api == "claude" {
+            request.header("x-api-key", key).header(
+                "anthropic-version",
+                env::var("LLM_ANTHROPIC_VERSION").unwrap_or_else(|_| "2023-06-01".into()),
+            )
+        } else if is_azure_openai(&self.endpoint) {
+            request.header("api-key", key)
+        } else {
+            request.bearer_auth(key)
+        }
     }
 
     fn payload(&self, input: &str) -> Value {
@@ -213,20 +248,7 @@ impl Http {
         if let Some(azure) = &self.azure {
             return Ok(request.bearer_auth(azure.token()?.secret()));
         }
-        if cfg.auth == "none" {
-            return Ok(request);
-        }
-        let key = cfg.key.as_ref().expect("settings validated API key");
-        Ok(if cfg.api == "claude" {
-            request.header("x-api-key", key).header(
-                "anthropic-version",
-                env::var("LLM_ANTHROPIC_VERSION").unwrap_or_else(|_| "2023-06-01".into()),
-            )
-        } else if is_azure_openai(&cfg.endpoint) {
-            request.header("api-key", key)
-        } else {
-            request.bearer_auth(key)
-        })
+        Ok(cfg.apply_key(request))
     }
 
     fn execute(
@@ -444,16 +466,18 @@ pub(super) struct Provider<'a> {
 
 impl<'a> Provider<'a> {
     pub fn new(lang: &'a str, retry: Option<i32>, route: &str) -> Result<Self> {
-        let config = Settings::load(retry)?;
-        let http = if crate::is_mcp() {
-            None
+        let (config, http) = if crate::is_mcp() {
+            (Settings::sampling(retry), None)
         } else {
-            Some(Http {
-                client: Client::builder()
+            let config = Settings::load(retry)?;
+            let http = Http {
+                client: config
+                    .configure(Client::builder())
                     .timeout(Duration::from_secs(3600))
                     .build()?,
                 azure: (config.auth == "azure-rbac").then(Azure::new).transpose()?,
-            })
+            };
+            (config, Some(http))
         };
         let bucket = health_bucket(&task_scope(route), &config.model, lang);
         log("llm", &format!("Response health bucket={bucket}"));
@@ -550,32 +574,28 @@ impl<'a> Provider<'a> {
                 );
             }
         }
-        // Validate the final value of each prompt slot after duplicate handling.
-        // The original cue may be at another position in chronological order.
-        let parsed = indexed(&data.text, unit.body.len());
-        if let Ok(lines) = &parsed {
-            for (i, (line, &pos)) in lines.iter().zip(&unit.prompt_order).enumerate() {
-                if line.trim().is_empty() && !unit.body[pos].flatten().is_empty() {
-                    data.error_prefix = Some("llm-empty-output");
-                    bail!(
-                        "LLM returned blank text for nonempty cue at prompt position {}.",
-                        i + 1
-                    );
-                }
-            }
+        data.error_prefix = Some("llm-empty-output");
+        ensure!(
+            !data.text.trim().is_empty(),
+            "LLM translation response did not contain usable output text."
+        );
+        data.error_prefix = Some("llm-linecount-mismatch");
+        let lines = indexed(&data.text, unit.body.len())?;
+        // Prompt order can differ from chronological order. Validate only the
+        // final value of each numbered slot, after duplicate handling.
+        data.error_prefix = Some("llm-empty-output");
+        for (i, (line, &pos)) in lines.iter().zip(&unit.prompt_order).enumerate() {
+            ensure!(
+                !line.trim().is_empty() || unit.body[pos].flatten().is_empty(),
+                "LLM returned blank text for nonempty cue at prompt position {}.",
+                i + 1
+            );
         }
-        // A dropped cue must not shrink the size limit for its retry. Preserve
-        // the reference sampling policy for other HTTP and MCP responses.
-        if qualified && (self.http.is_some() || parsed.is_ok()) {
+        data.error_prefix = None;
+        // Invalid HTTP and MCP responses must not lower the limit for a retry.
+        if qualified {
             self.window.lock().unwrap().record(data.bytes);
         }
-        if data.text.trim().is_empty() {
-            data.error_prefix = Some("llm-empty-output");
-            bail!("LLM translation response did not contain usable output text.");
-        }
-        data.error_prefix = Some("llm-linecount-mismatch");
-        let lines = parsed?;
-        data.error_prefix = None;
         Ok(lines)
     }
 }
@@ -716,6 +736,23 @@ mod tests {
                 "Bearer dummy-only"
             );
             assert!(!request.headers().contains_key("api-key"));
+        }
+    }
+
+    #[test]
+    fn azure_preflight_uses_the_configured_key_only_in_key_mode() {
+        let mut cfg = settings();
+        cfg.endpoint = "https://fixture.openai.azure.com/v1/chat/completions".into();
+        cfg.key = Some("dummy-only".into());
+        let client = Client::new();
+        for mode in ["azure-rbac", "none", "key"] {
+            cfg.auth = mode.into();
+            let request = cfg
+                .apply_key(client.get("https://fixture.openai.azure.com/v1/models"))
+                .build()
+                .unwrap();
+            assert!(!request.headers().contains_key("Authorization"));
+            assert_eq!(request.headers().contains_key("api-key"), mode == "key");
         }
     }
 

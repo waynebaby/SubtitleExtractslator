@@ -20,7 +20,7 @@ use anyhow::{ensure, Result};
 use serde_json::{json, Value};
 
 use crate::log;
-pub(crate) use health::check as endpoint_health;
+pub(crate) use health::check_ocr as endpoint_health;
 pub(crate) use provider::OcrAuth;
 #[cfg(test)]
 use srt::parse;
@@ -283,7 +283,7 @@ pub fn translate(
          "translate only accepts subtitle input (*.srt). Use other tools for probe/search/extract first.");
     if !crate::is_mcp() {
         let cfg = provider::Settings::load(retry)?;
-        health::check(&cfg.endpoint, &cfg.model, None)?;
+        health::check_translation(&cfg)?;
     }
     translate_task(input, output, lang, cues, body, retry, "translate")
 }
@@ -311,6 +311,7 @@ fn translate_task(
     route: &str,
 ) -> Result<Value> {
     let mut source = read(Path::new(input))?;
+    ensure!(!source.is_empty(), "Input contains no subtitle cues.");
     source.sort_by_key(|c| c.start);
     let group_size = cues
         .unwrap_or_else(|| positive("SUBTITLEEXTRACTSLATOR_CUES_PER_GROUP", 5))
@@ -333,7 +334,7 @@ fn translate_task(
     ));
     let mut groups = Vec::with_capacity(total);
     let mut translated = Vec::with_capacity(source.len());
-    if total > 0 {
+    {
         let client = provider::Provider::new(lang, retry, route)?;
         let next = AtomicUsize::new(0);
         let done = AtomicUsize::new(0);
