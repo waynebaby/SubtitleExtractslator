@@ -9,7 +9,7 @@ The prerelease runtime set is published from `development`. Install the matching
 ## Version
 
 <!-- package-version-block:start -->
-- Historical version `0.2.9-beta` uses NativeAOT and is incompatible with the Rust subtitle skill.
+- Current latest published Beta Rust runtime version: `0.2.10-beta`.
 - Beta selects the next patch after the highest numeric version across stable/Beta RID packages and appends exactly `-beta`; alpha, preview, and RC suffixes are not used.
 <!-- package-version-block:end -->
 

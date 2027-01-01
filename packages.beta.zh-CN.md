@@ -7,7 +7,7 @@
 ## 版本规则
 
 <!-- package-version-block:start -->
-- 历史版本 `0.2.9-beta` 使用 NativeAOT，无法用于 Rust 字幕技能。
+- 当前最新已发布的 Beta Rust runtime 版本是 `0.2.10-beta`。
 - Beta 使用全部 stable/Beta RID 包中的最高数值版本递增 patch，并且只追加精确后缀 `-beta`；不使用 alpha、preview 或 RC。
 <!-- package-version-block:end -->
 
