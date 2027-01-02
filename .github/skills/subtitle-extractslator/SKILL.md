@@ -5,7 +5,7 @@ compatibility: Requires a verified Rust subtitle package, Node.js 20+ for bootst
 license: MIT
 metadata:
   author: waynebaby
-  version: 0.2.14
+  version: 0.2.16
   channel: stable
   mcp-server: subtitle-extractslator
   category: subtitle-translation

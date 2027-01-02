@@ -9,7 +9,7 @@ The stable runtime release set is published from `main`. The skill itself is ins
 ## Version
 
 <!-- package-version-block:start -->
-- Current latest published stable Rust runtime version: `0.2.14`.
+- Current latest published stable Rust runtime version: `0.2.16`.
 - Stable selects the next patch after the highest numeric version across stable/Beta RID packages; `main` has no prerelease suffix.
 <!-- package-version-block:end -->
 
