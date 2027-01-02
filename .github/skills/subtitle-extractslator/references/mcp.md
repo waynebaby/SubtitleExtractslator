@@ -122,7 +122,7 @@ Timing-check parameter contract:
 2. Bitmap subtitle branch is codec-specific and shared with CLI (same Rust code path):
    - `hdmv_pgs_subtitle` (PGS): SUP export -> built-in SUP decode to PNG+timeline -> OCR.
    - `dvd_subtitle` (VOBSub): native subunit decode (ffmpeg `dvdsubdec` semantics ported to Rust; libass cannot render bitmap subtitles) -> one PNG per complete subpicture -> OCR. Each complete subpicture produces one cue. Check fragment joins against decoded frame timing. Deduplicate images only for OCR.
-3. PGS sends one sample per selected image. The CLI uses individual HTTP requests and can retry with different reasoning settings. Both routes apply the PGS cue cap, skip empty results and fail if no cues remain.
+3. Set `SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES` in the subtitle MCP server environment before launch. Its default and maximum are 60000. Restart that server after changes. CLI `--env` has no effect on a running server. Apply the [PGS coverage check](../SKILL.md#pgs-ocr-coverage). PGS sends one sample per selected image. The CLI uses individual HTTP requests and can retry with different reasoning settings. Both routes apply the PGS cue cap, skip empty results and fail if no cues remain.
 4. DVD uses one MCP sample per distinct image with retries. The CLI sends numbered batches. Both routes require visible text for each image and restore the original subpicture timeline. On exhaustion the runtime keeps diagnostic artifacts and leaves the output untouched.
 5. Endpoint health checking (`/v1/models`) applies to CLI bitmap OCR and CLI translation; MCP sampling goes through the host client and is not health-checked by the runtime.
 

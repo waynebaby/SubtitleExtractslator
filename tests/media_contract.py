@@ -326,6 +326,57 @@ class MediaContract(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return self.output.read_text("utf-8-sig").strip().split("\n\n")
 
+    def pgs_track(self, count):
+        self.env["CODEC"] = "hdmv_pgs_subtitle"
+        self.source.write_bytes(b"".join(sup_stream(i * 90000) for i in range(1, count + 1)))
+
+    def assert_pgs_coverage(self, total, emitted):
+        cues = self.output.read_text("utf-8-sig").strip().split("\n\n")
+        self.assertEqual(len(cues), emitted)
+        self.assertEqual(cues[-1].splitlines()[0], str(emitted))
+        self.assertTrue(cues[-1].splitlines()[1].startswith(
+            f"{emitted // 3600:02}:{emitted // 60 % 60:02}:{emitted % 60:02},000 --> "))
+        manifest, = self.source.parent.glob("pgs/*/manifest.json")
+        data = json.loads(manifest.read_bytes())
+        self.assertEqual(data["ImageCount"], total)
+        self.assertEqual(len(json.loads(Path(data["TimelinePath"]).read_bytes())), total)
+
+    def test_pgs_limit_cli_default_includes_frame_161(self):
+        self.pgs_track(161)
+        self.server.responses = [(200, "Visible")] * 161
+        result = self.extract()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(self.server.messages), 161)
+        self.assertNotIn("PGS cue count capped for OCR", result.stderr)
+        self.assert_pgs_coverage(161, 161)
+
+    def test_pgs_limit_mcp_default_covers_episode(self):
+        self.pgs_track(1201)
+        self.mcp_extract(["Visible"] * 1201)
+        self.assert_pgs_coverage(1201, 1201)
+
+    def test_pgs_limit_nonpositive_uses_new_default(self):
+        self.pgs_track(161)
+        self.env["SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES"] = "0"
+        self.mcp_extract(["Visible"] * 161)
+        self.assert_pgs_coverage(161, 161)
+
+    def test_pgs_limit_accepts_override_above_2000(self):
+        self.pgs_track(2001)
+        self.env["SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES"] = "5000"
+        self.mcp_extract(["Visible"] * 2001)
+        self.assert_pgs_coverage(2001, 2001)
+
+    def test_pgs_limit_lower_override_keeps_full_timeline(self):
+        self.pgs_track(4)
+        self.server.responses = [(200, "Visible")] * 4
+        result = self.run_cli("extract", "--input", self.source, "--out", self.output,
+                              "--env", "SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES=3")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(self.server.messages), 3)
+        self.assertIn("PGS cue count capped for OCR. total=4 cap=3", result.stderr)
+        self.assert_pgs_coverage(4, 3)
+
     def test_pgs_raw_delayed_first_display(self):
         self.assertEqual(self.extract_raw_sup("delayed.sup", 679846 * 90),
                          ["1\n00:11:19,846 --> 00:11:21,846\nVisible"])
@@ -366,7 +417,8 @@ class MediaContract(unittest.TestCase):
                 messages = []
                 for text in responses:
                     message = json.loads(p.stdout.readline())
-                    self.assertEqual(message["method"], "sampling/createMessage")
+                    self.assertEqual(message.get("method"), "sampling/createMessage",
+                                     f"Expected another OCR sample after {len(messages)} images")
                     self.assertEqual(message["params"]["maxTokens"], 512)
                     messages.append(message["params"]["messages"][0]["content"])
                     send(id=message["id"], result=dict(role="assistant", model="local-vision",

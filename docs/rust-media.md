@@ -12,7 +12,7 @@ Baseline source: development 76f99ea. The reference CLI 0.2.9-beta reports Pasca
 | OCR | CLI checks endpoint health first. PGS tries reasoning off, low, omitted. DVD validates numbered batches with retries. MCP uses text data URI for PGS and image blocks for DVD. | SubtitleOperations 913–1636 |
 | FFmpeg | Explicit FFMPEG_BIN_DIR must contain both tools. Fall back to system locations (WinGet, Homebrew, Linux standard directories) then PATH. No shell or stdin. | RuntimeInfrastructure 20–172 |
 
-OCR uses LLM_ENDPOINT, LLM_MODEL, LLM_RETRY_COUNT and SUBTITLEEXTRACTSLATOR_TRANSLATION_PARALLELISM. SUBTITLEEXTRACTSLATOR_BITMAP_OCR_{ENDPOINT,MODEL,TIMEOUT_SECONDS,BATCH_SIZE} takes precedence over legacy SUBTITLEEXTRACTSLATOR_PGS_OCR_* settings when no global setting applies. SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES defaults to 160. SUBTITLEEXTRACTSLATOR_TEMPDIR holds intermediate artifacts. PNG compression, job identifiers and temporary paths are not stable across implementations.
+OCR uses LLM_ENDPOINT, LLM_MODEL, LLM_RETRY_COUNT and SUBTITLEEXTRACTSLATOR_TRANSLATION_PARALLELISM. SUBTITLEEXTRACTSLATOR_BITMAP_OCR_{ENDPOINT,MODEL,TIMEOUT_SECONDS,BATCH_SIZE} takes precedence over legacy SUBTITLEEXTRACTSLATOR_PGS_OCR_* settings when no global setting applies. SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES defaults to 60000 decoded images per track and accepts lower positive limits through 60000 for CLI and MCP. SUBTITLEEXTRACTSLATOR_TEMPDIR holds intermediate artifacts. PNG compression, job identifiers and temporary paths are not stable across implementations.
 
 The three original VobSubDecoderTests cover parity and truncation only. Additional tests target boundary times, synthetic PGS streams, malformed packet offsets, numbered OCR responses, track selection and subprocess integration. Live OCR quality requires a separate model and representative media.
 
@@ -88,3 +88,9 @@ Supply a DVD numbered block or a sampled DVD or PGS response containing only zer
 Compose a PGS image with two objects and change only the flags on the first placement. Both the historical decoder and the first Rust implementation used the forced flag (0x40) to skip the optional eight crop bytes. This lost the second object or reinterpreted the crop coordinates as another placement. FFmpeg's default overlay retained both full objects on the same fixtures.
 
 Read the extension only when 0x80 is set on the placement. Continue drawing all objects at their base positions. Preserve a complete base placement with a truncated extension and stop at an incomplete record. Check the complete pixel row for forced, cropped and combined flags against a plain placement, including a crop offset that could otherwise redraw the first object. ODS fragment flags and display timing are independent.
+
+### PGS extraction could succeed with only the beginning of a track
+
+On the published 0.2.14 apphost, extract a synthetic 161-image SUP by CLI or a 1201-image SUP through MCP sampling and return visible text for every request. Both paths successfully wrote only 160 cues. With `SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES=5000`, a 2001-image CLI input and a 5001-image MCP input both yielded only 2000 cues. In all cases the manifest and decoded timeline contained the full input.
+
+The shared Rust PGS selector inherited a default of 160 and clamped positive overrides to 2000 before either transport ran OCR. A successful SRT write therefore did not establish coverage. Raise both the default and maximum to 60000. Test the former boundaries, the new ceiling, invalid input and deliberate lower limits. Preserve PGS empty-result handling and the separate DVD path.

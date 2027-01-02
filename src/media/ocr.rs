@@ -39,6 +39,11 @@ fn positive(raw: Option<String>, default: usize, max: usize) -> usize {
         .map_or(default, |n| (n as usize).min(max))
 }
 
+fn pgs_ocr_limit(raw: Option<String>) -> usize {
+    const MAX_CUES: usize = 60_000;
+    positive(raw, MAX_CUES, MAX_CUES)
+}
+
 impl Settings {
     pub fn new(retry: Option<i32>) -> Result<Self> {
         let primary = env_value("LLM_ENDPOINT");
@@ -78,11 +83,7 @@ impl Settings {
     }
 
     pub fn pgs(&self, frames: &[Frame]) -> Result<Vec<String>> {
-        let cap = positive(
-            env_value("SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES"),
-            160,
-            2000,
-        );
+        let cap = pgs_ocr_limit(env_value("SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES"));
         if frames.len() > cap {
             log(
                 "extract",
@@ -335,4 +336,31 @@ fn ordered<T: Sync, U: Send>(
         })?;
     }
     Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pgs_ocr_limit;
+
+    #[test]
+    fn pgs_limit_defaults_to_sixty_thousand_for_missing_or_invalid_values() {
+        assert_eq!(pgs_ocr_limit(None), 60_000);
+        for value in ["", "0", "-1", "invalid", "2147483648"] {
+            assert_eq!(pgs_ocr_limit(Some(value.into())), 60_000);
+        }
+    }
+
+    #[test]
+    fn pgs_limit_honors_positive_overrides_through_the_ceiling() {
+        for limit in [1, 160, 2000, 2001, 5000, 59_999, 60_000] {
+            assert_eq!(pgs_ocr_limit(Some(limit.to_string())), limit);
+        }
+    }
+
+    #[test]
+    fn pgs_limit_clamps_larger_values() {
+        for value in ["60001", "100000", "2147483647"] {
+            assert_eq!(pgs_ocr_limit(Some(value.into())), 60_000);
+        }
+    }
 }

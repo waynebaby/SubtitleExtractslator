@@ -26,7 +26,7 @@ Execution mode requirement:
 ## Batch Checklist
 
 1. Read current `in-progress.txt` and relevant `run-notes.md` lines.
-2. Process each assigned item using the skill workflow in strict order.
+2. Process each assigned item using the skill workflow in strict order. For PGS, apply the [coverage check](../SKILL.md#pgs-ocr-coverage) before translation or delivery. Return the effective limit, decoded image count and timeline evidence in `Notes`. Record incomplete or unverified coverage in `Failed` and continue with the other items.
 3. Respect deterministic output naming. Keep other artifacts on their normal output paths, but copy the final subtitle beside the source video as `<original_video_basename>.<lang>.srt` unless the user explicitly requested another subtitle destination or name.
 4. Verify that copied subtitle path exists before marking item as completed.
 5. On failure, record short reason and continue remaining items.

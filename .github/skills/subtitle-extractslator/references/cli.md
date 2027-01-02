@@ -134,7 +134,13 @@ Choose the endpoint and model independently. Use the first nonblank value in thi
 2. `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_MODEL` (fallback `SUBTITLEEXTRACTSLATOR_PGS_OCR_MODEL`): used only when `LLM_MODEL` is unset or blank.
 3. `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_TIMEOUT_SECONDS` (fallback `SUBTITLEEXTRACTSLATOR_PGS_OCR_TIMEOUT_SECONDS`): per-request timeout. Default 120, clamp 5..600.
 4. `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_BATCH_SIZE` (fallback `SUBTITLEEXTRACTSLATOR_PGS_OCR_BATCH_SIZE`): VOBSub CLI OCR images per request. Default 8, clamp 1..20.
-5. `SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES`: PGS-branch cap on cues sent to OCR. Default 160, clamp 1..2000. VobSub is uncapped. Its cue count must match the number of complete subpictures.
+5. `SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES` limits PGS images before OCR. The default and maximum are 60000. Missing, invalid or nonpositive values use the default. A lower positive value is honored. DVD VobSub keeps one cue per complete subpicture.
+
+### PGS verification
+
+For a deliberate per-command limit, append `--env "SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES=5000"` to CLI extraction. Omit the override and clear any inherited value for the default. Budget for one request per selected image plus possible retries. The CLI can write a shorter SRT and still exit successfully. Look for `PGS cue count capped for OCR` when logging is enabled.
+
+Use the CLI extract result's `ArtifactManifestPath`. For MCP, use the subtitle server's matching `<temp-root>/pgs/<job>/manifest.json` when accessible. Match the input, output, track and current run. The manifest's `ImageCount` and `CueCount` describe the full decoded timeline before OCR. Follow `TimelinePath` to check the last frames with visible dialogue against the SRT. An exact count match is unnecessary when frames have no text. Follow the [coverage rule](../SKILL.md#pgs-ocr-coverage) before delivery.
 
 ### Other
 

@@ -53,6 +53,8 @@ node assets/bootstrap/restore_runtime.cjs
 - Beta 通道中文包索引：[packages.beta.zh-CN.md](https://github.com/waynebaby/SubtitleExtractslator/blob/development/packages.beta.zh-CN.md)
 <!-- release-links:end -->
 
+**PGS 字幕提取**的 CLI 和 MCP 共用 `SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES`。默认值和硬上限均为每条字幕轨 60000 个解码画面。已设置的 `5000` 仍会限制为前 5000 个画面。要使用默认值，请移除旧设置。升级后重启字幕 MCP 服务，归档前[核对字幕覆盖范围](.github/skills/subtitle-extractslator/SKILL.md#pgs-ocr-coverage)。
+
 ## 使用 Loom Rust 启动工作流
 
 **已安装 .NET Loom 版技能的用户可以直接升级。** 用所选字幕通道的完整技能目录更新原安装，按下方步骤恢复依赖，再用新的工作流文件执行 `loom skill start`。从第一个新会话起，工作流和 SO MCP 就使用 Rust Loom，无须卸载旧包或清空缓存。单独运行 `--update` 只会检查字幕 CLI 更新。

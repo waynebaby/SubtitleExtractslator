@@ -18,6 +18,14 @@ metadata:
 
 Use one verified Rust subtitle executable for CLI commands and subtitle MCP. Loom SO manages the workflow separately. Keep the installed skill binary-free.
 
+## PGS OCR coverage
+
+**Check coverage before translating, copying, archiving or marking a PGS item complete.** CLI and MCP both read `SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES`. The default and maximum are **60000** decoded PGS images per track. A positive override such as `5000` still limits OCR to the first 5000 images. This limit does not apply to DVD VobSub or text subtitles.
+
+1. Check the running subtitle executable and pass the effective limit to each worker. Versions `0.2.13-beta` and `0.2.14` default to **160** and clamp `5000` to **2000**. Respect deliberate lower limits. To use the new default, remove stale overrides after upgrading. Restart the subtitle MCP server after changing its executable or environment.
+2. Compare the matching extraction manifest's `ImageCount` with the effective limit and check the SRT against `TimelinePath`, especially the last displayed subtitles. Empty OCR results can reduce the SRT count. An output of exactly 160, 2000 or the configured limit warrants verification, even on a successful exit.
+3. If the decoded count exceeds the limit or coverage is uncertain, withhold that item and report the evidence. Re-extract from the source with a sufficient limit when allowed. Above 60000, report the ceiling. Never certify a partial SRT from a successful translation of that same file. See [PGS verification](references/cli.md#pgs-verification).
+
 ## Select the Rust subtitle executable
 
 1. Use [the bootstrap](assets/bootstrap/restore_runtime.cjs) from the installed skill. Its `cli` field supplies the absolute executable path for both transports. Use `--mode cli` for commands and `--mode mcp` for the subtitle server.
