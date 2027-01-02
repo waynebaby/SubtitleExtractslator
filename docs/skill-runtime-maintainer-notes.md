@@ -81,6 +81,6 @@ OCR environment defaults (full list ships with the skill in `references/cli.md`)
 2. `LLM_MODEL`: `qwen3.5-9b-uncensored-hauhaucs-aggressive`
 3. `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_TIMEOUT_SECONDS` (legacy `SUBTITLEEXTRACTSLATOR_PGS_OCR_TIMEOUT_SECONDS`): default `120`, clamp `5..600`
 4. `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_BATCH_SIZE` (legacy `SUBTITLEEXTRACTSLATOR_PGS_OCR_BATCH_SIZE`): default `8`, clamp `1..20`
-5. `SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES`: default `160`, clamp `1..2000` (PGS branch only)
+5. `SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES`: default `60000`, clamp positive values to `1..60000` for PGS only. Check [coverage](../.github/skills/subtitle-extractslator/SKILL.md#pgs-ocr-coverage) before accepting a result.
 
 Bitmap OCR ignores `LLM_REASONING`. PGS uses individual HTTP requests with reasoning set to `off`, then `low`, then omitted. DVD HTTP batches omit reasoning. MCP uses one sample per selected PGS image and retries missing text for each distinct DVD image.

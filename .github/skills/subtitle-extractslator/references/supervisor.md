@@ -18,7 +18,7 @@ Act as persistent coordinator for:
 1. Interpret "continue", "finish all", and equivalent wording as permission to keep going.
 2. Initialize or resume centralized queue state under `<temp-root>/agent-runs/<run-id>/`.
 3. Choose small bounded batches based on actual work type.
-4. Use supervisor/worker contract for every batch-processing scenario.
+4. Use the supervisor/worker contract for every batch. Pass the [PGS coverage check](../SKILL.md#pgs-ocr-coverage) and effective limit to each worker. Require the coverage evidence before accepting PGS results, including on resume.
 5. Dispatch only independent work in parallel; keep tool-level serial constraints.
 6. After each batch, update state files first, then continue automatically.
 7. Send concise status updates, but do not ask whether to continue.

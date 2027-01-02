@@ -40,7 +40,7 @@ Each run workspace must contain:
 ## Queue Lifecycle
 
 1. Scan requested scope.
-2. Keep only items whose copied deterministic subtitle `<original_video_basename>.<lang>.srt` does not already exist beside the input media file.
+2. Skip existing `<original_video_basename>.<lang>.srt` files beside the input media. For known PGS extractions, verify [coverage](../SKILL.md#pgs-ocr-coverage) before counting an existing output as complete. Flag suspect or unverifiable results for review. Preserve existing files unless replacement was authorized.
 3. Write one absolute input path per line to `queue.txt`.
 4. Before each working turn, rewrite `in-progress.txt` with the current item or bounded working set.
 5. On success, append the input path to `completed.txt`.

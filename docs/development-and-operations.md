@@ -141,7 +141,7 @@ For each row, read the first nonblank setting from left to right. Missing, inval
 | `LLM_MODEL`, `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_MODEL`, `SUBTITLEEXTRACTSLATOR_PGS_OCR_MODEL` | `qwen3.5-9b-uncensored-hauhaucs-aggressive` | Vision model |
 | `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_TIMEOUT_SECONDS`, `SUBTITLEEXTRACTSLATOR_PGS_OCR_TIMEOUT_SECONDS` | `120` | HTTP timeout in seconds (5–600) |
 | `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_BATCH_SIZE`, `SUBTITLEEXTRACTSLATOR_PGS_OCR_BATCH_SIZE` | `8` | DVD VobSub images per CLI request (1–20) |
-| `SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES` | `160` | PGS cue limit (1–2000) |
+| `SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES` | `60000` | PGS images sent to OCR per track, CLI and MCP (1–60000) |
 
 Only an explicit `LLM_ENDPOINT` enables use of the configured LLM credentials for OCR. Fallback OCR endpoints use anonymous requests. Bitmap OCR ignores `LLM_REASONING`. The PGS CLI tries `off`, then `low`, then omits reasoning. DVD CLI batches omit reasoning. MCP uses sampling for both formats.
 

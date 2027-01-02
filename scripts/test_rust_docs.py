@@ -30,6 +30,14 @@ class RustDocumentationTests(unittest.TestCase):
                 for term in ("result.content[0].text", "isError", "ok=false", "JSON-RPC"):
                     self.assertIn(term, doc, f"{page.name} needs {term}")
 
+    def test_pgs_limit_is_visible_to_callers_and_batch_workers(self):
+        guide = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        for term in ("SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES", "60000", "ImageCount", "TimelinePath"):
+            self.assertIn(term, guide)
+        for role in ("worker", "supervisor"):
+            page = (SKILL / f"references/{role}.md").read_text(encoding="utf-8")
+            self.assertIn("../SKILL.md#pgs-ocr-coverage", page)
+
     def test_active_instructions_select_rust(self):
         installed = [SKILL / "SKILL.md", *SKILL.glob("references/*.md")]
         for page in [*READMES, *installed, ROOT / "SubtitleExtractslator.Cli/README.md"]:

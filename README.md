@@ -72,6 +72,8 @@ Keep an existing session's original host, version, binding and external workflow
 - **Bitmap OCR env generalization**: `SUBTITLEEXTRACTSLATOR_BITMAP_OCR_*` takes precedence with legacy `SUBTITLEEXTRACTSLATOR_PGS_OCR_*` fallback; new `BITMAP_OCR_BATCH_SIZE` controls images per request
 - **OpenSubtitles auth cache**: platform-specific local application data with migration from the legacy working-directory cache
 
+**PGS extraction** uses `SUBTITLEEXTRACTSLATOR_PGS_OCR_MAX_CUES` in CLI and MCP. The default and maximum are 60000 images per track. An existing override of 5000 still limits extraction to 5000 images. Restart the subtitle MCP server after upgrading and [verify coverage](.github/skills/subtitle-extractslator/SKILL.md#pgs-ocr-coverage) before archiving.
+
 ### Quick Start with SO
 
 Substitute the returned executable paths and actual absolute paths below. Read the version-matched guides first. For a single SRT translation to Chinese in CLI mode, write `{"request_kind":"single","mode":"cli","target_language":"zh"}` to `context.json` in an external output directory. Use a fresh destination and operation ID for each start.
